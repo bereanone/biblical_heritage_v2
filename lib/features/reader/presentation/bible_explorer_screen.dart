@@ -20,6 +20,7 @@ import '../../library/presentation/reader_tilt_autoscroll_controller.dart';
 import '../../library/presentation/reader_tilt_autoscroll_controls.dart';
 import '../../library/presentation/reader_tilt_motion_source.dart';
 import '../../library/presentation/reader_tilt_preferences.dart';
+import '../../library/presentation/reading_speed_button.dart';
 import '../../library/presentation/speech_tilt_binding.dart';
 import '../data/highlights_repository.dart';
 import '../data/bible_markup_repository.dart';
@@ -82,6 +83,7 @@ part 'bible_explorer_range_actions.dart';
 const double _minFontScale = 0.8;
 const double _maxFontScale = 2.4;
 const double _fontStep = 0.1;
+final _bibleSpeechRates = List<double>.generate(16, (step) => (15 + step) / 20);
 
 enum _BibleLoopMode { off, verse, chapter, book }
 
@@ -731,6 +733,13 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
         ),
       ),
     );
+    final audioEnabled = _macAutoScroll?.audioEnabled ?? false;
+    final scaledLabelSize = MediaQuery.textScalerOf(context).scale(14);
+    final stackSpeed =
+        _usesBundledBibleAudio &&
+        !_fullInterlinear &&
+        audioEnabled &&
+        !_bibleSpeedFitsInline(context);
     final guardedReader = Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -741,8 +750,8 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
               _tiltAutoScroll.isActive ||
               (_macAutoScroll?.isPixelScrolling ?? false),
           onStop: _stopReaderAutoscroll,
-          bottomInset: (_macAutoScroll?.audioEnabled ?? false)
-              ? 120
+          bottomInset: audioEnabled
+              ? 120 + (stackSpeed ? 24 + scaledLabelSize * 1.5 : 0)
               : kBottomNavigationBarHeight,
         ),
       ],
@@ -1843,51 +1852,77 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
     return '${forward ? 'Next' : 'Previous'} $unit';
   }
 
+  bool _bibleSpeedFitsInline(BuildContext context) {
+    final width =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.viewPaddingOf(context).horizontal;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    // Leave the same room on either side of Speed so it stays centered.
+    return width >= 540 + (scale - 1).clamp(0, 3) * 250;
+  }
+
   Widget _bundledSpeechControls(MacReaderAutoScrollController controller) {
-    final narrator = _bundledNarrator!;
-    return ListenableBuilder(
-      listenable: Listenable.merge([narrator, controller]),
-      builder: (context, _) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
+    final inlineSpeed = _bibleSpeedFitsInline(context);
+    final speed = controller.audioEnabled
+        ? ReadingSpeedButton(
+            speed: controller.speechRate,
+            rates: _bibleSpeechRates,
+            onChanged: controller.setSpeechRate,
+          )
+        : null;
+    final loop = BibleLoopControl(
+      active: _bibleLoopMode != _BibleLoopMode.off,
+      onTap: () => unawaited(_toggleBundledLoop()),
+      onLongPress: () => unawaited(_chooseBundledLoop()),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                IconButton(
-                  key: const ValueKey('bible-skip-previous'),
-                  tooltip: _bundledSkipLabel(false),
-                  icon: const Icon(Icons.skip_previous),
-                  onPressed: _bundledSkipInProgress
-                      ? null
-                      : () => _skipBundledBible(false),
-                ),
-                ReaderNarrationButton(
-                  controller: controller,
-                  playLabel: 'Play Bible',
-                  busy: _bundledSkipInProgress,
-                  onLongPress: _openBibleAudioSettings,
-                  audioOffHint:
-                      'Audio is off. Open Bible Audio Settings in the gear menu.',
-                ),
-                IconButton(
-                  key: const ValueKey('bible-skip-next'),
-                  tooltip: _bundledSkipLabel(true),
-                  icon: const Icon(Icons.skip_next),
-                  onPressed: _bundledSkipInProgress
-                      ? null
-                      : () => _skipBundledBible(true),
-                ),
-                const Spacer(),
-                BibleLoopControl(
-                  active: _bibleLoopMode != _BibleLoopMode.off,
-                  onTap: () => unawaited(_toggleBundledLoop()),
-                  onLongPress: () => unawaited(_chooseBundledLoop()),
-                ),
-              ],
+            Expanded(
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const ValueKey('bible-skip-previous'),
+                    tooltip: _bundledSkipLabel(false),
+                    icon: const Icon(Icons.skip_previous),
+                    onPressed: _bundledSkipInProgress
+                        ? null
+                        : () => _skipBundledBible(false),
+                  ),
+                  Flexible(
+                    child: ReaderNarrationButton(
+                      controller: controller,
+                      playLabel: 'Play Bible',
+                      busy: _bundledSkipInProgress,
+                      onLongPress: _openBibleAudioSettings,
+                      audioOffHint:
+                          'Audio is off. Open Bible Audio Settings in the gear menu.',
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('bible-skip-next'),
+                    tooltip: _bundledSkipLabel(true),
+                    icon: const Icon(Icons.skip_next),
+                    onPressed: _bundledSkipInProgress
+                        ? null
+                        : () => _skipBundledBible(true),
+                  ),
+                ],
+              ),
             ),
+            if (speed != null && inlineSpeed) ...[
+              speed,
+              Expanded(
+                child: Align(alignment: Alignment.centerRight, child: loop),
+              ),
+            ] else
+              loop,
           ],
-        );
-      },
+        ),
+        if (speed != null && !inlineSpeed) speed,
+      ],
     );
   }
 

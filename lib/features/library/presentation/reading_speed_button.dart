@@ -9,16 +9,18 @@ class ReadingSpeedButton extends StatelessWidget {
     super.key,
     required this.speed,
     required this.onChanged,
+    this.rates = const [.75, .9, 1.0, 1.1, 1.25, 1.5],
   });
   final double speed;
   final ValueChanged<double> onChanged;
+  final List<double> rates;
   @override
   Widget build(BuildContext context) => PopupMenuButton<double>(
     tooltip: 'Reading speed',
     initialValue: speed,
     onSelected: onChanged,
     itemBuilder: (_) => [
-      for (final rate in const [.75, .9, 1.0, 1.1, 1.25, 1.5])
+      for (final rate in rates)
         PopupMenuItem(
           value: rate,
           child: Text(rate == 1 ? '1.0× (Normal)' : readingSpeedLabel(rate)),

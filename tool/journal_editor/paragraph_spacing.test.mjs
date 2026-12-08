@@ -1,0 +1,57 @@
+import {test,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {parseParagraphSpacing} from './paragraph_spacing.mjs';
+const dom=new JSDOM('<!doctype html><html><head></head><body></body></html>',{pretendToBeVisual:true,url:'https://local.test'});
+for(const name of ['window','document','navigator','DOMParser','Node','NodeFilter','HTMLElement','Element','MutationObserver','getComputedStyle'])Object.defineProperty(globalThis,name,{value:dom.window[name],configurable:true});
+globalThis.requestAnimationFrame=cb=>setTimeout(cb,0);globalThis.cancelAnimationFrame=clearTimeout;
+dom.window.Range.prototype.getClientRects=()=>[];dom.window.Range.prototype.getBoundingClientRect=()=>({top:0,left:0,right:0,bottom:0,width:0,height:0});
+const {createEditor,cleanHTML}=await import('./core.mjs');
+const editors=[];
+const make=html=>{const node=document.createElement('div');document.body.append(node);const editor=createEditor(node,html);editors.push(editor);return editor;};
+after(()=>{window.dispatchEvent(new window.Event('pagehide'));editors.forEach(e=>e.destroy());dom.window.close();});
+
+test('absolute paragraph spacing converts CSS units to points without guessing relative lengths',()=>{
+ for(const [input,points] of [['16px',12],['12pt',12],['.5in',36],['2.54cm',72],['25.4mm',72],['3pc',36],['7,25',7.25],[0,0],['999px',749.25]])assert.equal(parseParagraphSpacing(input),points,input);
+ for(const input of ['',null,undefined,'-2pt','2em','50%','calc(1pt + 2px)','Infinity','2garbage'])assert.equal(parseParagraphSpacing(input),null,String(input));
+});
+test('rich paste and reopening preserve before/after spacing, words and citations in points',()=>{
+ const editor=make('<h2 style="margin-top:16px;margin-bottom:6pt">Study title</h2><p style="margin-top:9pt;margin-bottom:8px">Faith <a href="studybible://promise/12">promise</a></p>');
+ const saved=editor.getHTML(),reopened=make(saved);
+ const wide=make('<p style="margin-top:96pt;margin-bottom:128px">Opening</p>');
+ assert.equal(wide.state.doc.firstChild.attrs.spaceBefore,96);assert.equal(wide.state.doc.firstChild.attrs.spaceAfter,96);
+ assert.equal(make(wide.getHTML()).getHTML(),wide.getHTML());
+ assert.match(saved,/<h2[^>]*margin-top: 12pt; margin-bottom: 6pt/);
+ assert.match(saved,/<p[^>]*margin-top: 9pt; margin-bottom: 6pt/);
+ assert.equal(reopened.getHTML(),saved);assert.equal(reopened.getText(),editor.getText());
+ assert.match(saved,/studybible:\/\/promise\/12/);
+ assert.doesNotMatch(cleanHTML('<p style="margin-top:12pt;position:fixed;background-image:url(https://bad.test)">Safe</p>'),/fixed|url\(/);
+});
+test('before and after tools validate custom points, affect only selection and support undo/reopen',async()=>{
+ window.JournalInitial={html:'<p>Selected paragraph.</p><p>Neighbor stays.</p>',position:'{}'};
+ await import('./editor.mjs');
+ const editor=document.querySelector('#canvas .tiptap').editor;
+ editors.push(editor);
+ const id=value=>document.getElementById(value);
+ const choose=value=>[...document.querySelectorAll('#choice-menu button')].find(button=>button.textContent===value).click();
+ editor.commands.setTextSelection(3);
+ id('before').click();choose('12 pt');
+ assert.equal(editor.state.doc.firstChild.attrs.spaceBefore,12);
+ assert.equal(editor.state.doc.child(1).attrs.spaceBefore,null);
+ id('after').click();choose('Custom…');
+ const form=id('custom-paragraph-spacing');
+ assert.equal(document.activeElement,id('paragraph-points'));
+ id('paragraph-points').value='73';form.dispatchEvent(new window.Event('submit',{cancelable:true}));
+ assert.equal(form.hidden,false);assert.match(id('paragraph-spacing-error').textContent,/0 and 72/);
+ assert.equal(editor.state.doc.firstChild.attrs.spaceAfter,null);
+ id('paragraph-points').value='7,25';form.dispatchEvent(new window.Event('submit',{cancelable:true}));
+ assert.equal(form.hidden,true);assert.equal(editor.state.doc.firstChild.attrs.spaceAfter,7.25);
+ const saved=editor.getHTML();assert.equal(make(saved).getHTML(),saved);
+ assert.ok(editor.commands.undo());assert.equal(editor.state.doc.firstChild.attrs.spaceAfter,null);
+ assert.ok(editor.commands.redo());assert.equal(editor.getHTML(),saved);
+ id('before').click();choose('Custom…');
+ id('paragraph-points').value='44';form.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ assert.equal(form.hidden,true);assert.equal(editor.state.doc.firstChild.attrs.spaceBefore,12);
+ id('before').click();choose('Default');assert.equal(editor.state.doc.firstChild.attrs.spaceBefore,null);
+ assert.equal(editor.state.doc.child(1).textContent,'Neighbor stays.');
+});

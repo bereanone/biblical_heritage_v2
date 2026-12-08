@@ -1,0 +1,102 @@
+[
+  {
+    "id": "daniel-02-image-photorealistic-v1",
+    "title": "The image in Daniel 2",
+    "caption": "Gold head; silver chest and arms; brass belly and thighs; iron legs; feet of iron mixed with clay.",
+    "scripture": "Daniel 2:31–33",
+    "tags": "Daniel, prophecy, statue, kingdoms",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-02-statue.jpg",
+    "prompt_asset": "assets/journal/daniel_2_prompt.txt"
+  },
+  {
+    "id": "daniel-04-great-tree",
+    "title": "The Great Tree",
+    "caption": "Birds dwell in the branches of the great tree, and the beasts of the field shelter beneath it.",
+    "scripture": "Daniel 4:10–12",
+    "tags": "Daniel, prophecy, dream, tree, birds, beasts, Nebuchadnezzar",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-04-great-tree.jpg"
+  },
+  {
+    "id": "daniel-07-winged-lion",
+    "title": "The lion with eagle’s wings",
+    "caption": "The lion comes out of the wind-tossed sea on four paws. Two eagle wings rise from its shoulders.",
+    "scripture": "Daniel 7:2–4",
+    "tags": "Daniel, prophecy, four beasts, winged lion, eagle, wings, sea",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-07-winged-lion.jpg"
+  },
+  {
+    "id": "daniel-07-bear",
+    "title": "The Bear Raised on One Side",
+    "caption": "The bear raises one side as it steps from the surf. Three curved ribs protrude from between its teeth.",
+    "scripture": "Daniel 7:5",
+    "tags": "Daniel, prophecy, four beasts, bear, three ribs, sea",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-07-bear.jpg"
+  },
+  {
+    "id": "daniel-07-leopard",
+    "title": "The Leopard with Four Heads and Four Wings",
+    "caption": "Four heads rise from one leopardlike body. Two of its four barred wings lift high while the other pair spreads sideways.",
+    "scripture": "Daniel 7:6",
+    "tags": "Daniel, prophecy, four beasts, leopardlike beast, four heads, four wings, fowl",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-07-leopard.jpg"
+  },
+  {
+    "id": "daniel-07-ten-horned-beast",
+    "title": "The Fourth Beast with Ten Horns",
+    "caption": "Ten horns stand on the head of the fourth beast. Its jaws expose great iron teeth, and its feet bear brass claws.",
+    "scripture": "Daniel 7:7, 19–20",
+    "tags": "Daniel, prophecy, four beasts, dragon, ten horns, iron teeth, brass claws",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-07-ten-horned-beast.jpg"
+  },
+  {
+    "id": "daniel-07-speaking-horn",
+    "title": "The Fourth Beast and the Speaking Horn",
+    "caption": "The little horn rises at the center of the fourth beast’s brow. Three horns it has uprooted hang just beneath it, and seven of the original ten still stand.",
+    "scripture": "Daniel 7:7–8, 19–20",
+    "tags": "Daniel, prophecy, four beasts, dragon, little horn, eyes, mouth, three uprooted horns",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-07-speaking-horn.jpg"
+  },
+  {
+    "id": "daniel-08-ram",
+    "title": "The ram beside the Ulai",
+    "caption": "The ram pushes west, north and south. Of its two high horns, the higher one came up last.",
+    "scripture": "Daniel 8:2–4",
+    "tags": "Daniel, prophecy, ram, two unequal horns, river Ulai, Media, Persia",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-08-ram.jpg"
+  },
+  {
+    "id": "daniel-08-one-horned-goat",
+    "title": "The Goat from the West",
+    "caption": "A he-goat comes from the west. All four hooves clear the ground, and a single great horn rises between its eyes.",
+    "scripture": "Daniel 8:5, 21",
+    "tags": "Daniel, prophecy, he-goat, goat, one horn, great horn, Greece",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-08-one-horned-goat.jpg"
+  },
+  {
+    "id": "daniel-08-four-horned-goat",
+    "title": "Four Horns toward the Four Winds",
+    "caption": "Four horns rise in place of the broken great horn. Daniel describes them reaching toward the four winds of heaven.",
+    "scripture": "Daniel 8:8, 22",
+    "tags": "Daniel, prophecy, he-goat, goat, four horns, four winds, Greece",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-08-four-horned-goat.jpg"
+  },
+  {
+    "id": "daniel-08-little-horn",
+    "title": "The Little Horn Grows",
+    "caption": "The second vision follows a little horn as it grows toward the south, east and the pleasant land, reaching even to the host of heaven. Falling stars appear above the river.",
+    "scripture": "Daniel 8:9–10",
+    "tags": "Daniel, prophecy, he-goat, goat, little horn, stars, host of heaven",
+    "source": "Original AI-generated illustration · Biblical Heritage",
+    "asset": "assets/journal/daniel-08-little-horn.jpg"
+  }
+]

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/features/library/presentation/mac_reader_autoscroll_controller.dart';
 import 'package:studybible2/features/library/presentation/mac_reader_autoscroll_controls.dart';
+import 'package:studybible2/features/library/presentation/reader_narration_button.dart';
 import 'package:studybible2/features/library/presentation/reader_tilt_autoscroll_controller.dart';
 import 'package:studybible2/features/library/presentation/reader_tilt_preferences.dart';
 
@@ -15,6 +16,74 @@ class _Target implements ReaderAutoScrollTarget {
 }
 
 void main() {
+  testWidgets('Bible playback leaves the silent Autoscroll button off', (
+    tester,
+  ) async {
+    final controller = MacReaderAutoScrollController(
+      scrollTarget: _Target(),
+      narrationControlsPacing: true,
+      preferences: const MacAutoscrollPreferences(
+        audioEnabled: true,
+        lastNonzeroStep: 3,
+      ),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              ReaderNarrationButton(
+                controller: controller,
+                playLabel: 'Play Bible',
+              ),
+              MacReaderAutoScrollButton(
+                controller: controller,
+                onPressed: () => controller.toggle(silent: true),
+                onLongPress: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final autoscroll = find.byKey(const ValueKey('mac-autoscroll-button'));
+    Color? scrollButtonColor() => tester
+        .widget<IconButton>(autoscroll)
+        .style
+        ?.backgroundColor
+        ?.resolve(const <WidgetState>{});
+
+    // Range Actions enters playback through this same controller operation.
+    controller.startNarration();
+    await tester.pump();
+    expect(find.text('Pause'), findsOneWidget);
+    expect(scrollButtonColor(), isNull);
+    expect(controller.isPixelScrolling, isFalse);
+    expect(controller.hasFrameDriver, isFalse);
+    expect(controller.lastNonzeroStep, 3);
+
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(scrollButtonColor(), isNull);
+    controller.stopForManualInteraction();
+    await tester.tap(autoscroll);
+    controller.setSignedStep(3);
+    await tester.pump();
+    expect(scrollButtonColor(), isNotNull);
+    expect(controller.isPixelScrolling, isTrue);
+    expect(controller.hasFrameDriver, isTrue);
+    expect(find.text('Play Bible'), findsOneWidget);
+
+    await tester.tap(find.text('Play Bible'));
+    await tester.pump();
+    expect(find.text('Pause'), findsOneWidget);
+    expect(scrollButtonColor(), isNull);
+    expect(controller.isPixelScrolling, isFalse);
+    expect(controller.hasFrameDriver, isFalse);
+    expect(controller.lastNonzeroStep, 3);
+  });
+
   testWidgets(
     'first tap stops active autoscroll and the next tap reaches content',
     (tester) async {

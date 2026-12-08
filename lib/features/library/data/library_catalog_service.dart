@@ -1,3 +1,4 @@
+import 'library_reader_cover_profile.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -298,25 +299,20 @@ class LibraryCatalogService {
         final isEpub = ext == '.epub';
         final matchingRows = await db.query(
           'library_items',
-          columns: const ['id', 'collection_name', 'cover_path', 'deleted_at'],
+          columns: const [
+            'id',
+            'collection_name',
+            'cover_path',
+            'deleted_at',
+            'relative_path',
+          ],
           where: 'id = ? OR LOWER(relative_path) = ?',
           whereArgs: [itemId, relativePath.toLowerCase()],
+          orderBy: "LOWER(relative_path) LIKE 'research/managedbundles/%' DESC",
           limit: 1,
         );
-        final matchedRow = matchingRows.isEmpty ? null : matchingRows.first;
-        final matchedIsSoftRetired =
-            (matchedRow?['deleted_at'] as String?)?.trim().isNotEmpty == true;
-        if (matchedIsSoftRetired) {
-          // This exact managed path already has a soft-retired row (a
-          // duplicate that lost edition selection, or a shell deliberately
-          // archived as unreadable). The file being present on disk is not
-          // evidence it should come back — resurrecting it here is exactly
-          // the bug that let quarantined duplicates like the invalid IC/COS
-          // placeholders reappear after a refresh. Leave the retired row
-          // untouched and do not stand up a replacement active row for it.
-          continue;
-        }
-        final existingRow = matchedRow;
+        final existingRow = matchingRows.firstOrNull;
+        if (protectFromOfficialRefresh(existingRow)) continue;
         final existingId = existingRow?['id']?.toString().trim() ?? '';
         final existingCollection =
             existingRow?['collection_name']?.toString().trim() ?? '';
@@ -398,7 +394,7 @@ class LibraryCatalogService {
           await db.insert(
             'library_items',
             insertPayload,
-            conflictAlgorithm: ConflictAlgorithm.replace,
+            conflictAlgorithm: ConflictAlgorithm.ignore,
           );
         } else {
           if (existingId != itemId) {
@@ -411,7 +407,8 @@ class LibraryCatalogService {
           await db.update(
             'library_items',
             updatePayload,
-            where: 'id = ?',
+            where:
+                "id = ? AND LOWER(relative_path) NOT LIKE 'research/managedbundles/%'",
             whereArgs: [itemId],
           );
         }
@@ -1331,11 +1328,15 @@ class LibraryCatalogService {
         : deduped;
   }
 
-  Future<LibraryCatalogItem?> loadItemById(String id) async {
+  Future<LibraryCatalogItem?> loadItemById(
+    String id, {
+    bool hydrateMetadata = true,
+  }) async {
     final items = await _queryItems(
       where: 'li.id = ?',
       args: [id.trim()],
       limit: 1,
+      hydrateMetadata: hydrateMetadata,
     );
     return items.isEmpty ? null : items.first;
   }
@@ -1636,6 +1637,7 @@ class LibraryCatalogService {
     required String where,
     required List<Object?> args,
     required int limit,
+    bool hydrateMetadata = true,
     Database? database,
   }) async {
     Future<List<Map<String, Object?>>> read(Database db) => db.rawQuery(
@@ -1695,10 +1697,9 @@ class LibraryCatalogService {
             source: ELibraryReadSource.eLibraryDb,
           );
     final rows = rowResult.value;
-    final hydratedRows = await _hydrateCatalogRows(
-      rows,
-      database: rowResult.database,
-    );
+    final hydratedRows = hydrateMetadata
+        ? await _hydrateCatalogRows(rows, database: rowResult.database)
+        : rows;
     final hydratedRootPath = await LibraryRootService.instance
         .accessibleLibraryRootPath();
     return hydratedRows
@@ -2231,7 +2232,15 @@ class LibraryCatalogItem {
       row['file_hash']?.toString(),
       row['source_work_id']?.toString(),
     );
-    final coverPathValue = OptionalBookCompanions.matchesWor(sourceFingerprint)
+    final coverPathValue =
+        !libraryUsesSourceBoundStepsRecording(sourceFingerprint) &&
+            libraryUsesOriginalStepsCover(
+              sourceHash: sourceFingerprint,
+              workId: row['source_work_id']?.toString(),
+              fileName: row['file_name']?.toString(),
+            )
+        ? 'assets/library_covers/SC.png'
+        : OptionalBookCompanions.matchesWor(sourceFingerprint)
         ? 'assets/library_covers/thumbs/WOR.png'
         : row['cover_path']?.toString().trim();
     final resolvedCoverPath = _resolveCoverPath(
@@ -2415,6 +2424,8 @@ class LibraryCatalogItem {
   String get displayTitle => _stripCatalogEditionCodeSuffix(_rawDisplayTitle);
 
   String get _rawDisplayTitle {
+    if (libraryUsesPpListeningEdition(fileHash))
+      return 'Patriarchs and Prophets';
     final trimmed = title.trim();
     if (_isWaggonerOnRomansEdition(this)) return 'Waggoner on Romans';
     if (_isGenericPioneerTitle(trimmed) && fileName.trim().isNotEmpty) {
@@ -2456,6 +2467,7 @@ class LibraryCatalogItem {
   }
 
   String get displayAuthor {
+    if (libraryUsesPpListeningEdition(fileHash)) return 'Ellen G. White';
     if (_isWaggonerOnRomansEdition(this)) return 'E. J. Waggoner';
     final normalizedAuthor = normalizeLibraryAuthor(author);
     if (normalizedAuthor != null) return normalizedAuthor;
@@ -2703,13 +2715,14 @@ class LibraryCatalogNavigationItem {
   final int? bodyOrder;
 
   LibraryCatalogNavigationItem copyWith({
+    String? label,
     bool? isFrontMatter,
     bool? isBodyStart,
   }) {
     return LibraryCatalogNavigationItem(
       id: id,
       parentId: parentId,
-      label: label,
+      label: label ?? this.label,
       href: href,
       anchorId: anchorId,
       spineIndex: spineIndex,

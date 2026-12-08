@@ -73,7 +73,7 @@ class PresentationItemSettingsRepository {
         },
         elementAlignments: {
           ...current.elementAlignments,
-          if (alignment != null) identity[1]: alignment,
+          identity[1]: ?alignment,
         },
       );
     }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import '../data/bundled_audio_setup.dart';
 import '../../../core/bootstrap/bundled_content_platform.dart';
+import '../../../core/bootstrap/publisher_content.dart';
 
 class BundledAudioStatus extends StatefulWidget {
   const BundledAudioStatus({super.key, this.sourceHashes = const {}});
@@ -39,7 +40,7 @@ class _BundledAudioStatusState extends State<BundledAudioStatus> {
     super.initState();
     BundledAudioSetup.instance.addListener(_scheduleCompletionHide);
     _scheduleCompletionHide();
-    if (bundledContentEnabled) {
+    if (bundledContentEnabled && !PublisherContent.instance.optionalMode) {
       BundledAudioSetup.instance.ensure(sourceHashes: widget.sourceHashes);
     }
   }
@@ -48,6 +49,7 @@ class _BundledAudioStatusState extends State<BundledAudioStatus> {
   void didUpdateWidget(covariant BundledAudioStatus oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (bundledContentEnabled &&
+        !PublisherContent.instance.optionalMode &&
         !setEquals(oldWidget.sourceHashes, widget.sourceHashes)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -59,7 +61,9 @@ class _BundledAudioStatusState extends State<BundledAudioStatus> {
 
   @override
   Widget build(BuildContext context) {
-    if (!bundledContentEnabled) return const SizedBox.shrink();
+    if (!bundledContentEnabled || PublisherContent.instance.optionalMode) {
+      return const SizedBox.shrink();
+    }
     final setup = BundledAudioSetup.instance;
     return ListenableBuilder(
       listenable: setup,

@@ -1,0 +1,20 @@
+/// CSS properties retained when a Journal document is sanitized.
+const journalHtmlStyles = {
+  'color',
+  'background-color',
+  'font-family',
+  'font-size',
+  'text-align',
+  'font-weight',
+  'font-style',
+  'text-decoration',
+  'vertical-align',
+  'margin-left',
+  'margin-right',
+  'text-indent',
+  'margin-top',
+  'margin-bottom',
+  'line-height',
+  'width',
+  'min-width',
+};

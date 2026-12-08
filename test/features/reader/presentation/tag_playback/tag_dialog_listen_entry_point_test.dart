@@ -44,6 +44,33 @@ Widget tab(
 }
 
 void main() {
+  testWidgets(
+    'tag entry requests ordinary keyboard input without password restrictions',
+    (tester) async {
+      await tester.pumpWidget(tab(const [], (_) {}));
+      final field = find.byType(TextField).first;
+      await tester.showKeyboard(field);
+      final clients = tester.testTextInput.log
+          .where((call) => call.method == 'TextInput.setClient')
+          .toList();
+      expect(clients, isNotEmpty);
+      final configuration = (clients.last.arguments as List)[1] as Map;
+      expect((configuration['inputType'] as Map)['name'], 'TextInputType.text');
+      expect(
+        configuration['enableSuggestions'],
+        isTrue,
+        reason:
+            'Flutter adds Android visible-password flags when suggestions are disabled',
+      );
+      expect(configuration['obscureText'], isFalse);
+      expect(configuration['autocorrect'], isFalse);
+      await tester.enterText(field, 'spoken tag name');
+      expect(
+        tester.widget<TextField>(field).controller!.text,
+        'spoken tag name',
+      );
+    },
+  );
   testWidgets('empty hashtag exposes Add note on a phone-sized screen', (
     tester,
   ) async {

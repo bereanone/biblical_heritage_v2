@@ -3,6 +3,22 @@
 part of 'bible_explorer_screen.dart';
 
 extension _BibleExplorerScreenRangeActions on _BibleExplorerScreenState {
+  JournalContext _verseStudyLocation(VerseLine line) {
+    final name = _bookNames[line.bookNumber] ?? 'Book ${line.bookNumber}';
+    return JournalContext.verse(
+      line.bookNumber,
+      line.chapter,
+      line.verse,
+      '$name ${line.chapter}:${line.verse}',
+    );
+  }
+
+  Future<void> _openVerseStudyNotes(VerseLine line) async {
+    _stopReaderAutoscroll();
+    await showStudyLocationNotes(context, _verseStudyLocation(line));
+    if (mounted) setState(() => _highlightRefreshTick++);
+  }
+
   void _clearBibleSearchSessionForManualSelection() {
     if (_activeBibleSearchSession == null && !_isBibleSearchNavigationActive) {
       return;
@@ -264,10 +280,16 @@ extension _BibleExplorerScreenRangeActions on _BibleExplorerScreenState {
         endLabel: verseRefs.last,
       ),
       fontScale: _fontScale,
+      allowPromises: _readerShortcutsAvailable,
+      allowPlayback: _macAutoScroll?.audioEnabled ?? false,
+      allowStudyNotes: true,
     );
     if (!mounted || action == null) return;
 
     switch (action) {
+      case ViewerRangeAction.playFromHere:
+        await _playRangeFromVerse(low);
+        return;
       case ViewerRangeAction.copyNoCitation:
         await _copyRangeToClipboard(copyText, label, includeCitation: false);
         break;
@@ -313,9 +335,31 @@ extension _BibleExplorerScreenRangeActions on _BibleExplorerScreenState {
       case ViewerRangeAction.addHashTag:
         await _applyHashTagToSelection(selectedLines, passage);
         break;
+      case ViewerRangeAction.addStudyNote:
+        await addStudyLocationNote(
+          context,
+          selectedLines.map(_verseStudyLocation).toList(),
+          label,
+        );
+        return;
       case ViewerRangeAction.addDollarTag:
         await _openHashTagScreenForSelection(selectedLines, passage);
         return;
+      case ViewerRangeAction.addToPromises:
+        final saved = await showDialog<bool>(
+          context: context,
+          builder: (_) => AddPromiseDialog(
+            text: copyText,
+            reference: label,
+            lookupReference: verseRefs.join('; '),
+          ),
+        );
+        if (mounted && saved == true) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Added to My promises')));
+        }
+        break;
       case ViewerRangeAction.addToMemory:
         await _addRangeToMemory(passage.bookName, selectedLines);
         break;
@@ -373,6 +417,28 @@ extension _BibleExplorerScreenRangeActions on _BibleExplorerScreenState {
           });
         }
         return;
+    }
+  }
+
+  Future<void> _playRangeFromVerse(int blockId) async {
+    final controller = _macAutoScroll;
+    if (controller == null || !controller.audioEnabled) return;
+    try {
+      await _audioPreferencesReady;
+      if (!mounted || !controller.audioEnabled) return;
+      // An explicit range start restarts at the selected verse boundary.
+      await _bundledNarrator?.stop();
+      if (!mounted || !controller.audioEnabled) return;
+      await _navigateToBlockId(blockId, recordHistory: true);
+      if (!mounted ||
+          !controller.audioEnabled ||
+          _liveVisibleLocation.narrationStart?.blockId != blockId) {
+        return;
+      }
+      setState(() => _rangeSelection = _rangeSelection.clear());
+      controller.startNarration();
+    } catch (_) {
+      if (mounted) _showRangeActionMessage('Unable to start Bible audio here.');
     }
   }
 

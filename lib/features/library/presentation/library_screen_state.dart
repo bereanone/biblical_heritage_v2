@@ -12,11 +12,13 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     'adventist_pioneer_library',
   };
 
+  static const _coverSizeSetting = 'elibrary_shelf_cover_size';
+
   final _service = LibraryCatalogService.instance;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  // Large/compact/keyboard-open layouts place the search field at different
-  // positions in the widget tree. A stable GlobalKey lets Flutter relocate
+  // The keyboard-open layout moves the search field into a scrolling form.
+  // A stable GlobalKey lets Flutter relocate
   // its Element (and the EditableText's live input connection) across those
   // positions instead of disposing and recreating it, which would otherwise
   // close the on-screen keyboard mid-focus.
@@ -28,29 +30,32 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
   _LibraryTab _tab = _LibraryTab.topShelf;
   List<String> _topShelfIds = [];
   _LibraryView _view = _LibraryView.shelf;
+  _LibraryCoverSize _coverSize = _LibraryCoverSize.medium;
   double _viewerFontScale = 1.3;
   String _fileTypeFilter = libraryMediaFilterAll;
   String _collectionFilter = 'all';
   String _searchQuery = '';
+  bool _showSourceSearch = false;
   String? _selectedInitialLetter;
   String? _selectedBookId;
+  bool _openingBook = false;
   List<LibraryCatalogItem> _items = const [];
   PioneerCapturedHtmlAvailableImportReport? _captureImportReport;
   bool _loadingCaptureImports = false;
   bool _captureImportDialogVisible = false;
   PageRoute<dynamic>? _observedRoute;
-
-  // macOS enforces a 900x700 minimum window size (MainFlutterWindow.swift),
-  // which leaves ~568 logical px of height for this LayoutBuilder at the
-  // smallest window the OS allows. The height threshold must sit above
-  // that floor or the compact layout would be unreachable by resizing a
-  // macOS window at all, even at the smallest size a user can drag to.
-  static const double _kCompactHeightThreshold = 650;
-  static const double _kCompactWidthThreshold = 640;
+  final _downloadJob = ELibrarySetupJob.instance;
+  final _topShelfDownloads = TopShelfDownloads.instance;
+  late int _observedDownloadCompletion;
+  late int _observedTopShelfCount;
 
   @override
   void initState() {
     super.initState();
+    _observedDownloadCompletion = _downloadJob.completionCount;
+    _downloadJob.addListener(_onDownloadChanged);
+    _observedTopShelfCount = _topShelfDownloads.installedCount;
+    _topShelfDownloads.addListener(_onTopShelfDownloadChanged);
     final initialReport = widget.initialCapturedImportReport;
     if (initialReport != null) {
       _captureImportReport = initialReport;
@@ -82,6 +87,8 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
 
   @override
   void dispose() {
+    _downloadJob.removeListener(_onDownloadChanged);
+    _topShelfDownloads.removeListener(_onTopShelfDownloadChanged);
     appRouteObserver.unsubscribe(this);
     _observedRoute = null;
     _searchFocusNode.dispose();
@@ -89,8 +96,33 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     super.dispose();
   }
 
+  void _onDownloadChanged() {
+    if (_observedDownloadCompletion == _downloadJob.completionCount) return;
+    _observedDownloadCompletion = _downloadJob.completionCount;
+    if (_downloadJob.catalogChanged) unawaited(_reloadItems());
+  }
+
+  void _onTopShelfDownloadChanged() {
+    final count = _topShelfDownloads.installedCount;
+    if (count == _observedTopShelfCount) return;
+    _observedTopShelfCount = count;
+    unawaited(_reloadItems());
+  }
+
+  void _watchLibraryVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (_observedRoute?.isCurrent ?? false)) {
+        unawaited(WatchLibraryCatalog.visibleReader('library'));
+      }
+    });
+  }
+
+  @override
+  void didPush() => _watchLibraryVisible();
+
   @override
   void didPopNext() {
+    _watchLibraryVisible();
     unawaited(_reloadItems());
   }
 
@@ -112,28 +144,27 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
           .loadElibraryMediaFilter();
       final collectionFilterFuture = AppSettingsService.instance
           .loadElibraryCollectionFilter();
+      final coverSizeFuture = AppSettingsService.instance.loadRawSetting(
+        _coverSizeSetting,
+      );
       final itemsFuture = _service.loadItems(hydrateMetadata: false);
       await selectionFuture;
       final viewerFontScale = await viewerFontScaleFuture;
       final fileTypeFilter = normalizeLibraryMediaFilter(
         await fileTypeFilterFuture,
       );
+      final coverSize = _LibraryCoverSize.fromSetting(await coverSizeFuture);
       final storedCollectionFilter = await collectionFilterFuture;
       final collectionFilter = storedCollectionFilter == null
           ? _collectionFilter
           : _normalizeCollectionFilterSelection(storedCollectionFilter);
       final items = await itemsFuture;
       final selection = await LibraryRootService.instance.loadSelection();
-      final topShelfRaw = await AppSettingsService.instance.loadTopShelf(
-        availableItemIds: items.map((i) => i.id).toSet(),
+      final topShelfRaw = await _savedShelfFor(items);
+      final topShelf = await _preferAcceptedPpShelf(
+        _decodeShelfIds(topShelfRaw),
+        items,
       );
-      List<String> topShelf = [];
-      try {
-        topShelf = (jsonDecode(topShelfRaw ?? '[]') as List)
-            .whereType<String>()
-            .toSet()
-            .toList();
-      } catch (_) {}
 
       if (!mounted) return;
       setState(() {
@@ -147,6 +178,7 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
           _tab = _LibraryTab.books;
         }
         _viewerFontScale = viewerFontScale;
+        _coverSize = coverSize;
         _fileTypeFilter = fileTypeFilter;
         _collectionFilter = collectionFilter;
         _loading = false;
@@ -180,20 +212,19 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
 
   Future<void> _reloadItems() async {
     final items = await _service.loadItems(hydrateMetadata: false);
-    final topShelfRaw = await AppSettingsService.instance.loadTopShelf(
-      availableItemIds: items.map((i) => i.id).toSet(),
+    final topShelfRaw = await _savedShelfFor(items);
+    final topShelf = await _preferAcceptedPpShelf(
+      _decodeShelfIds(topShelfRaw),
+      items,
     );
-    List<String> topShelf = [];
-    try {
-      topShelf = (jsonDecode(topShelfRaw ?? '[]') as List)
-          .whereType<String>()
-          .toSet()
-          .toList();
-    } catch (_) {}
+    final coverSize = _LibraryCoverSize.fromSetting(
+      await AppSettingsService.instance.loadRawSetting(_coverSizeSetting),
+    );
     if (!mounted) return;
     setState(() {
       _items = items;
       _topShelfIds = topShelf;
+      _coverSize = coverSize;
     });
     unawaited(WatchLibraryCatalog.refresh());
     await _refreshCaptureImportReport(promptOnDiscovery: false);
@@ -461,32 +492,83 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
   }
 
   Future<void> _openELibrarySetup() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ELibrarySetupScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: _buildDownloadBooks));
     if (!mounted) return;
     await _reloadItems();
   }
 
   Future<void> _openBookReader(LibraryCatalogItem item) async {
-    final resolvedItem = await _service.loadItemById(item.id) ?? item;
-    if (!mounted) return;
-    if (!await ensureLibraryItemOpenable(context, resolvedItem)) return;
-    if (!mounted) return;
-    final initialHref = _initialBookHref(resolvedItem);
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LibraryBookReaderScreen(
-          item: resolvedItem,
-          initialHref: initialHref,
-          onReturnToBible: _returnToBibleFromBookReader,
-          themeMode: widget.themeMode,
-          onThemeChanged: widget.onThemeChanged,
+    if (_openingBook) return;
+    _openingBook = true;
+    try {
+      final resolvedItem =
+          await _service.loadItemById(item.id, hydrateMetadata: false) ?? item;
+      if (!mounted) return;
+      if (!await ensureLibraryItemOpenable(context, resolvedItem)) return;
+      if (!mounted) return;
+      if (resolvedItem.isPdf && Platform.isMacOS) {
+        await _openLibraryPdf(resolvedItem);
+        return;
+      }
+      await Navigator.of(
+        context,
+        rootNavigator: !widget.compactSourcePane,
+      ).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LibraryBookReaderScreen(
+            // Saved progress belongs to item. initialHref is reserved for a
+            // deliberate navigation request, which bypasses paragraph resume.
+            item: resolvedItem,
+            embeddedInJournal: widget.compactSourcePane,
+            onReturnToBible: widget.compactSourcePane
+                ? null
+                : _returnToBibleFromBookReader,
+            themeMode: widget.themeMode,
+            onThemeChanged: widget.onThemeChanged,
+          ),
         ),
-      ),
-    );
-    if (!mounted) return;
-    await _reloadItems();
+      );
+      if (!mounted) return;
+      await _reloadItems();
+    } finally {
+      _openingBook = false;
+    }
+  }
+
+  Future<void> _openLibraryPdf(LibraryCatalogItem item) async {
+    try {
+      final root = await LibraryRootService.instance
+          .accessibleLibraryRootPath();
+      final file = root == null
+          ? null
+          : await LibraryRootService.instance.resolveExistingAssetFile(
+              rootPath: root,
+              relativePath: item.relativePath,
+            );
+      if (!mounted) return;
+      if (file == null) {
+        throw const FormatException(
+          'Reconnect the Library Root to open this PDF.',
+        );
+      }
+      final review = await reviewPdf(
+        context,
+        title: item.displayTitle,
+        file: file,
+      );
+      if (mounted && review?.saved == true) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('PDF copy saved.')));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open or save the PDF. $error')),
+      );
+    }
   }
 
   void _returnToBibleFromBookReader() {
@@ -508,33 +590,6 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     }
   }
 
-  Future<void> _refreshFolders() async {
-    final path = _selection?.path;
-    if (path == null || path.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose a Library Root first.')),
-      );
-      return;
-    }
-
-    await LibraryRootService.instance.ensureStructure(path);
-    await _service.refreshManagedItemsFromDisk();
-    if (!mounted) return;
-    final unindexed = await _service.countUnindexedManagedItems();
-    if (!mounted) return;
-    final message = unindexed > 0
-        ? 'Library refreshed — $unindexed book${unindexed == 1 ? '' : 's'} '
-              'not yet indexed. Open eLibrary Setup and tap Index New/Changed Books.'
-        : 'Library folders refreshed.';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: Duration(seconds: unindexed > 0 ? 5 : 4),
-      ),
-    );
-    await _load();
-  }
-
   Future<void> _openBibleApp() async {
     final openBible = widget.onOpenBible;
     if (openBible != null) {
@@ -549,18 +604,6 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     }
 
     await navigator.maybePop();
-  }
-
-  String? _initialBookHref(LibraryCatalogItem item) {
-    if (item.isPeriodical) return null;
-    // Only a position saved by an actual open counts; a stray epub_href on a
-    // never-opened item must not override the reader's first-open defaults
-    // (devotional current-date entry, front-matter skipping).
-    if (item.lastOpened == null) return null;
-    final savedHref = item.epubHref?.trim() ?? '';
-    if (savedHref.isNotEmpty) return savedHref;
-
-    return null;
   }
 
   Future<void> _setFileTypeFilter(String value) async {
@@ -673,6 +716,26 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     ];
   }
 
+  Future<List<String>> _preferAcceptedPpShelf(
+    List<String> ids,
+    List<LibraryCatalogItem> items,
+  ) async {
+    final accepted = items
+        .where((item) => libraryUsesPpListeningEdition(item.fileHash))
+        .firstOrNull;
+    final next = libraryPreferredPpShelf(ids, accepted?.id);
+    if (identical(next, ids)) return ids;
+    try {
+      await AppSettingsService.instance.saveRawSetting(
+        'elibrary_top_shelf_v1',
+        jsonEncode(next),
+      );
+    } catch (_) {
+      return ids;
+    }
+    return next;
+  }
+
   Future<void> _showTopShelfMenu(LibraryCatalogItem item) async {
     final present = _topShelfIds.contains(item.id);
     final action = await showModalBottomSheet<String>(
@@ -764,11 +827,28 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     setState(() => _view = view);
   }
 
+  Future<void> _setCoverSize(_LibraryCoverSize size) async {
+    if (size == _coverSize) return;
+    setState(() => _coverSize = size);
+    try {
+      await AppSettingsService.instance.saveRawSetting(
+        _coverSizeSetting,
+        size.name,
+      );
+    } catch (_) {
+      if (!mounted || size != _coverSize) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the cover size.')),
+      );
+    }
+  }
+
   void _setInitialLetter(String? letter) {
     setState(() => _selectedInitialLetter = letter);
   }
 
   Future<void> _selectBook(LibraryCatalogItem item) async {
+    if (_openingBook) return;
     setState(() => _selectedBookId = item.id);
     final availability = libraryItemAvailability(item);
     if (!availability.isAvailable) {
@@ -1060,13 +1140,7 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
     final background = theme.scaffoldBackgroundColor;
     final cardBackground = _librarySurfaceLowColor(theme);
     final selection = _selection;
-    final collectionOptions = <LibraryCollectionFilterOption>[
-      const LibraryCollectionFilterOption(
-        value: 'top_shelf',
-        label: 'Top Shelf',
-      ),
-      ..._availableCollectionFilters,
-    ];
+    final collectionOptions = _availableCollectionFilters;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
@@ -1075,48 +1149,52 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
         scale: _viewerFontScale,
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(widget.compactSourcePane ? 8 : 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _LibraryHeader(
-                  selection: selection,
-                  captureImportReport: _captureImportReport,
-                  captureImportLoading: _loadingCaptureImports,
-                  onOpenBible: _openBibleApp,
-                  onOpenLibraryRootSetup: _openLibraryRootSetup,
-                  onOpenELibrarySetup: _openELibrarySetup,
-                  onRefresh: _refreshFolders,
-                  onOpenCaptureImports: _openCaptureImports,
-                ),
-                BundledAudioStatus(
-                  sourceHashes: _items
-                      .where(libraryItemIsNormallyReadable)
-                      .map((item) => item.fileHash)
-                      .whereType<String>()
-                      .toSet(),
-                ),
-                const SizedBox(height: 12),
+                if (!widget.compactSourcePane) ...[
+                  _LibraryHeader(
+                    selection: selection,
+                    captureImportReport: _captureImportReport,
+                    captureImportLoading: _loadingCaptureImports,
+                    onOpenBible: _openBibleApp,
+                    onOpenLibraryRootSetup: _openLibraryRootSetup,
+                    onOpenELibrarySetup: _openELibrarySetup,
+                    onOpenCaptureImports: _openCaptureImports,
+                  ),
+                  const ELibraryDownloadIndicator(),
+                  OptionalLibraryDownloadCard(
+                    onReady: () => unawaited(_reloadItems()),
+                  ),
+                  BundledAudioStatus(
+                    sourceHashes: _items
+                        .where(libraryItemIsNormallyReadable)
+                        .map((item) => item.fileHash)
+                        .whereType<String>()
+                        .toSet(),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 Expanded(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: cardBackground,
                       borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: _libraryOutlineColor(theme)),
+                      border: widget.compactSourcePane
+                          ? null
+                          : Border.all(color: _libraryOutlineColor(theme)),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(
+                        widget.compactSourcePane ? 4 : 12,
+                      ),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final collectionWidth = (constraints.maxWidth * 0.42)
-                              .clamp(200.0, 300.0)
-                              .toDouble();
-                          final useKeyboardScrollablePhoneLayout =
-                              constraints.maxWidth < 600 && keyboardInset > 0;
-                          final isCompact =
-                              constraints.maxHeight <
-                                  _kCompactHeightThreshold ||
-                              constraints.maxWidth < _kCompactWidthThreshold;
+                          final width = constraints.maxWidth;
+                          final scrollControls =
+                              (width < 600 && keyboardInset > 0) ||
+                              constraints.maxHeight < 220;
                           final catalogPane = AnimatedSwitcher(
                             duration: const Duration(milliseconds: 180),
                             child: switch (_tab) {
@@ -1125,6 +1203,7 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
                                 books: _topShelfBooks,
                                 selectedBookId: _selectedBookId,
                                 view: _view,
+                                coverSize: _coverSize,
                                 onSelectBook: _selectBook,
                                 onLongPressBook: (item) =>
                                     unawaited(_showTopShelfMenu(item)),
@@ -1136,6 +1215,7 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
                                 books: _filteredBooks,
                                 selectedBookId: _selectedBookId,
                                 view: _view,
+                                coverSize: _coverSize,
                                 onSelectBook: _selectBook,
                                 onLongPressBook: (item) =>
                                     unawaited(_showTopShelfMenu(item)),
@@ -1153,82 +1233,222 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
                             },
                           );
 
-                          final titleFilterRow = Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'Library',
-                                style: libraryScaledTextStyle(
-                                  theme.textTheme.headlineSmall,
-                                  libraryTitleScale(
-                                    libraryFontScaleOf(context),
+                          if (widget.compactSourcePane) {
+                            return Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _CollectionFilterMenu(
+                                        currentValue: switch (_tab) {
+                                          _LibraryTab.topShelf => 'top_shelf',
+                                          _LibraryTab.recent =>
+                                            'journal_recent',
+                                          _LibraryTab.books =>
+                                            _collectionFilter,
+                                        },
+                                        options: [
+                                          const LibraryCollectionFilterOption(
+                                            value: 'top_shelf',
+                                            label: 'Top Shelf',
+                                          ),
+                                          ...collectionOptions,
+                                          const LibraryCollectionFilterOption(
+                                            value: 'journal_recent',
+                                            label: 'Recent',
+                                          ),
+                                        ],
+                                        onSelected: (value) {
+                                          if (value == 'journal_recent') {
+                                            _setTab(_LibraryTab.recent);
+                                          } else {
+                                            _handleCollectionFilterSelected(
+                                              value,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                    if (_tab != _LibraryTab.recent &&
+                                        _view == _LibraryView.shelf)
+                                      _CoverSizeMenu(
+                                        size: _coverSize,
+                                        onSelected: _setCoverSize,
+                                        iconOnly: true,
+                                      ),
+                                    IconButton(
+                                      tooltip: 'Find book or title',
+                                      icon: Icon(
+                                        _showSourceSearch
+                                            ? Icons.search_off
+                                            : Icons.search,
+                                      ),
+                                      onPressed: () {
+                                        setState(
+                                          () => _showSourceSearch =
+                                              !_showSourceSearch,
+                                        );
+                                        if (_showSourceSearch) {
+                                          _searchFocusNode.requestFocus();
+                                        } else {
+                                          _searchFocusNode.unfocus();
+                                          _searchController.clear();
+                                          _applySearchQuery('');
+                                        }
+                                      },
+                                    ),
+                                    PopupMenuButton<VoidCallback>(
+                                      tooltip: 'eLibrary options',
+                                      onSelected: (action) => action(),
+                                      itemBuilder: (context) => [
+                                        PopupMenuItem(
+                                          value: () =>
+                                              showLibraryCatalogSearchDialog(
+                                                this.context,
+                                                fontScale: _viewerFontScale,
+                                                embeddedInJournal: true,
+                                              ),
+                                          child: const Text('Search book text'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: () => _setView(
+                                            _view == _LibraryView.shelf
+                                                ? _LibraryView.list
+                                                : _LibraryView.shelf,
+                                          ),
+                                          child: Text(
+                                            _view == _LibraryView.shelf
+                                                ? 'List view'
+                                                : 'Shelf view',
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          value: () =>
+                                              Navigator.of(this.context).push(
+                                                MaterialPageRoute<void>(
+                                                  builder: (_) => LibraryScreen(
+                                                    themeMode: widget.themeMode,
+                                                    onThemeChanged:
+                                                        widget.onThemeChanged,
+                                                  ),
+                                                ),
+                                              ),
+                                          child: const Text(
+                                            'Full eLibrary controls',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                if (_showSourceSearch) ...[
+                                  const SizedBox(height: 4),
+                                  _SearchField(
+                                    key: _searchFieldKey,
+                                    controller: _searchController,
+                                    focusNode: _searchFocusNode,
+                                    onChanged: _setSearchQuery,
+                                    onSubmitted: (_) =>
+                                        _applySearchQueryFromField(),
+                                    onApply: _applySearchQueryFromField,
+                                    onClear: _clearSearchQuery,
                                   ),
-                                  fontWeight: FontWeight.w800,
-                                  color: theme.colorScheme.onSurface,
-                                ),
-                              ),
-                              SizedBox(
-                                width: collectionWidth,
-                                child: _CollectionFilterMenu(
-                                  currentValue: _tab == _LibraryTab.topShelf
-                                      ? 'top_shelf'
-                                      : _collectionFilter,
-                                  options: collectionOptions,
-                                  onSelected: _handleCollectionFilterSelected,
-                                ),
-                              ),
-                              _FileTypeFilterMenu(
-                                currentValue: _fileTypeFilter,
-                                onSelected: _setFileTypeFilter,
-                              ),
-                              _SearchTextButton(
-                                onPressed: () => showLibraryCatalogSearchDialog(
-                                  context,
-                                  fontScale: _viewerFontScale,
-                                  onReturnToBible: _returnToBibleFromBookReader,
-                                ),
-                              ),
-                            ],
-                          );
+                                ],
+                                const SizedBox(height: 8),
+                                Expanded(child: catalogPane),
+                              ],
+                            );
+                          }
 
-                          // Full, non-collapsing control set used both by the
-                          // keyboard-open phone layout (scrolls as one unit
-                          // with the results) and by large/tall layouts
-                          // (stays fixed above an independently-scrolling
-                          // results area — see the `!isCompact` branch below).
+                          final titleSearchWidth = width >= 820
+                              ? (width * .34).clamp(300.0, 500.0).toDouble()
+                              : width;
                           final catalogControls = <Widget>[
-                            titleFilterRow,
-                            const SizedBox(height: 10),
-                            _SearchField(
-                              key: _searchFieldKey,
-                              controller: _searchController,
-                              focusNode: _searchFocusNode,
-                              onChanged: _setSearchQuery,
-                              onSubmitted: (_) => _applySearchQueryFromField(),
-                              onApply: _applySearchQueryFromField,
-                              onClear: _clearSearchQuery,
+                            Wrap(
+                              key: const ValueKey('library-catalog-toolbar'),
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _TabSelector(
+                                  selectedTab: _tab,
+                                  onChanged: _setTab,
+                                ),
+                                if (_tab != _LibraryTab.recent)
+                                  _ViewToggleRow(
+                                    view: _view,
+                                    onViewChanged: _setView,
+                                  ),
+                                if (_tab != _LibraryTab.recent &&
+                                    _view == _LibraryView.shelf)
+                                  _CoverSizeMenu(
+                                    size: _coverSize,
+                                    onSelected: _setCoverSize,
+                                  ),
+                                SizedBox(
+                                  width: titleSearchWidth,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: _SearchField(
+                                          key: _searchFieldKey,
+                                          controller: _searchController,
+                                          focusNode: _searchFocusNode,
+                                          onChanged: _setSearchQuery,
+                                          onSubmitted: (_) =>
+                                              _applySearchQueryFromField(),
+                                          onApply: _applySearchQueryFromField,
+                                          onClear: _clearSearchQuery,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _SearchTextButton(
+                                        iconOnly: width < 400,
+                                        onPressed: () =>
+                                            showLibraryCatalogSearchDialog(
+                                              context,
+                                              fontScale: _viewerFontScale,
+                                              onReturnToBible:
+                                                  _returnToBibleFromBookReader,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_tab == _LibraryTab.books)
+                                  SizedBox(
+                                    width: math.min(width, 400.0),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: _CollectionFilterMenu(
+                                            currentValue: _collectionFilter,
+                                            options: collectionOptions,
+                                            onSelected:
+                                                _handleCollectionFilterSelected,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _FileTypeFilterMenu(
+                                          currentValue: _fileTypeFilter,
+                                          onSelected: _setFileTypeFilter,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
                             ),
-                            const SizedBox(height: 10),
-                            _TabSelector(selectedTab: _tab, onChanged: _setTab),
-                            const SizedBox(height: 10),
-                            if (_tab == _LibraryTab.books) ...[
+                            if (_tab == _LibraryTab.books &&
+                                _availableInitialLetters.isNotEmpty) ...[
+                              const SizedBox(height: 6),
                               _AlphabetStrip(
                                 selectedInitialLetter: _selectedInitialLetter,
                                 availableInitialLetters:
                                     _availableInitialLetters,
                                 onChanged: _setInitialLetter,
                               ),
-                              const SizedBox(height: 10),
                             ],
-                            if (_tab != _LibraryTab.recent) ...[
-                              _ViewToggleRow(
-                                view: _view,
-                                onViewChanged: _setView,
-                              ),
-                              const SizedBox(height: 10),
-                            ],
+                            const SizedBox(height: 8),
                           ];
 
                           if (_loading) {
@@ -1272,7 +1492,7 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
                                             OutlinedButton(
                                               onPressed: _openELibrarySetup,
                                               child: const Text(
-                                                'Open eLibrary Setup',
+                                                'Download Books',
                                               ),
                                             ),
                                           ],
@@ -1285,7 +1505,7 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
                             );
                           }
 
-                          if (useKeyboardScrollablePhoneLayout) {
+                          if (scrollControls) {
                             // A focused text field must stay reachable above
                             // the keyboard, so controls and results scroll
                             // together as a single unit here.
@@ -1314,131 +1534,13 @@ class _LibraryScreenState extends State<LibraryScreen> with RouteAware {
                             );
                           }
 
-                          if (!isCompact) {
-                            // Enough vertical space: keep every control
-                            // fixed and permanently visible; only the
-                            // book-results area scrolls.
-                            return Column(
-                              key: const ValueKey('library-standard-layout'),
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ...catalogControls,
-                                Expanded(child: catalogPane),
-                              ],
-                            );
-                          }
-
-                          // Keep the compact controls fixed while books scroll.
-                          // Resizing a short shelf during a drag shrinks its scroll
-                          // extent, clamps the offset, and can bounce it to the top.
-                          final stickyToolbar = Column(
-                            key: const ValueKey('library-sticky-toolbar'),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _CollectionFilterMenu(
-                                      currentValue: _tab == _LibraryTab.topShelf
-                                          ? 'top_shelf'
-                                          : _collectionFilter,
-                                      options: collectionOptions,
-                                      onSelected:
-                                          _handleCollectionFilterSelected,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _SearchTextButton(
-                                    onPressed: () =>
-                                        showLibraryCatalogSearchDialog(
-                                          context,
-                                          fontScale: _viewerFontScale,
-                                          onReturnToBible:
-                                              _returnToBibleFromBookReader,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  _TabSelector(
-                                    selectedTab: _tab,
-                                    onChanged: _setTab,
-                                  ),
-                                  if (_tab != _LibraryTab.recent)
-                                    _ViewToggleRow(
-                                      view: _view,
-                                      onViewChanged: _setView,
-                                    ),
-                                ],
-                              ),
-                            ],
-                          );
-
-                          final secondaryControls = <Widget>[
-                            Wrap(
-                              spacing: 10,
-                              runSpacing: 10,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  'Library',
-                                  style: libraryScaledTextStyle(
-                                    theme.textTheme.headlineSmall,
-                                    libraryTitleScale(
-                                      libraryFontScaleOf(context),
-                                    ),
-                                    fontWeight: FontWeight.w800,
-                                    color: theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                                _FileTypeFilterMenu(
-                                  currentValue: _fileTypeFilter,
-                                  onSelected: _setFileTypeFilter,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            _SearchField(
-                              key: _searchFieldKey,
-                              controller: _searchController,
-                              focusNode: _searchFocusNode,
-                              onChanged: _setSearchQuery,
-                              onSubmitted: (_) => _applySearchQueryFromField(),
-                              onApply: _applySearchQueryFromField,
-                              onClear: _clearSearchQuery,
-                            ),
-                            if (_tab == _LibraryTab.books) ...[
-                              const SizedBox(height: 10),
-                              _AlphabetStrip(
-                                selectedInitialLetter: _selectedInitialLetter,
-                                availableInitialLetters:
-                                    _availableInitialLetters,
-                                onChanged: _setInitialLetter,
-                              ),
-                            ],
-                          ];
-
+                          // A fixed toolbar keeps the viewport stable while
+                          // swiping through covers in a short window.
                           return Column(
                             key: const ValueKey('library-standard-layout'),
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              stickyToolbar,
-                              Padding(
-                                key: const ValueKey(
-                                  'library-secondary-controls',
-                                ),
-                                padding: const EdgeInsets.only(top: 10),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: secondaryControls,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
+                              ...catalogControls,
                               Expanded(child: catalogPane),
                             ],
                           );

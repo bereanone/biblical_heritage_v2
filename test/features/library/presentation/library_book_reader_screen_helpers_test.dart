@@ -11,7 +11,10 @@ import 'package:studybible2/core/bootstrap/library_root_service.dart';
 import 'package:studybible2/core/database/elibrary_database.dart';
 import 'package:studybible2/core/database/user_database.dart';
 import 'package:studybible2/features/library/data/library_catalog_service.dart';
+import 'package:studybible2/features/library/data/library_document_canonicalizer.dart';
+import 'package:studybible2/features/library/data/library_document_repository.dart';
 import 'package:studybible2/features/library/data/library_reader_opening.dart';
+import 'package:studybible2/features/library/presentation/canonical_library_reader.dart';
 import 'package:studybible2/features/library/presentation/library_book_reader_screen.dart';
 import 'package:studybible2/features/library/presentation/library_navigation_tree.dart';
 import 'package:studybible2/features/reader/data/commentary_research_library_service.dart';
@@ -2070,6 +2073,20 @@ void main() {
         );
         await LocalSettingsStore.instance.ensureDeviceId();
 
+        // This fixture imports its own book. Prepare its empty test catalog
+        // before exercising the reader UI with mobile platform settings.
+        final catalog = File(
+          p.join(libraryRootDir.path, 'Databases', 'eLibrary.db'),
+        );
+        await catalog.create(recursive: true);
+        final previousPlatform = debugDefaultTargetPlatformOverride;
+        try {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          await ELibraryDatabase.instance.database;
+        } finally {
+          debugDefaultTargetPlatformOverride = previousPlatform;
+        }
+
         sourceFolder = await _createCaptureFolder(
           root: captureRootDir,
           folderName: 'SSP',
@@ -2235,9 +2252,11 @@ void main() {
             );
             await _pumpUntilFinder(
               tester,
-              find.text('The Story of the Seer of Patmos'),
+              find.byKey(const ValueKey('elibrary-bottom-toolbar')),
             );
 
+            expect(find.byIcon(Icons.arrow_back).hitTestable(), findsOneWidget);
+            expect(find.byTooltip('Journal').hitTestable(), findsOneWidget);
             final safeArea = tester.getRect(
               find.byKey(const ValueKey('elibrary-toolbar-safe-area')),
             );
@@ -2285,6 +2304,132 @@ void main() {
             debugDefaultTargetPlatformOverride = null;
             expect(tester.takeException(), isNull);
           },
+        );
+      }
+
+      for (final canonical in [false, true]) {
+        final reader = canonical ? 'canonical' : 'imported';
+        testWidgets(
+          'tap the arrows and swipe the full $reader book toolbar both ways',
+          (tester) async {
+            await tester.binding.setSurfaceSize(const Size(390, 800));
+            addTearDown(() => tester.binding.setSurfaceSize(null));
+            final Widget screen;
+            if (canonical) {
+              final db = (await tester.runAsync(() async {
+                final db = await ELibraryDatabase.instance.database;
+                await const LibraryDocumentCanonicalizer().canonicalize(
+                  db: db,
+                  libraryItemId: importedItem.id,
+                  source: File(p.join(sourceFolder.path, 'capture.html')),
+                );
+                return db;
+              }))!;
+              screen = CanonicalLibraryReaderScreen(
+                item: importedItem,
+                repository: LibraryDocumentRepository(db),
+              );
+            } else {
+              screen = LibraryBookReaderScreen(
+                item: importedItem,
+                enableCanonicalReader: false,
+              );
+            }
+            await tester.pumpWidget(MaterialApp(home: screen));
+
+            final chapterText = canonical
+                ? find.byKey(const ValueKey('canonical-visible-heading'))
+                : find.byWidgetPredicate(
+                    (widget) =>
+                        widget is RichText &&
+                        widget.text.toPlainText().contains('First paragraph'),
+                  );
+            for (var i = 0; i < 80 && chapterText.evaluate().isEmpty; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              );
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+            expect(chapterText, findsWidgets);
+            await _pumpTransient(tester);
+            final readingPosition = tester.getRect(chapterText.first);
+            final currentHeading = canonical
+                ? tester.widget<Text>(chapterText).data
+                : null;
+            void expectSameChapter() {
+              if (canonical) {
+                expect(tester.widget<Text>(chapterText).data, currentHeading);
+              }
+              expect(tester.getRect(chapterText.first), readingPosition);
+            }
+
+            final help = find.byTooltip('Reader Help');
+            final nav = find.byTooltip('Next section heading');
+            final bar = find.ancestor(
+              of: help,
+              matching: find.byType(SingleChildScrollView),
+            );
+            expect(bar, findsOneWidget);
+            expect(help.hitTestable(), findsOneWidget);
+            expect(nav.hitTestable(), findsNothing);
+
+            final more = find.byTooltip('Show more toolbar controls');
+            final first = find.byTooltip('Show first toolbar controls');
+            expect(more.hitTestable(), findsOneWidget);
+            expect(first, findsNothing);
+            expect(tester.getCenter(more).dx, greaterThan(340));
+            await tester.tap(more);
+            await _pumpTransient(tester);
+            expect(nav.hitTestable(), findsOneWidget);
+            expect(more, findsNothing);
+            expect(first.hitTestable(), findsOneWidget);
+            expect(tester.getCenter(first).dx, lessThan(50));
+            expectSameChapter();
+            await tester.tap(first);
+            await _pumpTransient(tester);
+            expect(help.hitTestable(), findsOneWidget);
+            expect(more.hitTestable(), findsOneWidget);
+            expect(first, findsNothing);
+            expectSameChapter();
+
+            for (
+              var i = 0;
+              i < 5 && nav.hitTestable().evaluate().isEmpty;
+              i++
+            ) {
+              await tester.drag(bar, const Offset(-250, 0));
+              await _pumpTransient(tester);
+            }
+            expect(nav.hitTestable(), findsOneWidget);
+            expect(help.hitTestable(), findsNothing);
+            for (
+              var i = 0;
+              i < 5 && help.hitTestable().evaluate().isEmpty;
+              i++
+            ) {
+              await tester.drag(bar, const Offset(250, 0));
+              await _pumpTransient(tester);
+            }
+            expect(help.hitTestable(), findsOneWidget);
+            expectSameChapter();
+            await tester.tap(help);
+            await _pumpTransient(tester);
+            expect(find.text('eLibrary Reader Help'), findsOneWidget);
+            await tester.pumpWidget(const SizedBox.shrink());
+            // Both catalogs persist the reading position asynchronously
+            // when the reader closes. Let their callbacks re-enter the
+            // widget-test zone before the fixture closes the databases.
+            for (var i = 0; i < 5; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              );
+              await tester.pump();
+            }
+          },
+          variant: const TargetPlatformVariant({
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          }),
         );
       }
 

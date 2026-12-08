@@ -206,64 +206,49 @@ void main() {
     );
   }
 
-  test(
-    'each update asks once and ordinary relaunches keep the choice',
-    () async {
-      await StartupCoordinator.instance.initialize();
-      for (final build in ['76', '77']) {
-        installBuild(build);
+  test('updates keep current data without asking, on every build', () async {
+    await StartupCoordinator.instance.initialize();
+    for (final build in ['76', '77']) {
+      installBuild(build);
+      for (var restart = 0; restart < 2; restart++) {
         await UserDatabase.instance.close();
         final updated = await StartupCoordinator.instance.initialize();
-        expect(updated.requiresDecision, isTrue);
-        expect(updated.isUpdateReview, isTrue);
-        // Seeing the screen alone is not an acknowledgement.
-        expect(
-          (await StartupCoordinator.instance.initialize()).requiresDecision,
-          isTrue,
-        );
-        await StartupCoordinator.instance.keepCurrentData();
-        for (var restart = 0; restart < 2; restart++) {
-          await UserDatabase.instance.close();
-          expect(
-            (await StartupCoordinator.instance.initialize()).isReady,
-            isTrue,
-          );
-        }
+        expect(updated.isReady, isTrue);
+        expect(updated.requiresDecision, isFalse);
       }
-    },
-  );
+    }
+  });
 
-  test('an older completion with no build acknowledgement asks once', () async {
+  test('an older completion with no build acknowledgement does not ask', () async {
     await StartupCoordinator.instance.keepCurrentData();
     final settings = await LocalSettingsStore.instance.load();
     settings.remove('startup_reviewed_version');
     await LocalSettingsStore.instance.save(settings);
-    expect(
-      (await StartupCoordinator.instance.initialize()).isUpdateReview,
-      isTrue,
-    );
-    await StartupCoordinator.instance.keepCurrentData();
+    await UserDatabase.instance.close();
     expect((await StartupCoordinator.instance.initialize()).isReady, isTrue);
   });
 
-  test('both backup choices acknowledge only the current build', () async {
-    for (final upgrade in [false, true]) {
-      installBuild(upgrade ? '77' : '76');
-      await createLegacyDatabase(withRealContent: true);
-      if (upgrade) {
-        await StartupCoordinator.instance.backUpAndUpgrade();
-      } else {
-        await StartupCoordinator.instance.startFreshButKeepLegacyBackup();
-      }
-      await UserDatabase.instance.close();
-      expect((await StartupCoordinator.instance.initialize()).isReady, isTrue);
-    }
-    installBuild('78');
-    expect(
-      (await StartupCoordinator.instance.initialize()).isUpdateReview,
-      isTrue,
+  for (final upgrade in [false, true]) {
+    test(
+      'first-run ${upgrade ? "upgrade" : "fresh start"} is ready and later '
+      'updates do not ask',
+      () async {
+        installBuild('77');
+        await createLegacyDatabase(withRealContent: true);
+        final result = upgrade
+            ? await StartupCoordinator.instance.backUpAndUpgrade()
+            : await StartupCoordinator.instance.startFreshButKeepLegacyBackup();
+        expect(result.importBlocked, isFalse);
+        expect(result.requiresDecision, isFalse);
+        await UserDatabase.instance.close();
+        expect((await StartupCoordinator.instance.initialize()).isReady, isTrue);
+        installBuild('78');
+        await UserDatabase.instance.close();
+        expect((await StartupCoordinator.instance.initialize()).isReady, isTrue);
+      },
     );
-  });
+  }
+
   for (final upgrade in [false, true]) {
     test(
       'empty SQLite journal is backed up safely for ${upgrade ? "upgrade" : "fresh start"}',

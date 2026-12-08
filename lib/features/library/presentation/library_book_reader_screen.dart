@@ -1,5 +1,17 @@
+import 'compact_library_reader_header.dart';
+import 'library_selection_clipboard.dart';
+import 'library_reader_progress.dart';
+import 'library_book_cover_page.dart';
+import '../data/library_reader_cover_profile.dart';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import '../data/bundled_audio_installer.dart';
+import '../data/verified_audio_download.dart';
 import 'library_reader_help.dart';
+import '../../reader/presentation/reader_toolbar_strip.dart';
 import 'watch_library_catalog.dart';
+import '../../../core/navigation/app_route_observer.dart';
 import 'watch_library_reader_coordinator.dart';
 // ignore_for_file: unused_element, dead_code
 
@@ -29,6 +41,7 @@ import '../data/library_reader_state_writer.dart';
 import '../data/library_search_navigation_target.dart';
 import '../data/library_section_heuristics.dart';
 import '../../reader/data/commentary_research_library_service.dart';
+import '../../journal/presentation/journal_screen.dart';
 import '../../reader/presentation/highlight_render.dart';
 import '../../reader/presentation/tag_quick_apply_helper.dart';
 import '../../reader/presentation/tag_screen_launcher.dart';
@@ -42,6 +55,7 @@ import 'elibrary_highlight_color_picker.dart';
 import 'epub_text_flow.dart';
 import 'library_continuous_section_window.dart';
 import 'library_font_scale.dart';
+import 'reader_paragraph_indent.dart';
 import 'library_navigation_tree.dart';
 import 'library_live_section_controller.dart';
 import 'reader_tilt_autoscroll_controller.dart';
@@ -55,7 +69,11 @@ import 'library_narration_media_controls.dart';
 import 'library_speech_controls.dart';
 import 'library_speech_scroll_follower.dart';
 import 'canonical_library_reader.dart';
+import '../../journal/data/journal_repository.dart';
+import '../../journal/presentation/study_location_notes.dart';
+import '../data/library_study_tags.dart';
 import '../data/library_citation_links.dart';
+import '../data/library_source_presentation.dart';
 import 'library_verse_popup.dart';
 import 'library_book_reader_selection_menu.dart';
 export 'library_book_reader_selection_menu.dart';
@@ -64,6 +82,9 @@ import '../../utilities/data/pioneer_captured_html_import_folder_service.dart';
 import '../../utilities/data/pioneer_book_package_import_service.dart';
 import '../../utilities/data/pioneer_text_import_service.dart';
 import '../../utilities/presentation/elibrary_setup_screen.dart';
+
+import '../data/library_numbered_sections.dart';
+import 'library_section_divider.dart';
 
 part 'epub_inline_span_builder.dart';
 part 'epub_body_block_parser.dart';
@@ -88,6 +109,8 @@ bool libraryReaderSteadyAutoscrollEnabled({
 }) => hasReadableSections && !item.isPdf;
 
 enum _ReaderBookMenuAction {
+  showCover,
+  importRecording,
   openELibrarySetup,
   removeCurrentBook,
   repairCurrentImportedBook,
@@ -101,14 +124,17 @@ class LibraryBookReaderScreen extends StatefulWidget {
     this.initialAnchorId,
     this.initialSpineIndex,
     this.initialParagraphIndex,
+    this.initialMarkupBlockIndex,
     this.searchTarget,
     this.searchQuery,
     this.highlightTerms = const [],
     this.searchSession,
     this.onReturnToBible,
+    this.backLabel,
     this.themeMode,
     this.onThemeChanged,
     this.enableCanonicalReader = true,
+    this.embeddedInJournal = false,
   });
 
   final LibraryCatalogItem item;
@@ -116,14 +142,17 @@ class LibraryBookReaderScreen extends StatefulWidget {
   final String? initialAnchorId;
   final int? initialSpineIndex;
   final int? initialParagraphIndex;
+  final int? initialMarkupBlockIndex;
   final LibrarySearchNavigationTarget? searchTarget;
   final String? searchQuery;
   final List<String> highlightTerms;
   final LibraryCatalogSearchSession? searchSession;
   final VoidCallback? onReturnToBible;
+  final String? backLabel;
   final AppThemeMode? themeMode;
   final ValueChanged<AppThemeMode>? onThemeChanged;
   final bool enableCanonicalReader;
+  final bool embeddedInJournal;
 
   @override
   State<LibraryBookReaderScreen> createState() =>
@@ -131,7 +160,14 @@ class LibraryBookReaderScreen extends StatefulWidget {
 }
 
 class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
+  LibraryStudyLocations? _studyLocations;
+
+  void _studyMarkersChanged() {
+    if (mounted) setState(() {});
+  }
+
+  PageRoute<dynamic>? _watchReaderRoute;
   final _service = CommentaryResearchLibraryService.instance;
   final ItemScrollController _itemScrollController = ItemScrollController();
   final ItemPositionsListener _itemPositionsListener =
@@ -203,6 +239,17 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
   @override
   void initState() {
     super.initState();
+    final useCanonicalGate = shouldAttemptCanonicalDocumentReader(
+      item: widget.item,
+      routingEnabled: widget.enableCanonicalReader,
+    );
+    if (!useCanonicalGate) {
+      _studyLocations = LibraryStudyLocations(
+        widget.item.id,
+        widget.item.relativePath,
+      )..addListener(_studyMarkersChanged);
+      unawaited(_studyLocations!.reload());
+    }
     WatchLibraryReaderNavigation.register(this, _openWatchBook);
     final searchTarget = widget.searchTarget;
     if (searchTarget != null) {
@@ -234,13 +281,48 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     final initialSearchTerm = widget.searchQuery?.trim() ?? '';
     _lastSearchTerm = initialSearchTerm.isNotEmpty ? initialSearchTerm : null;
     _itemPositionsListener.itemPositions.addListener(_onBodyScroll);
-    _load();
-    unawaited(_loadCitationResolver());
+    // The gate owns preparation and creates a separate legacy reader if needed.
+    if (!useCanonicalGate) {
+      _load();
+      unawaited(_loadCitationResolver());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _watchReaderRoute) {
+      appRouteObserver.unsubscribe(this);
+      _watchReaderRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  void _watchLibraryVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (_watchReaderRoute?.isCurrent ?? false)) {
+        unawaited(
+          WatchLibraryCatalog.visibleReader('library', bookId: widget.item.id),
+        );
+      }
+    });
+  }
+
+  @override
+  void didPush() => _watchLibraryVisible();
+  @override
+  void didPopNext() {
+    _watchLibraryVisible();
+    if (_studyLocations case final locations?) unawaited(locations.reload());
   }
 
   Future<bool> _openWatchBook(String bookId) async {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
-    if (widget.item.id == bookId) return true;
+    if (widget.item.id == bookId) {
+      await WatchLibraryCatalog.visibleReader('library', bookId: bookId);
+      return true;
+    }
     final item = await LibraryCatalogService.instance.loadItemById(bookId);
     if (!mounted ||
         item == null ||
@@ -249,11 +331,15 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       return false;
     }
     unawaited(
-      Navigator.of(context, rootNavigator: true).pushReplacement<void, void>(
+      Navigator.of(
+        context,
+        rootNavigator: !widget.embeddedInJournal,
+      ).pushReplacement<void, void>(
         MaterialPageRoute<void>(
           builder: (_) => LibraryBookReaderScreen(
             item: item,
             onReturnToBible: widget.onReturnToBible,
+            embeddedInJournal: widget.embeddedInJournal,
             themeMode: widget.themeMode,
             onThemeChanged: widget.onThemeChanged,
           ),
@@ -286,6 +372,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
 
   @override
   void dispose() {
+    _studyLocations?.dispose();
+    unawaited(_readerProgress.close());
+    appRouteObserver.unsubscribe(this);
     WatchLibraryReaderNavigation.unregister(this);
     for (final recognizer in _citationRecognizers.values) {
       recognizer.dispose();
@@ -304,6 +393,16 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
   }
 
   Timer? _geometryDebounce;
+  late final _readerProgress = LibraryReaderProgress<Future<void> Function()>(
+    capture: _captureCurrentLocation,
+    persist: (write) => write(),
+    onError: (error, stack) =>
+        debugPrint('Reading position save failed: $error'),
+  );
+
+  void _schedulePositionSave() {
+    if (!_loading) _readerProgress.schedule();
+  }
 
   final _citationRecognizers = <String, TapGestureRecognizer>{};
 
@@ -315,7 +414,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
             _steadyAutoScroll.stopForManualInteraction();
             await _tiltAutoScroll.stop();
             if (!mounted) return;
-            await showLibraryVersePopup(
+            await showBookBibleCitation(
               context,
               Uri.decodeComponent(
                 href.substring('studybible-citation:'.length),
@@ -332,6 +431,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       _windowUpdateScheduled = false;
       if (!mounted || _bodyScrollPosition == null) return;
       _updateContinuousWindowFromVisibility();
+      _schedulePositionSave();
     });
   }
 
@@ -485,7 +585,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     final parts = item.sourceCursor.split(':');
     final sectionIndex = int.parse(parts[0]);
     final blockIndex = int.parse(parts[1]);
-    if (item.startOffset > 0) {
+    if (item.startOffset > 0 && _speechCursor == item.sourceCursor) {
       // Later slices of a long paragraph: keep the spoken part on screen.
       if (!recorded && !_steadyAutoScroll.isScrolling) return;
       final block = _contentSectionForIndex(sectionIndex)?.blocks[blockIndex];
@@ -531,7 +631,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       // can hide the beginning when a paragraph is taller than the viewport.
       await followSpeechInBlock(
         blockContext: target,
-        progress: 0,
+        progress: librarySpeechProgress(item.startOffset, item.sourceLength),
         continuous: recorded,
       );
     }
@@ -629,6 +729,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
         notification is ScrollUpdateNotification &&
         notification.dragDetails != null;
     if (isManualStart || isManualUpdate) {
+      if (_selectedRecordedCursor != null) {
+        setState(() => _selectedRecordedCursor = null);
+      }
       _tiltAutoScroll.stopForManualInteraction();
       _steadyAutoScroll.stopForManualInteraction();
       _readerFocusNode.requestFocus();
@@ -646,6 +749,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      unawaited(_saveCurrentLocation());
       _tiltAutoScroll.stop();
       // iOS keeps narrating behind a locked screen; stopping here would end it.
       if (librarySpeechSurvivesBackground(_steadyAutoScroll)) return;
@@ -699,9 +803,23 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
             );
       final navigationItems = widget.item.isPdf
           ? const <LibraryCatalogNavigationItem>[]
-          : await LibraryCatalogService.instance.loadNavigationItems(
-              widget.item.id,
-            );
+          : (await LibraryCatalogService.instance.loadNavigationItems(
+                  widget.item.id,
+                ))
+                .map((entry) {
+                  if (!libraryUsesPpListeningEdition(widget.item.fileHash))
+                    return entry;
+                  final anchor =
+                      entry.anchorId ??
+                      Uri.tryParse(entry.href ?? '')?.fragment;
+                  final section = ppNumberedSections
+                      .where((s) => s.anchor == anchor)
+                      .firstOrNull;
+                  return section == null
+                      ? entry
+                      : entry.copyWith(label: section.label);
+                })
+                .toList(growable: false);
       final sections = widget.item.isPdf
           ? loadedSections
           : libraryReaderSectionsWithHeadingOnlyNavigation(
@@ -933,6 +1051,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       lastSearchTerm: _lastSearchTerm,
       initialMode: ReaderSearchMode.elibrary,
       onReturnToBible: widget.onReturnToBible,
+      embeddedInJournal: widget.embeddedInJournal,
     );
     if (!mounted || selection == null) return;
     final selectedSearchTerm = selection.lastSearchTerm.trim();
@@ -961,7 +1080,10 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     );
     await AppSettingsService.instance.saveLastElibrarySearch(nextSession.query);
     if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).pushReplacement(
+    Navigator.of(
+      context,
+      rootNavigator: !widget.embeddedInJournal,
+    ).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => LibraryBookReaderScreen(
           item: nextResult.item,
@@ -970,9 +1092,34 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
           highlightTerms: extractLibrarySearchHighlightTerms(nextSession.query),
           searchSession: nextSession,
           onReturnToBible: widget.onReturnToBible,
+          embeddedInJournal: widget.embeddedInJournal,
           themeMode: widget.themeMode,
           onThemeChanged: widget.onThemeChanged,
         ),
+      ),
+    );
+  }
+
+  void _activateSectionForParagraph(int sectionIndex) {
+    if (sectionIndex == _selectedIndex) return;
+    _clearLibraryRangeSelection();
+    _selectSection(sectionIndex, forNarration: true);
+  }
+
+  void _selectCurrentParagraph(int sectionIndex, int blockIndex) {
+    final cursor = '$sectionIndex:$blockIndex';
+    if (cursor == _selectedRecordedCursor) return;
+    _activateSectionForParagraph(sectionIndex);
+    setState(() {
+      _selectedRecordedCursor = cursor;
+      _speechCursor = null;
+    });
+    unawaited(_tiltAutoScroll.stop());
+    unawaited(_saveCurrentLocation());
+    unawaited(
+      _paragraphPlaybackKey.currentState?.selectForPlayback(
+        cursor,
+        exact: true,
       ),
     );
   }
@@ -1032,7 +1179,8 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     required int devotionalFallbackParagraphCount,
     required Map<int, String> sectionReferenceCodes,
   }) {
-    if (block.kind != 'paragraph') return null;
+    if (block.kind != 'paragraph')
+      return libraryEpubContinuationDisplayCode(block);
     final sectionTitle = libraryReaderDisplaySectionTitle(section?.title ?? '');
     if (item.isDevotional) {
       return libraryReaderDevotionalFallbackRefCodeForBlock(
@@ -1188,6 +1336,21 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       section: section,
       sectionBlocks: sectionBlocks,
     );
+    final selectionRange = _librarySelectionCharRange(
+      sectionBlocks: sectionBlocks,
+    );
+    final sectionIndex = section == null
+        ? _selectedIndex
+        : _sections.indexWhere((s) => s.entryName == section.entryName);
+    final studyContexts = [
+      if (section != null && selectionRange != null)
+        for (
+          var index = selectionRange.startBlockIndex;
+          index <= selectionRange.endBlockIndex;
+          index++
+        )
+          _studyContext(section.entryName, index, referenceLabel),
+    ];
     _librarySelectionActionsOpen = true;
     final action = await showLibrarySelectionRangeActionsSheet(
       context,
@@ -1201,25 +1364,19 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       ),
       fontScale: _fontScale,
       showPlayFromHere: _paragraphPlaybackKey.currentState != null,
+      onAddStudyNote: studyContexts.isEmpty
+          ? null
+          : () => addStudyLocationNote(context, studyContexts, referenceLabel),
     );
     _librarySelectionActionsOpen = false;
     if (!mounted || action == null) return;
 
     switch (action) {
       case LibrarySelectionRangeAction.playFromHere:
-        final first = _rangeSelection.lowerAnchor;
-        if (first == null) return;
-        final sectionIndex = section == null
-            ? _selectedIndex
-            : _sections.indexWhere((s) => s.entryName == section.entryName);
-        if (sectionIndex < 0) return;
-        final cursor = '$sectionIndex:${first.blockIndex}';
-        if (first.blockIndex < 0 || first.blockIndex >= sectionBlocks.length)
-          return;
-        final run = _splitLibraryTextRuns(
-          sectionBlocks[first.blockIndex].text,
-        ).where((run) => run.tokenIndex == first.tokenIndex).firstOrNull;
-        final selectedOffset = run?.startOffset ?? 0;
+        if (sectionIndex < 0 || selectionRange == null) return;
+        final blockIndex = selectionRange.startBlockIndex;
+        final cursor = '$sectionIndex:$blockIndex';
+        final selectedOffset = selectionRange.startCharOffset;
         setState(() {
           _selectedRecordedCursor = cursor;
           _rangeSelection = _rangeSelection.clear();
@@ -1230,42 +1387,42 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
         );
         return;
       case LibrarySelectionRangeAction.copyNoCitation:
-        await _copyLibrarySelectionToClipboard(selectedText);
-        return;
       case LibrarySelectionRangeAction.copyWithCitation:
-        await _copyLibrarySelectionWithReferenceToClipboard(
-          selectedText: selectedText,
-          item: item,
-          section: section,
-          sectionBlocks: sectionBlocks,
-        );
-        return;
       case LibrarySelectionRangeAction.copyWithMarkup:
-        await _copyLibrarySelectionWithMarkupToClipboard(selectedText);
-        return;
       case LibrarySelectionRangeAction.copyWithMarkupAndCitation:
-        await _copyLibrarySelectionWithMarkupAndReferenceToClipboard(
-          selectedText: selectedText,
-          item: item,
-          section: section,
-          sectionBlocks: sectionBlocks,
+        await _copyLibrarySelection(
+          action,
+          selectedText,
+          item,
+          section,
+          sectionBlocks,
         );
         return;
       case LibrarySelectionRangeAction.underline:
         return; // This legacy renderer does not offer underlining.
       case LibrarySelectionRangeAction.highlight:
-        final chosenColor = await showElibraryHighlightColorPicker(context);
-        if (!mounted || chosenColor == null) return;
-        await AppSettingsService.instance.saveDefaultElibraryHighlightColorHex(
-          chosenColor,
-        );
-        await _saveElibraryHighlightForSelection(
-          item: item,
-          section: section,
-          sectionBlocks: sectionBlocks,
+        await showElibraryHighlightGroupPicker(
+          context,
           referenceLabel: referenceLabel,
-          selectedText: selectedText,
-          colorHex: chosenColor,
+          onApply: (color) => _saveElibraryHighlightForSelection(
+            item: item,
+            section: section,
+            sectionBlocks: sectionBlocks,
+            referenceLabel: referenceLabel,
+            selectedText: selectedText,
+            colorHex: color,
+          ),
+          onRemove:
+              _hasElibraryMarkupOverlapForSelection(
+                section: section,
+                sectionBlocks: sectionBlocks,
+              )
+              ? () => _clearElibraryMarkupForSelection(
+                  item: item,
+                  section: section,
+                  sectionBlocks: sectionBlocks,
+                )
+              : null,
         );
         return;
       case LibrarySelectionRangeAction.addHashTag:
@@ -1298,64 +1455,45 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     }
   }
 
-  Future<void> _copyLibrarySelectionToClipboard(String selectedText) async {
-    await _copyLibrarySelectionPayloadToClipboard(selectedText: selectedText);
-  }
-
-  Future<void> _copyLibrarySelectionWithReferenceToClipboard({
-    required String selectedText,
-    required LibraryCatalogItem item,
-    required LibraryBookSection? section,
-    required List<LibraryBookBlock> sectionBlocks,
-  }) async {
-    final referenceLabel = _buildLibrarySelectionReferenceLabel(
-      item: item,
-      section: section,
-      sectionBlocks: sectionBlocks,
-    );
-    await _copyLibrarySelectionPayloadToClipboard(
-      selectedText: selectedText,
-      referenceLabel: referenceLabel,
-    );
-  }
-
-  Future<void> _copyLibrarySelectionWithMarkupToClipboard(
+  Future<void> _copyLibrarySelection(
+    LibrarySelectionRangeAction action,
     String selectedText,
+    LibraryCatalogItem item,
+    LibraryBookSection? section,
+    List<LibraryBookBlock> blocks,
   ) async {
-    // Rich clipboard export is not available yet, so markup copies intentionally
-    // fall back to plain text until a safe rich path exists.
-    await _copyLibrarySelectionPayloadToClipboard(selectedText: selectedText);
-  }
-
-  Future<void> _copyLibrarySelectionWithMarkupAndReferenceToClipboard({
-    required String selectedText,
-    required LibraryCatalogItem item,
-    required LibraryBookSection? section,
-    required List<LibraryBookBlock> sectionBlocks,
-  }) async {
-    final referenceLabel = _buildLibrarySelectionReferenceLabel(
-      item: item,
-      section: section,
-      sectionBlocks: sectionBlocks,
-    );
-    // Rich clipboard export is not available yet, so markup copies intentionally
-    // fall back to plain text until a safe rich path exists.
-    await _copyLibrarySelectionPayloadToClipboard(
+    final range = _librarySelectionCharRange(sectionBlocks: blocks);
+    await copyLibrarySelectionClipboard(
+      action: action,
       selectedText: selectedText,
-      referenceLabel: referenceLabel,
+      referenceLabel: _buildLibrarySelectionReferenceLabel(
+        item: item,
+        section: section,
+        sectionBlocks: blocks,
+      ),
+      sourceBlocks: blocks.map((b) => b.text).toList(),
+      markups: _elibraryMarkupsByHref[section?.entryName] ?? const [],
+      buildParts: () => [
+        if (range != null)
+          for (var i = range.startBlockIndex; i <= range.endBlockIndex; i++)
+            LibraryClipboardPart(
+              index: i,
+              text: blocks[i].text,
+              start: i == range.startBlockIndex ? range.startCharOffset : 0,
+              end: i == range.endBlockIndex
+                  ? range.endCharOffset
+                  : blocks[i].text.length,
+              spans: _buildEpubInlineSpans(
+                html: blocks[i].html,
+                fallbackText: blocks[i].text,
+                baseStyle: TextStyle(
+                  fontWeight: blocks[i].isHeading ? FontWeight.w700 : null,
+                  fontStyle: blocks[i].isBlockquote ? FontStyle.italic : null,
+                ),
+              ),
+            ),
+      ],
     );
-  }
-
-  Future<void> _copyLibrarySelectionPayloadToClipboard({
-    required String selectedText,
-    String? referenceLabel,
-  }) async {
-    final payload = buildLibrarySelectionClipboardText(
-      selectedText,
-      referenceLabel: referenceLabel,
-    );
-    if (payload.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: payload));
   }
 
   Future<Map<String, List<ElibraryMarkupRecord>>> _loadElibraryMarkups(
@@ -1473,11 +1611,11 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     required String selectedText,
     required String colorHex,
   }) async {
-    if (section == null) return;
+    if (section == null) throw StateError('Missing eLibrary section.');
     final selectionRange = _librarySelectionCharRange(
       sectionBlocks: sectionBlocks,
     );
-    if (selectionRange == null) return;
+    if (selectionRange == null) throw StateError('Missing eLibrary selection.');
 
     final endpoints = _buildLibrarySelectionReferenceEndpoints(
       item: item,
@@ -1485,67 +1623,55 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       sectionBlocks: sectionBlocks,
     );
 
-    try {
-      final saved = await ElibraryMarkupRepository().saveHighlight(
-        libraryItemId: item.id,
-        epubHref: section.entryName,
-        startBlockIndex: selectionRange.startBlockIndex,
-        startCharOffset: selectionRange.startCharOffset,
-        endBlockIndex: selectionRange.endBlockIndex,
-        endCharOffset: selectionRange.endCharOffset,
-        startTokenIndex: _rangeSelection.lowerAnchor?.tokenIndex,
-        endTokenIndex: _rangeSelection.upperAnchor?.tokenIndex,
-        refStart: endpoints.refStart,
-        refEnd: endpoints.refEnd,
-        compactRef: referenceLabel,
-        selectedTextSnapshot: selectedText,
-        color: colorHex,
-      );
-      if (saved == null) {
-        throw StateError('Unable to save eLibrary highlight.');
-      }
-      if (!mounted) return;
-      setState(() {
-        final sectionKey = section.entryName;
-        final existing = List<ElibraryMarkupRecord>.of(
-          _elibraryMarkupsByHref[sectionKey] ?? const <ElibraryMarkupRecord>[],
-        );
-        existing.removeWhere((record) {
-          return record.markupType == ElibraryMarkupRepository.highlightType &&
-              record.startBlockIndex == saved.startBlockIndex &&
-              record.startCharOffset == saved.startCharOffset &&
-              record.endBlockIndex == saved.endBlockIndex &&
-              record.endCharOffset == saved.endCharOffset;
-        });
-        existing.add(saved);
-        existing.sort((left, right) {
-          final blockCompare = left.startBlockIndex.compareTo(
-            right.startBlockIndex,
-          );
-          if (blockCompare != 0) return blockCompare;
-          final charCompare = left.startCharOffset.compareTo(
-            right.startCharOffset,
-          );
-          if (charCompare != 0) return charCompare;
-          return left.id.compareTo(right.id);
-        });
-        _elibraryMarkupsByHref = <String, List<ElibraryMarkupRecord>>{
-          ..._elibraryMarkupsByHref,
-          sectionKey: existing,
-        };
-        _rangeSelection = _rangeSelection.clear();
-      });
-    } catch (error) {
-      debugPrint(
-        '[LibraryBookReader] Failed to save eLibrary highlight: $error',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not save highlight for $referenceLabel.'),
-        ),
-      );
+    final saved = await ElibraryMarkupRepository().saveHighlight(
+      libraryItemId: item.id,
+      epubHref: section.entryName,
+      startBlockIndex: selectionRange.startBlockIndex,
+      startCharOffset: selectionRange.startCharOffset,
+      endBlockIndex: selectionRange.endBlockIndex,
+      endCharOffset: selectionRange.endCharOffset,
+      startTokenIndex: _rangeSelection.lowerAnchor?.tokenIndex,
+      endTokenIndex: _rangeSelection.upperAnchor?.tokenIndex,
+      refStart: endpoints.refStart,
+      refEnd: endpoints.refEnd,
+      compactRef: referenceLabel,
+      selectedTextSnapshot: selectedText,
+      color: colorHex,
+    );
+    if (saved == null) {
+      throw StateError('Unable to save eLibrary highlight.');
     }
+    if (!mounted) return;
+    setState(() {
+      final sectionKey = section.entryName;
+      final existing = List<ElibraryMarkupRecord>.of(
+        _elibraryMarkupsByHref[sectionKey] ?? const <ElibraryMarkupRecord>[],
+      );
+      existing.removeWhere((record) {
+        return record.markupType == ElibraryMarkupRepository.highlightType &&
+            record.startBlockIndex == saved.startBlockIndex &&
+            record.startCharOffset == saved.startCharOffset &&
+            record.endBlockIndex == saved.endBlockIndex &&
+            record.endCharOffset == saved.endCharOffset;
+      });
+      existing.add(saved);
+      existing.sort((left, right) {
+        final blockCompare = left.startBlockIndex.compareTo(
+          right.startBlockIndex,
+        );
+        if (blockCompare != 0) return blockCompare;
+        final charCompare = left.startCharOffset.compareTo(
+          right.startCharOffset,
+        );
+        if (charCompare != 0) return charCompare;
+        return left.id.compareTo(right.id);
+      });
+      _elibraryMarkupsByHref = <String, List<ElibraryMarkupRecord>>{
+        ..._elibraryMarkupsByHref,
+        sectionKey: existing,
+      };
+      _rangeSelection = _rangeSelection.clear();
+    });
   }
 
   Future<void> _clearElibraryMarkupForSelection({
@@ -1675,6 +1801,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       );
       if (!mounted) return;
       if (result.tag != null) {
+        if (_studyLocations case final locations?) {
+          unawaited(locations.reload());
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -1708,6 +1837,47 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
         tag: tag,
       ),
     );
+    if (mounted && _studyLocations != null) {
+      unawaited(_studyLocations!.reload());
+    }
+  }
+
+  JournalContext _studyContext(String href, int blockIndex, String label) =>
+      JournalContext.library(
+        widget.item.id,
+        libraryStudyBlockKey(href, blockIndex),
+        label,
+      );
+
+  VoidCallback? _studyMarkerForBlock(
+    String href,
+    int blockIndex,
+    int? paragraph,
+    String reference,
+  ) {
+    final locations = _studyLocations;
+    if (locations == null) return null;
+    final location = libraryStudyBlockKey(href, blockIndex);
+    final keys = [
+      location,
+      if (paragraph != null) libraryStudyParagraphKey(href, paragraph),
+    ];
+    final tags = locations.tagsAt(keys);
+    if (tags.isEmpty && !locations.hasNotes(location)) return null;
+    return () async {
+      await _tiltAutoScroll.stop();
+      if (!mounted) return;
+      await showStudyLocationNotes(
+        context,
+        _studyContext(href, blockIndex, reference),
+        tags: tags,
+        reloadTags: () async {
+          await locations.reload();
+          return locations.tagsAt(keys);
+        },
+      );
+      if (mounted) unawaited(locations.reload());
+    };
   }
 
   Future<HashTagQuickApplyResult> _applyElibraryHashTagSelectionToTag({
@@ -1774,6 +1944,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
   }
 
   Future<void> _backToBible() async {
+    if (widget.embeddedInJournal && widget.backLabel == null) {
+      return _closeToLibrary();
+    }
     final returnToBible = widget.onReturnToBible;
     final navigator = Navigator.of(context);
     await _saveCurrentLocation();
@@ -1793,7 +1966,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     final navigator = Navigator.of(context);
     await _saveCurrentLocation();
     if (!mounted) return;
-    if (navigator.canPop()) {
+    if (widget.embeddedInJournal) {
+      navigator.popUntil((route) => route.isFirst);
+    } else if (navigator.canPop()) {
       navigator.pop();
     } else {
       navigator.maybePop();
@@ -1961,12 +2136,85 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     await _load();
   }
 
+  Future<void> _importLocalRecording() async {
+    final hash = widget.item.fileHash;
+    if (hash == null || !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) return;
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+      dialogTitle: 'Choose this book’s recording package',
+    );
+    final path = picked?.files.single.path;
+    if (path == null || !mounted) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 20),
+                Expanded(child: Text('Checking and installing recording…')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final download = VerifiedAudioDownload();
+    String message;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      await BundledAudioInstaller(
+        Directory(p.join(docs.path, 'elibrary_audio')),
+        download,
+      ).installLocal(
+        archiveFile: File(path),
+        sourceHash: hash,
+        title: widget.item.title,
+      );
+      message = 'Recording installed. Press Play when you’re ready.';
+    } on FormatException catch (error) {
+      message = error.message;
+    } catch (_) {
+      message =
+          'The recording could not be installed. Your existing recordings are unchanged.';
+    } finally {
+      download.close();
+      if (navigator.mounted) navigator.pop();
+    }
+    if (mounted)
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _openELibrarySetup() async {
     await _tiltAutoScroll.stop();
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const ELibrarySetupScreen()),
     );
+  }
+
+  Future<void> _openJournal() async {
+    await _tiltAutoScroll.stop();
+    _steadyAutoScroll.stopForManualInteraction();
+    await _paragraphPlaybackKey.currentState?.pauseForInteraction();
+    if (mounted) await JournalScreen.open(context);
+  }
+
+  Future<void> _showBookCover() async {
+    if (libraryFullSizeCoverPath(widget.item.coverPath) == null || !mounted)
+      return;
+    await _paragraphPlaybackKey.currentState?.pauseForInteraction();
+    if (mounted && _itemScrollController.isAttached) {
+      _itemScrollController.jumpTo(index: 0, alignment: 0);
+    }
   }
 
   Widget _buildReaderActionsMenu({
@@ -1979,6 +2227,12 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       tooltip: 'Library actions',
       onSelected: (action) {
         switch (action) {
+          case _ReaderBookMenuAction.showCover:
+            unawaited(_showBookCover());
+            return;
+          case _ReaderBookMenuAction.importRecording:
+            unawaited(_importLocalRecording());
+            return;
           case _ReaderBookMenuAction.openELibrarySetup:
             unawaited(_openELibrarySetup());
             return;
@@ -1992,6 +2246,17 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       },
       itemBuilder: (context) {
         final items = <PopupMenuEntry<_ReaderBookMenuAction>>[
+          if (!widget.enableCanonicalReader &&
+              libraryFullSizeCoverPath(widget.item.coverPath) != null)
+            const PopupMenuItem(
+              value: _ReaderBookMenuAction.showCover,
+              child: Text('Cover'),
+            ),
+          if (widget.item.fileHash?.isNotEmpty == true)
+            const PopupMenuItem<_ReaderBookMenuAction>(
+              value: _ReaderBookMenuAction.importRecording,
+              child: Text('Import recording…'),
+            ),
           const PopupMenuItem<_ReaderBookMenuAction>(
             value: _ReaderBookMenuAction.openELibrarySetup,
             child: Text('Open eLibrary Setup'),
@@ -2051,18 +2316,43 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     );
   }
 
-  Future<void> _saveCurrentLocation() async {
-    if (widget.searchTarget != null && !_searchTargetPositioned) return;
-    final locationIndex = _stableLiveSectionIndex ?? _selectedIndex;
+  Future<void> _saveCurrentLocation() => _readerProgress.saveNow();
+
+  Future<void> Function()? _captureCurrentLocation() {
+    // A routed canonical reader (or its nested legacy fallback) owns its
+    // progress. This outer screen still loads the old opening section and
+    // must never overwrite the active reader's newer location on exit.
+    if (_loading ||
+        shouldAttemptCanonicalDocumentReader(
+          item: widget.item,
+          routingEnabled: widget.enableCanonicalReader,
+        ))
+      return null;
+    if (widget.searchTarget != null && !_searchTargetPositioned) return null;
+    final selection = _selectedRecordedCursor?.split(':');
+    final selectedSection = selection?.length == 2
+        ? int.tryParse(selection![0])
+        : null;
+    final selectedBlock = selection?.length == 2
+        ? int.tryParse(selection![1])
+        : null;
+    final locationIndex =
+        selectedSection ?? _stableLiveSectionIndex ?? _selectedIndex;
     if (_sections.isEmpty ||
         locationIndex < 0 ||
         locationIndex >= _sections.length) {
-      return;
+      return null;
     }
 
     final currentSection = _sections[locationIndex];
     final currentNavigationItem = _navigationItemForSectionIndex(locationIndex);
-    final visibleBlock = _visibleBlockForSection(locationIndex);
+    final contentBlocks = _contentSectionForIndex(locationIndex)?.blocks;
+    final visibleBlock =
+        selectedBlock != null &&
+            contentBlocks != null &&
+            selectedBlock < contentBlocks.length
+        ? contentBlocks[selectedBlock]
+        : _visibleBlockForSection(locationIndex);
     final savedHref = visibleBlock != null
         ? currentSection.entryName
         : currentNavigationItem?.href?.trim();
@@ -2078,7 +2368,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
         (currentNavigationItem?.parentId != null
             ? currentNavigationItem?.bodyOrder
             : null);
-    await LibraryReaderStateWriter.instance.saveCurrentLocation(
+    return () => LibraryReaderStateWriter.instance.saveCurrentLocation(
       libraryItemId: widget.item.id,
       currentSectionEntryName: currentSection.entryName,
       currentSectionSpineIndex: currentSection.spineIndex,
@@ -2163,6 +2453,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     _stableLiveSectionIndex = _selectedIndex;
     _sectionVisibilityHysteresis.reset();
     _publishLiveSectionLocation(generation);
+    unawaited(_saveCurrentLocation());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !forNarration && generation == _chapterGeneration) {
         _scrollToSectionUnit(_selectedIndex);
@@ -2972,11 +3263,14 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       }
       if (effectiveSectionIndex != null) {
         _selectedIndex = effectiveSectionIndex;
+        _stableLiveSectionIndex = effectiveSectionIndex;
+        _sectionVisibilityHysteresis.reset();
       }
       _pendingBodyScrollTargetKey = targetKey;
     });
     _selectContentsPlayback();
     _publishLiveSectionLocation(generation);
+    unawaited(_saveCurrentLocation());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _chapterGeneration) return;
 
@@ -3266,6 +3560,13 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       }
     }
 
+    final markupIndex = widget.initialMarkupBlockIndex;
+    if (markupIndex != null &&
+        markupIndex >= 0 &&
+        markupIndex < currentSection.blocks.length) {
+      return _blockTargetKey(currentSection.blocks[markupIndex], markupIndex);
+    }
+
     final initialParagraphIndex =
         widget.searchTarget?.paragraphOnSection ?? widget.initialParagraphIndex;
     if (initialParagraphIndex != null && initialParagraphIndex > 0) {
@@ -3317,24 +3618,14 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
   }
 
   String? _savedLocationTargetKey() {
-    final currentSection = _currentSection;
-    if (currentSection == null || currentSection.blocks.isEmpty) return null;
-
-    final savedAnchorId = widget.item.anchorId?.trim() ?? '';
-    final savedBodyOrder = widget.item.paragraphIndex;
-    if (savedAnchorId.isEmpty && savedBodyOrder == null) return null;
-
-    for (var index = 0; index < currentSection.blocks.length; index++) {
-      final block = currentSection.blocks[index];
-      if (savedAnchorId.isNotEmpty && block.anchorId?.trim() == savedAnchorId) {
-        return _blockTargetKey(block, index);
-      }
-      if (savedBodyOrder != null && block.bodyOrder == savedBodyOrder) {
-        return _blockTargetKey(block, index);
-      }
-    }
-
-    return null;
+    final section = _contentSectionForIndex(_selectedIndex) ?? _currentSection;
+    if (section == null) return null;
+    final index = libraryReaderSavedBlockIndex(
+      blocks: section.blocks,
+      anchorId: widget.item.anchorId,
+      paragraphIndex: widget.item.paragraphIndex,
+    );
+    return index == null ? null : _blockTargetKey(section.blocks[index], index);
   }
 
   String? _fallbackTargetKeyForNavigationItem(
@@ -3472,7 +3763,11 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       0.0,
       position.maxScrollExtent,
     );
-    if ((target - position.pixels).abs() < 0.5) return;
+    if ((target - position.pixels).abs() < 0.5) {
+      final previous = _adjacentWindowReadableIndex(forward: false);
+      if (previous != null) _selectSection(previous);
+      return;
+    }
     position.jumpTo(target);
   }
 
@@ -3605,6 +3900,12 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
         localPosition: localPosition,
         textDirection: textDirection,
         textAlign: textAlign,
+        displayPrefix: libraryParagraphDisplayIndent(
+          referenceCode: block.referenceCode,
+          sourceHash: widget.item.fileHash,
+          isParagraph: block.kind == 'paragraph' && !block.isBlockquote,
+          alignment: textAlign.name,
+        ),
         highlightQuery: highlightQuery,
         highlightTerms: highlightTerms,
       );
@@ -4229,6 +4530,8 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                 isNightMode: _nightMode,
                 isDevotionalNavigation: _isDevotionalNavigationBook,
                 isPeriodical: widget.item.isPeriodical,
+                hasCover:
+                    libraryFullSizeCoverPath(widget.item.coverPath) != null,
               ),
             );
           },
@@ -4237,7 +4540,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     );
 
     if (!mounted || selected == null) return;
-    if (selected is LibraryCatalogNavigationItem) {
+    if (selected == _ContentsPopupAction.cover) {
+      await _showBookCover();
+    } else if (selected is LibraryCatalogNavigationItem) {
       _selectNavigationItem(selected);
     } else if (selected is int) {
       _selectSection(selected);
@@ -4258,7 +4563,10 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     final item = widget.item;
     final contentSection = _contentSectionForIndex(sectionIndex);
     if (contentSection == null) return const SizedBox.shrink();
-    final blocks = contentSection.blocks;
+    final blocks = librarySourcePresentationSection(
+      contentSection,
+      sourceHash: item.fileHash,
+    ).blocks;
     final title = libraryReaderDisplaySectionTitle(contentSection.title);
     final composedHeadings = _composedHeadingSectionsForIndex(sectionIndex)
         .where((section) {
@@ -4295,6 +4603,20 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     var paragraphIndex = 0;
     var devotionalFallbackParagraphCount = 0;
     final children = <Widget>[];
+    final coverPath = libraryFullSizeCoverPath(item.coverPath);
+    if (coverPath != null &&
+        sectionIndex == _readableSectionIndices.firstOrNull) {
+      children.add(
+        SizedBox(
+          height: MediaQuery.sizeOf(context).height * .65,
+          child: LibraryBookCoverArtwork(
+            path: coverPath,
+            title: item.displayTitle,
+          ),
+        ),
+      );
+      children.add(const SizedBox(height: 20));
+    }
     for (final heading in headings) {
       children.add(
         SelectableText(
@@ -4335,7 +4657,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                       )] ??
                       referenceCodes[paragraphIndex] ??
                       block.referenceCode)
-          : null;
+          : libraryEpubContinuationDisplayCode(block);
       final displayedReferenceCode =
           item.id == 'library_item_research_pioneer_uriah_smith_DAR_US'
           ? referenceCode?.replaceFirst(
@@ -4348,115 +4670,113 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
       }
       final targetKey = _blockTargetKey(block, index);
       children.add(
-        ColoredBox(
-          color: _speechCursor == '$sectionIndex:$index'
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: .16)
-              : Colors.transparent,
-          child: _SectionBlockView(
-            citationRecognizer: _citationResolves != null
-                ? _citationRecognizer
-                : null,
-            citationResolves: _citationResolves,
-            key: active
-                ? _keyForBlock(targetKey)
-                : ValueKey('${contentSection.entryName}:block:$index'),
-            block: block,
-            blockIndex: index,
-            geometryRegistry: _geometryRegistry,
-            geometryScopeId:
-                'elibrary:${widget.item.id}:${contentSection.entryName}',
-            geometryRevision: _enableTextRangeGeometry ? _geometryTick : 0,
-            sectionTitle: title,
-            sectionEntryName: contentSection.entryName,
-            paragraphIndex: isParagraph ? paragraphIndex : null,
-            textColor: textColor,
-            subduedColor: subduedColor,
-            bodyFontSize: bodyFontSize,
-            searchQuery: widget.searchQuery,
-            highlightTerms: widget.highlightTerms,
-            topPadding: index == 0 ? 0 : (block.isHeading ? 18 : 6),
-            bottomPadding: block.isHeading ? 12 : 14,
-            isNightMode: isNight,
-            showRefCodes: _showRefCodes,
-            referenceCode: displayedReferenceCode,
-            hasUserMarkup: markups.isNotEmpty,
-            selectionHighlightSpec: selectionSpec,
-            rangeSelection: active
-                ? _rangeSelection
-                : const LibraryRangeSelection(),
-            persistedHighlights: markups,
-            onBlockTap:
-                active &&
-                    _rangeSelection.hasSelection &&
-                    _rangeSelection.containsBlock(index)
-                ? () {
-                    final anchor = _rangeSelection.start;
-                    if (_rangeSelection.isPendingRange && anchor != null) {
-                      _completeLibraryRangeSelection(
-                        anchor.blockIndex,
-                        anchor.tokenIndex,
+        withStudyLocationMarker(
+          ColoredBox(
+            color:
+                (_speechCursor ?? _selectedRecordedCursor) ==
+                    '$sectionIndex:$index'
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: .16)
+                : Colors.transparent,
+            child: _SectionBlockView(
+              sourceHash: widget.item.fileHash,
+              citationRecognizer: _citationResolves != null
+                  ? _citationRecognizer
+                  : null,
+              citationResolves: _citationResolves,
+              key: active
+                  ? _keyForBlock(targetKey)
+                  : ValueKey('${contentSection.entryName}:block:$index'),
+              block: block,
+              blockIndex: index,
+              geometryRegistry: _geometryRegistry,
+              geometryScopeId:
+                  'elibrary:${widget.item.id}:${contentSection.entryName}',
+              geometryRevision: _enableTextRangeGeometry ? _geometryTick : 0,
+              sectionTitle: title,
+              sectionEntryName: contentSection.entryName,
+              paragraphIndex: isParagraph ? paragraphIndex : null,
+              textColor: textColor,
+              subduedColor: subduedColor,
+              bodyFontSize: bodyFontSize,
+              searchQuery: widget.searchQuery,
+              highlightTerms: widget.highlightTerms,
+              topPadding: index == 0 ? 0 : (block.isHeading ? 18 : 6),
+              bottomPadding: block.isHeading ? 12 : 14,
+              isNightMode: isNight,
+              showRefCodes: _showRefCodes,
+              referenceCode: displayedReferenceCode,
+              hasUserMarkup: markups.isNotEmpty,
+              selectionHighlightSpec: selectionSpec,
+              rangeSelection: active
+                  ? _rangeSelection
+                  : const LibraryRangeSelection(),
+              persistedHighlights: markups,
+              onBlockTap: () {
+                _clearLibraryRangeSelection();
+                _selectCurrentParagraph(sectionIndex, index);
+              },
+              onWordLongPress: (token) {
+                _activateSectionForParagraph(sectionIndex);
+                _handleLibraryWordLongPress(
+                  blockIndex: index,
+                  tokenIndex: token,
+                );
+              },
+              onWordLongPressMove: active
+                  ? (token) => _handleLibraryWordLongPressMove(
+                      blockIndex: index,
+                      tokenIndex: token,
+                    )
+                  : (_) {},
+              onWordLongPressMoveDetails: active
+                  ? (details) {
+                      final hit = _resolveLibraryDragTokenHit(
+                        globalPosition: details.globalPosition,
+                        sectionBlocks: blocks,
+                        preferredBlockIndex: index,
+                        bodyFontSize: bodyFontSize,
+                        textColor: textColor,
+                        isNightMode: isNight,
+                        highlightQuery: widget.searchQuery,
+                        highlightTerms: widget.highlightTerms,
+                        textDirection: Directionality.of(context),
+                      );
+                      if (hit == null) return;
+                      _handleLibraryWordLongPressMove(
+                        blockIndex: hit.blockIndex,
+                        tokenIndex: hit.tokenIndex,
                       );
                     }
+                  : null,
+              onWordTap: (token) {
+                if (active &&
+                    _rangeSelection.containsTokenPosition(index, token)) {
+                  if (_rangeSelection.isPendingRange) {
+                    _completeLibraryRangeSelection(index, token);
+                  }
+                  unawaited(
                     _showLibrarySelectionActionsMenu(
                       item: item,
                       section: contentSection,
                       sectionBlocks: blocks,
-                    );
-                  }
-                : null,
-            onWordLongPress: active
-                ? (token) => _handleLibraryWordLongPress(
-                    blockIndex: index,
-                    tokenIndex: token,
-                  )
-                : (_) {},
-            onWordLongPressMove: active
-                ? (token) => _handleLibraryWordLongPressMove(
-                    blockIndex: index,
-                    tokenIndex: token,
-                  )
-                : (_) {},
-            onWordLongPressMoveDetails: active
-                ? (details) {
-                    final hit = _resolveLibraryDragTokenHit(
-                      globalPosition: details.globalPosition,
-                      sectionBlocks: blocks,
-                      preferredBlockIndex: index,
-                      bodyFontSize: bodyFontSize,
-                      textColor: textColor,
-                      isNightMode: isNight,
-                      highlightQuery: widget.searchQuery,
-                      highlightTerms: widget.highlightTerms,
-                      textDirection: Directionality.of(context),
-                    );
-                    if (hit == null) return;
-                    _handleLibraryWordLongPressMove(
-                      blockIndex: hit.blockIndex,
-                      tokenIndex: hit.tokenIndex,
-                    );
-                  }
-                : null,
-            onWordTap: active
-                ? (token) {
-                    setState(
-                      () => _selectedRecordedCursor = '$sectionIndex:$index',
-                    );
-                    if (!_rangeSelection.hasCompletedRange ||
-                        !_rangeSelection.containsTokenPosition(index, token)) {
-                      _beginLibraryRangeSelection(index, token);
-                      _completeLibraryRangeSelection(index, token);
-                    }
-                    _showLibrarySelectionActionsMenu(
-                      item: item,
-                      section: contentSection,
-                      sectionBlocks: blocks,
-                    );
-                  }
-                : (_) {},
-            textKey: active
-                ? _textKeyForBlock(targetKey)
-                : ValueKey('${contentSection.entryName}:text:$index'),
-            diagnosticLoggingEnabled: false,
+                    ),
+                  );
+                  return;
+                }
+                _clearLibraryRangeSelection();
+                _selectCurrentParagraph(sectionIndex, index);
+              },
+              textKey: active
+                  ? _textKeyForBlock(targetKey)
+                  : ValueKey('${contentSection.entryName}:text:$index'),
+              diagnosticLoggingEnabled: false,
+            ),
+          ),
+          _studyMarkerForBlock(
+            contentSection.entryName,
+            index,
+            isParagraph ? paragraphIndex : null,
+            displayedReferenceCode ?? '${item.displayTitle} · $title',
           ),
         ),
       );
@@ -4499,6 +4819,8 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
           }
         },
         onBack: _backToBible,
+        backLabel: widget.backLabel,
+        embeddedInJournal: widget.embeddedInJournal,
         onSearch: _openSearch,
         onLibrary: _closeToLibrary,
         actionsBuilder: (context) {
@@ -4521,17 +4843,21 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
           initialAnchorId: widget.initialAnchorId,
           initialSpineIndex: widget.initialSpineIndex,
           initialParagraphIndex: widget.initialParagraphIndex,
+          initialMarkupBlockIndex: widget.initialMarkupBlockIndex,
           searchTarget: widget.searchTarget,
           searchQuery: widget.searchQuery,
           highlightTerms: widget.highlightTerms,
           searchSession: widget.searchSession,
           onReturnToBible: widget.onReturnToBible,
+          backLabel: widget.backLabel,
           themeMode: widget.themeMode,
           onThemeChanged: widget.onThemeChanged,
           enableCanonicalReader: false,
+          embeddedInJournal: widget.embeddedInJournal,
         ),
       );
     }
+    final compactPhoneReader = usesCompactLibraryReader(context);
     final showElibrarySpeechControls =
         (defaultTargetPlatform == TargetPlatform.macOS ||
             defaultTargetPlatform == TargetPlatform.iOS ||
@@ -4546,12 +4872,21 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     final textColor = _readerTextColor(theme, isNight);
     final subduedColor = _readerSubduedColor(theme, isNight);
     final item = widget.item;
+    final backLabel =
+        widget.backLabel ??
+        (widget.embeddedInJournal ? 'Back to shelf' : 'Back to Bible');
     final bodyFontSize =
         (theme.textTheme.bodyLarge?.fontSize ?? 16) * _fontScale * _zoomScale;
     final titleFontSize =
         (theme.textTheme.headlineSmall?.fontSize ?? 24) *
         _fontScale *
         _zoomScale;
+    final journalButton = IconButton(
+      tooltip: 'Journal',
+      onPressed: _openJournal,
+      color: textColor,
+      icon: const Icon(Icons.edit_note),
+    );
     final scaffold = LibraryFontScaleScope(
       scale: _fontScale,
       child: Scaffold(
@@ -4567,49 +4902,107 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
               },
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    compactPhoneReader ? 0 : 12,
+                    12,
+                    0,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (MediaQuery.sizeOf(context).width < 900) ...[
+                      if (compactPhoneReader) ...[
+                        CompactLibraryReaderHeader(
+                          title: item.displayTitle,
+                          backLabel: backLabel,
+                          onBack: _backToBible,
+                          onSearch: _openSearch,
+                          onLibrary: _closeToLibrary,
+                          journal: widget.embeddedInJournal
+                              ? null
+                              : journalButton,
+                          menu: _buildReaderActionsMenu(
+                            theme: theme,
+                            textColor: textColor,
+                            cardBackground: cardBackground,
+                            cardBorder: cardBorder,
+                          ),
+                        ),
+                        ValueListenableBuilder<LibraryLiveSectionLocation?>(
+                          valueListenable: _liveSection,
+                          builder: (context, location, child) {
+                            final label = location?.displayLabel.trim();
+                            return Text(
+                              label == null || label.isEmpty
+                                  ? _currentSubtitle
+                                  : label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: subduedColor,
+                              ),
+                            );
+                          },
+                        ),
+                        if (_hasSearchSession)
+                          _SearchHitNavigator(
+                            label: widget.searchSession!.counterLabel,
+                            canGoPrevious: widget.searchSession!.hasPrevious,
+                            canGoNext: widget.searchSession!.hasNext,
+                            onPrevious: () => _navigateSearchHit(-1),
+                            onNext: () => _navigateSearchHit(1),
+                            textColor: textColor,
+                            backgroundColor: cardBackground,
+                            borderColor: cardBorder,
+                          ),
+                      ] else if (MediaQuery.sizeOf(context).width < 900) ...[
                         Row(
                           children: [
-                            FilledButton.tonalIcon(
-                              onPressed: _backToBible,
-                              icon: const Icon(Icons.arrow_back),
-                              label: Text(
-                                'Back to Bible',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: libraryControlTextStyle(
-                                  context,
-                                  theme.textTheme.labelLarge,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                ),
-                              ),
-                              style: FilledButton.styleFrom(
-                                foregroundColor: textColor,
-                                backgroundColor: cardBackground,
-                                side: BorderSide(color: cardBorder),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                'eLibrary',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: libraryScaledTextStyle(
-                                  theme.textTheme.headlineMedium?.copyWith(
-                                    fontFamily: 'Roboto',
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    flex: 2,
+                                    child: FilledButton.tonalIcon(
+                                      onPressed: _backToBible,
+                                      icon: const Icon(Icons.arrow_back),
+                                      label: Text(
+                                        backLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: libraryControlTextStyle(
+                                          context,
+                                          theme.textTheme.labelLarge,
+                                          fontWeight: FontWeight.w800,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      style: FilledButton.styleFrom(
+                                        foregroundColor: textColor,
+                                        backgroundColor: cardBackground,
+                                        side: BorderSide(color: cardBorder),
+                                      ),
+                                    ),
                                   ),
-                                  libraryTitleScale(_fontScale),
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                ),
+                                  const SizedBox(width: 12),
+                                  Flexible(
+                                    child: Text(
+                                      'eLibrary',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: libraryScaledTextStyle(
+                                        theme.textTheme.headlineMedium
+                                            ?.copyWith(fontFamily: 'Roboto'),
+                                        libraryTitleScale(_fontScale),
+                                        fontWeight: FontWeight.w800,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                            if (!widget.embeddedInJournal) journalButton,
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -4685,7 +5078,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                               onPressed: _backToBible,
                               icon: const Icon(Icons.arrow_back),
                               label: Text(
-                                'Back to Bible',
+                                backLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: libraryControlTextStyle(
@@ -4714,6 +5107,7 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                               ),
                             ),
                             const Spacer(),
+                            if (!widget.embeddedInJournal) journalButton,
                             FilledButton.tonalIcon(
                               onPressed: _openSearch,
                               icon: const Icon(Icons.search),
@@ -4779,62 +5173,64 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                           ],
                         ),
                       ],
-                      const SizedBox(height: 12),
-                      Material(
-                        color: summaryBackground,
-                        borderRadius: BorderRadius.circular(18),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.displayTitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: libraryTitleTextStyle(
-                                  context,
-                                  theme.textTheme.titleLarge,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
+                      if (!compactPhoneReader) ...[
+                        const SizedBox(height: 12),
+                        Material(
+                          color: summaryBackground,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.displayTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: libraryTitleTextStyle(
+                                    context,
+                                    theme.textTheme.titleLarge,
+                                    fontWeight: FontWeight.w800,
+                                    color: textColor,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              SizedBox(
-                                height: libraryStableLiveIndicatorHeight(
-                                  _fontScale,
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  height: libraryStableLiveIndicatorHeight(
+                                    _fontScale,
+                                  ),
+                                  child:
+                                      ValueListenableBuilder<
+                                        LibraryLiveSectionLocation?
+                                      >(
+                                        valueListenable: _liveSection,
+                                        builder: (context, location, child) {
+                                          final label = location?.displayLabel
+                                              .trim();
+                                          return Text(
+                                            label == null || label.isEmpty
+                                                ? _currentSubtitle
+                                                : label,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: libraryBodyTextStyle(
+                                              context,
+                                              theme.textTheme.bodyMedium,
+                                              color: subduedColor,
+                                            ),
+                                          );
+                                        },
+                                      ),
                                 ),
-                                child:
-                                    ValueListenableBuilder<
-                                      LibraryLiveSectionLocation?
-                                    >(
-                                      valueListenable: _liveSection,
-                                      builder: (context, location, child) {
-                                        final label = location?.displayLabel
-                                            .trim();
-                                        return Text(
-                                          label == null || label.isEmpty
-                                              ? _currentSubtitle
-                                              : label,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: libraryBodyTextStyle(
-                                            context,
-                                            theme.textTheme.bodyMedium,
-                                            color: subduedColor,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
+                      ],
                       if (defaultTargetPlatform != TargetPlatform.android)
                         ReaderTiltAutoScrollActiveIndicator(
                           controller: _tiltAutoScroll,
@@ -4850,7 +5246,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                               border: Border.all(color: cardBorder),
                             ),
                             child: Padding(
-                              padding: const EdgeInsets.all(18),
+                              padding: EdgeInsets.all(
+                                compactPhoneReader ? 8 : 18,
+                              ),
                               child: _loading
                                   ? const Center(
                                       child: CircularProgressIndicator(),
@@ -4989,6 +5387,9 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
                           reveal: _revealLibrarySpeechItem,
                           onRecordedPlay: () {
                             _recordedFollowHeld = false;
+                            if (_selectedRecordedCursor != null) {
+                              setState(() => _selectedRecordedCursor = null);
+                            }
                             if (_rangeSelection.hasSelection) {
                               _clearLibraryRangeSelection();
                             }
@@ -5009,147 +5410,124 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
             ),
           ],
         ),
-        bottomNavigationBar: LayoutBuilder(
-          builder: (context, _) => SafeArea(
-            key: const ValueKey('elibrary-toolbar-safe-area'),
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: DecoratedBox(
-                key: const ValueKey('elibrary-bottom-toolbar'),
-                decoration: BoxDecoration(
-                  color: _readerSurfaceHighColor(theme, isNight),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: cardBorder),
+        bottomNavigationBar: SafeArea(
+          key: const ValueKey('elibrary-toolbar-safe-area'),
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: DecoratedBox(
+              key: const ValueKey('elibrary-bottom-toolbar'),
+              decoration: BoxDecoration(
+                color: _readerSurfaceHighColor(theme, isNight),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: cardBorder),
+              ),
+              child: ReaderToolbarStrip(
+                keyPrefix: 'elibrary-toolbar',
+                scrollViewKey: const ValueKey(
+                  'elibrary-secondary-toolbar-scroll',
                 ),
-                child: SingleChildScrollView(
-                  key: const ValueKey('elibrary-secondary-toolbar-scroll'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                children: [
+                  const LibraryReaderHelpButton(),
+                  _ToolbarPillButton(
+                    isNightMode: isNight,
+                    icon: Icons.list_alt_outlined,
+                    label: 'Contents',
+                    onPressed: _sections.isEmpty ? null : _openContentsPopup,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const LibraryReaderHelpButton(),
-                      _ToolbarPillButton(
-                        isNightMode: isNight,
-                        icon: Icons.list_alt_outlined,
-                        label: 'Contents',
-                        onPressed: _sections.isEmpty
-                            ? null
-                            : _openContentsPopup,
-                      ),
-                      const SizedBox(width: 12),
-                      if (libraryReaderUsesSteadyAutoscroll(
-                        defaultTargetPlatform,
-                      )) ...[
-                        if (defaultTargetPlatform == TargetPlatform.macOS)
-                          MacReaderAutoScrollButton(
-                            controller: _steadyAutoScroll,
-                            enabled: libraryReaderSteadyAutoscrollEnabled(
-                              item: item,
-                              hasReadableSections: _sections.isNotEmpty,
-                            ),
-                            onPressed: _toggleSteadyAutoscroll,
-                            onLongPress: _openSteadyAutoscrollSettings,
-                          )
-                        else
-                          ReaderAutoScrollButton(
-                            controller: _steadyAutoScroll,
-                            enabled: libraryReaderSteadyAutoscrollEnabled(
-                              item: item,
-                              hasReadableSections: _sections.isNotEmpty,
-                            ),
-                            onPressed: _toggleSteadyAutoscroll,
-                            onLongPress: _openSteadyAutoscrollSettings,
-                          ),
-                        const SizedBox(width: 12),
-                      ],
-                      // Placed immediately after Contents (ahead of Library
-                      // and Day/Night) rather than after the zoom cluster:
-                      // autoscroll is used far more often on phones than the
-                      // theme toggle, and the toolbar row scrolls
-                      // horizontally, so a low-priority position left it
-                      // hidden off-screen for most phone widths.
-                      if (_tiltAutoScroll.motionSource.isSupported) ...[
-                        ReaderTiltAutoScrollIconButton(
-                          key: const ValueKey('elibrary-tilt-auto-scroll'),
-                          controller: _tiltAutoScroll,
-                          interactionGeneration: _chapterGeneration,
-                          compact: false,
-                          enabled: _sections.isNotEmpty && !item.isPdf,
-                          onPressed: _toggleTiltAutoscroll,
-                          onLongPress: _openTiltSettings,
+                  const SizedBox(width: 12),
+                  if (libraryReaderUsesSteadyAutoscroll(
+                    defaultTargetPlatform,
+                  )) ...[
+                    if (defaultTargetPlatform == TargetPlatform.macOS)
+                      MacReaderAutoScrollButton(
+                        controller: _steadyAutoScroll,
+                        enabled: libraryReaderSteadyAutoscrollEnabled(
+                          item: item,
+                          hasReadableSections: _sections.isNotEmpty,
                         ),
-                        const SizedBox(width: 12),
-                      ],
-                      _ToolbarPillButton(
-                        isNightMode: isNight,
-                        icon: Icons.library_books_outlined,
-                        label: 'Library',
-                        onPressed: _closeToLibrary,
+                        onPressed: _toggleSteadyAutoscroll,
+                        onLongPress: _openSteadyAutoscrollSettings,
+                      )
+                    else
+                      ReaderAutoScrollButton(
+                        controller: _steadyAutoScroll,
+                        enabled: libraryReaderSteadyAutoscrollEnabled(
+                          item: item,
+                          hasReadableSections: _sections.isNotEmpty,
+                        ),
+                        onPressed: _toggleSteadyAutoscroll,
+                        onLongPress: _openSteadyAutoscrollSettings,
                       ),
-                      const SizedBox(width: 12),
-                      _ToolbarPillButton(
-                        isNightMode: isNight,
-                        icon: isNight
-                            ? Icons.wb_sunny_outlined
-                            : Icons.nightlight_round,
-                        label: isNight ? 'Day' : 'Night',
-                        onPressed: () {
-                          final next = isNight
-                              ? AppThemeMode.sepia
-                              : AppThemeMode.night;
-                          setState(
-                            () => _nightMode = next == AppThemeMode.night,
-                          );
-                          final onThemeChanged = widget.onThemeChanged;
-                          if (onThemeChanged != null) {
-                            onThemeChanged(next);
-                          } else {
-                            ThemePreferences.instance.saveThemeMode(next);
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 12),
-                      _ToolbarPillButton(
-                        isNightMode: isNight,
-                        icon: _showRefCodes
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        label: _showRefCodes
-                            ? 'Hide Ref Codes'
-                            : 'Show Ref Codes',
-                        onPressed: _sections.isEmpty
-                            ? null
-                            : _toggleShowRefCodes,
-                      ),
-                      const SizedBox(width: 12),
-                      _ZoomCluster(
-                        key: const ValueKey('elibrary-font-size-control'),
-                        isNightMode: isNight,
-                        valueLabel: '${(_zoomScale * 100).round()}%',
-                        onZoomOut: _zoomOut,
-                        onZoomIn: _zoomIn,
-                      ),
-                      const SizedBox(width: 12),
-                      _NavCluster(
-                        isNightMode: isNight,
-                        canGoFirst: _sections.isNotEmpty,
-                        canGoPrevious: _sections.isNotEmpty,
-                        canGoNext: _sections.isNotEmpty,
-                        canGoLast: _sections.isNotEmpty,
-                        onGoFirst: () =>
-                            _scrollToAdjacentHeading(forward: false),
-                        onGoPrevious: _scrollPageUp,
-                        onGoNext: _scrollPageDown,
-                        onGoLast: () => _scrollToAdjacentHeading(forward: true),
-                      ),
-                    ],
+                    const SizedBox(width: 12),
+                  ],
+                  // Placed immediately after Contents (ahead of Library
+                  // and Day/Night) rather than after the zoom cluster:
+                  // autoscroll is used far more often on phones than the
+                  // theme toggle, and the toolbar row scrolls
+                  // horizontally, so a low-priority position left it
+                  // hidden off-screen for most phone widths.
+                  if (_tiltAutoScroll.motionSource.isSupported) ...[
+                    ReaderTiltAutoScrollIconButton(
+                      key: const ValueKey('elibrary-tilt-auto-scroll'),
+                      controller: _tiltAutoScroll,
+                      interactionGeneration: _chapterGeneration,
+                      compact: false,
+                      enabled: _sections.isNotEmpty && !item.isPdf,
+                      onPressed: _toggleTiltAutoscroll,
+                      onLongPress: _openTiltSettings,
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  _ToolbarPillButton(
+                    isNightMode: isNight,
+                    icon: Icons.library_books_outlined,
+                    label: 'Library',
+                    onPressed: _closeToLibrary,
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  _ToolbarPillButton(
+                    isNightMode: isNight,
+                    icon: isNight
+                        ? Icons.wb_sunny_outlined
+                        : Icons.nightlight_round,
+                    label: isNight ? 'Day' : 'Night',
+                    onPressed: () => _toggleReaderTheme(isNight),
+                  ),
+                  const SizedBox(width: 12),
+                  _ToolbarPillButton(
+                    isNightMode: isNight,
+                    icon: _showRefCodes
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    label: _showRefCodes ? 'Hide Ref Codes' : 'Show Ref Codes',
+                    onPressed: _sections.isEmpty ? null : _toggleShowRefCodes,
+                  ),
+                  const SizedBox(width: 12),
+                  _ZoomCluster(
+                    key: const ValueKey('elibrary-font-size-control'),
+                    isNightMode: isNight,
+                    valueLabel: '${(_zoomScale * 100).round()}%',
+                    onZoomOut: _zoomOut,
+                    onZoomIn: _zoomIn,
+                  ),
+                  const SizedBox(width: 12),
+                  _NavCluster(
+                    isNightMode: isNight,
+                    canGoFirst: _sections.isNotEmpty,
+                    canGoPrevious: _sections.isNotEmpty,
+                    canGoNext: _sections.isNotEmpty,
+                    canGoLast: _sections.isNotEmpty,
+                    onGoFirst: () => _scrollToAdjacentHeading(forward: false),
+                    onGoPrevious: _scrollPageUp,
+                    onGoNext: _scrollPageDown,
+                    onGoLast: () => _scrollToAdjacentHeading(forward: true),
+                  ),
+                ],
               ),
             ),
           ),
@@ -5181,14 +5559,38 @@ class _LibraryBookReaderScreenState extends State<LibraryBookReaderScreen>
     return Focus(
       focusNode: _readerFocusNode,
       autofocus: true,
-      onKeyEvent: (node, event) => handleMacReaderAutoscrollKeyEvent(
-        event: event,
-        readerFocusNode: node,
-        controller: _steadyAutoScroll,
-        suspended: _readerShortcutsSuspended,
-      ),
+      onKeyEvent: (node, event) {
+        final keyboard = HardwareKeyboard.instance;
+        if (!_readerShortcutsSuspended &&
+            (event is KeyDownEvent || event is KeyRepeatEvent) &&
+            event.logicalKey == LogicalKeyboardKey.pageUp &&
+            !keyboard.isAltPressed &&
+            !keyboard.isControlPressed &&
+            !keyboard.isMetaPressed &&
+            !keyboard.isShiftPressed) {
+          _scrollPageUp();
+          return KeyEventResult.handled;
+        }
+        return handleMacReaderAutoscrollKeyEvent(
+          event: event,
+          readerFocusNode: node,
+          controller: _steadyAutoScroll,
+          suspended: _readerShortcutsSuspended,
+        );
+      },
       child: guardedScaffold,
     );
+  }
+
+  void _toggleReaderTheme(bool isNight) {
+    final next = isNight ? AppThemeMode.sepia : AppThemeMode.night;
+    setState(() => _nightMode = next == AppThemeMode.night);
+    final onThemeChanged = widget.onThemeChanged;
+    if (onThemeChanged != null) {
+      onThemeChanged(next);
+    } else {
+      ThemePreferences.instance.saveThemeMode(next);
+    }
   }
 }
 

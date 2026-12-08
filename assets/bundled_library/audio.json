@@ -4,2198 +4,2364 @@
     {
       "id": "cis",
       "title": "The Cross and Its Shadow",
-      "bytes": 262573522,
-      "sha256": "dac48f28739170d22833b32c636d2b2544046ecc980387044964dc88207ded9c",
+      "bytes": 283289414,
+      "sha256": "e3fde4db55b8f025ce9c94cb22aa6f095b0e6f368d5a303a7112b1f27482b623",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 1364661,
-          "sha256": "8ffa60d2833a447b9cecf0a3fd48de75ca0445dbbcdf858c6f1173c263b52d74"
+          "asset": "assets/bundled_library/files/e3fde4db55b8f025ce9c94cb22aa6f095b0e6f368d5a303a7112b1f27482b623",
+          "sha256": "e3fde4db55b8f025ce9c94cb22aa6f095b0e6f368d5a303a7112b1f27482b623",
+          "bytes": 16743539
         },
         {
-          "name": "track-01-d940d5bd53b7.mp3",
-          "bytes": 447405,
-          "sha256": "d940d5bd53b7aac9962099c0894aed5f5d08d9f052ba1935f8259ec53516ac5d"
+          "name": "track-01-0b6a6f43408c.mp3",
+          "asset": "assets/bundled_library/files/0b6a6f43408c05f5ff8ecbeb15a9cd4628e3cc2a8bc45fd61e4ade15472fc021",
+          "sha256": "0b6a6f43408c05f5ff8ecbeb15a9cd4628e3cc2a8bc45fd61e4ade15472fc021",
+          "bytes": 661869
         },
         {
-          "name": "track-02-ff1c5466b6ac.mp3",
-          "bytes": 1235949,
-          "sha256": "ff1c5466b6acbbf1efa981710b07b565819c6da7b9cee023bc41965de9abbf48"
+          "name": "track-02-728c26e020f4.mp3",
+          "asset": "assets/bundled_library/files/728c26e020f48069d6bd0d58ed129fe5e88bbe138e1d94f7d129c8a47ffd6f88",
+          "sha256": "728c26e020f48069d6bd0d58ed129fe5e88bbe138e1d94f7d129c8a47ffd6f88",
+          "bytes": 1234605
         },
         {
-          "name": "track-03-715d4e3627a8.mp3",
-          "bytes": 2544813,
-          "sha256": "715d4e3627a870b7cd8ad83b94e20b6864bf784884c57f274f90c2d98c6b7d19"
+          "name": "track-03-d645af4e0b39.mp3",
+          "asset": "assets/bundled_library/files/d645af4e0b3935edf88402a3ad947c4bf1ffa336084cd552963f43292d02be37",
+          "sha256": "d645af4e0b3935edf88402a3ad947c4bf1ffa336084cd552963f43292d02be37",
+          "bytes": 2575533
         },
         {
-          "name": "track-04-2187f284dffd.mp3",
-          "bytes": 300333,
-          "sha256": "2187f284dffd888141c168dd6fced599cb59ac2e636eccf3b176f8c50467ad9d"
+          "name": "track-04-48a64c7ed92e.mp3",
+          "asset": "assets/bundled_library/files/48a64c7ed92e710efec5ba0743e0a234048dbd00acdaed2b9d5b1baddaf82617",
+          "sha256": "48a64c7ed92e710efec5ba0743e0a234048dbd00acdaed2b9d5b1baddaf82617",
+          "bytes": 495213
         },
         {
-          "name": "track-05-65b5804a644a.mp3",
-          "bytes": 6017133,
-          "sha256": "65b5804a644a9a5e3e2dbc4003fd49732dae00d3658998e904cb37efdfb0eafa"
+          "name": "track-05-36c56413722b.mp3",
+          "asset": "assets/bundled_library/files/36c56413722b168093cd67bc32885de99af4856e34def1c09071084232bd20bc",
+          "sha256": "36c56413722b168093cd67bc32885de99af4856e34def1c09071084232bd20bc",
+          "bytes": 6251373
         },
         {
-          "name": "track-06-3d78829f0eff.mp3",
-          "bytes": 2942637,
-          "sha256": "3d78829f0effb910dcbd5c791fbf9f4f054653f997154bdb674ccd26fd915ce0"
+          "name": "track-06-31ef4d533c46.mp3",
+          "asset": "assets/bundled_library/files/31ef4d533c46c011a0f6f0752faa3068ba039cc3f86754424715ef3ce79f4837",
+          "sha256": "31ef4d533c46c011a0f6f0752faa3068ba039cc3f86754424715ef3ce79f4837",
+          "bytes": 3125037
         },
         {
-          "name": "track-07-9037346e1571.mp3",
-          "bytes": 6358701,
-          "sha256": "9037346e15710f0a43f8de49ac1d9db8582a04bec8329bd87f36dd2925d188af"
+          "name": "track-07-a4688df562d2.mp3",
+          "asset": "assets/bundled_library/files/a4688df562d2417561cd901e283993cd6613a52c420a1bbc943919e35a9d6343",
+          "sha256": "a4688df562d2417561cd901e283993cd6613a52c420a1bbc943919e35a9d6343",
+          "bytes": 7180461
         },
         {
-          "name": "track-08-8519ec12ae0e.mp3",
-          "bytes": 261357,
-          "sha256": "8519ec12ae0e29bd25a78070a3cd327fc8725a462c03e5f66536586ba2d52e82"
+          "name": "track-08-0b6494a44c0c.mp3",
+          "asset": "assets/bundled_library/files/0b6494a44c0c3d8f7db9d815e84472a6f0006a30a0430934eb73bcc6be420fc8",
+          "sha256": "0b6494a44c0c3d8f7db9d815e84472a6f0006a30a0430934eb73bcc6be420fc8",
+          "bytes": 460845
         },
         {
-          "name": "track-09-bf0b16bda838.mp3",
-          "bytes": 3319533,
-          "sha256": "bf0b16bda83866f299a42b989c0a42a295c9f6f4c41974b3efc4b34e50e75887"
+          "name": "track-09-809a16585e97.mp3",
+          "asset": "assets/bundled_library/files/809a16585e972f6f40fde244a10b2cb7a4cf1c741f3c24e597554e9493fae4d2",
+          "sha256": "809a16585e972f6f40fde244a10b2cb7a4cf1c741f3c24e597554e9493fae4d2",
+          "bytes": 3684333
         },
         {
-          "name": "track-10-e49414a12711.mp3",
-          "bytes": 3834477,
-          "sha256": "e49414a127115697f6f97b18f9d6d9ac2f2eb0dc03ec64c4bcaf91f202da3a9a"
+          "name": "track-10-d5c2f6590c65.mp3",
+          "asset": "assets/bundled_library/files/d5c2f6590c654375384fa0671215aa2bb6e8b373190f6a3b85f9f5b46ff9022b",
+          "sha256": "d5c2f6590c654375384fa0671215aa2bb6e8b373190f6a3b85f9f5b46ff9022b",
+          "bytes": 4457901
         },
         {
-          "name": "track-11-7fd7c21d7732.mp3",
-          "bytes": 2945901,
-          "sha256": "7fd7c21d77324e1ee3e68e697efcce583310199819795dd2138995a76e17a091"
+          "name": "track-11-0af4d032bbf4.mp3",
+          "asset": "assets/bundled_library/files/0af4d032bbf441f898f8c4cb0fe5fa4dde81eb21eceeca4c3d7c855af2e44c1e",
+          "sha256": "0af4d032bbf441f898f8c4cb0fe5fa4dde81eb21eceeca4c3d7c855af2e44c1e",
+          "bytes": 3067437
         },
         {
-          "name": "track-12-406139096faf.mp3",
-          "bytes": 5258925,
-          "sha256": "406139096fafd16425045f7fc61e54608b1261ece952aa79a7d28064e329eb02"
+          "name": "track-12-1330b4237c8e.mp3",
+          "asset": "assets/bundled_library/files/1330b4237c8ed025293d90e60fb1d16049d000a77f29812aa049d4e0830c0df4",
+          "sha256": "1330b4237c8ed025293d90e60fb1d16049d000a77f29812aa049d4e0830c0df4",
+          "bytes": 5677485
         },
         {
-          "name": "track-13-f8f70708a98d.mp3",
-          "bytes": 353325,
-          "sha256": "f8f70708a98d8e6c2f0bcc7e445cf699b3d0ebc492ada6bb0f70da5f22ce999a"
+          "name": "track-13-cd1083794e3d.mp3",
+          "asset": "assets/bundled_library/files/cd1083794e3d8e5a72d860eed0a4bcef35fbbe62b5f39fca8b0a573a991832dc",
+          "sha256": "cd1083794e3d8e5a72d860eed0a4bcef35fbbe62b5f39fca8b0a573a991832dc",
+          "bytes": 653997
         },
         {
-          "name": "track-14-1249deb7689e.mp3",
-          "bytes": 3874221,
-          "sha256": "1249deb7689ef32d2a7c034df26d26dceeba0896b4507bd8328ab1d3699b864a"
+          "name": "track-14-689be384aa06.mp3",
+          "asset": "assets/bundled_library/files/689be384aa0661b91c55ae3f2900d1ffed6bef5818f90d9ecd2de08b823a72e0",
+          "sha256": "689be384aa0661b91c55ae3f2900d1ffed6bef5818f90d9ecd2de08b823a72e0",
+          "bytes": 4110381
         },
         {
-          "name": "track-15-64a3371ab024.mp3",
-          "bytes": 3372909,
-          "sha256": "64a3371ab0240a9bfd0ea17d0c7029dd825649054f525ad3570afbf05a9de368"
+          "name": "track-15-d78d2d3293f1.mp3",
+          "asset": "assets/bundled_library/files/d78d2d3293f1fa72485b3782986f39fefc481a0741b6c01f7b3e704d6604e89d",
+          "sha256": "d78d2d3293f1fa72485b3782986f39fefc481a0741b6c01f7b3e704d6604e89d",
+          "bytes": 3714669
         },
         {
-          "name": "track-16-8cca8cec7956.mp3",
-          "bytes": 2601837,
-          "sha256": "8cca8cec79569229a508c372cd528d3ab85ac397eca223e4491dd0a574a88f3c"
+          "name": "track-16-e22d7b4c1fe2.mp3",
+          "asset": "assets/bundled_library/files/e22d7b4c1fe2a47756bc89e3c6afa97568c1303c93b69b99a40a05eb60149e68",
+          "sha256": "e22d7b4c1fe2a47756bc89e3c6afa97568c1303c93b69b99a40a05eb60149e68",
+          "bytes": 2639085
         },
         {
-          "name": "track-17-e91eebb08e15.mp3",
-          "bytes": 2318637,
-          "sha256": "e91eebb08e15e6cee4427a486addc4732afc3bcba2753258f095a0008c40f2b4"
+          "name": "track-17-2fbbb6e7ad75.mp3",
+          "asset": "assets/bundled_library/files/2fbbb6e7ad7549a40b7f1cfbd24f6fc735f838b56a32faf168cf1273e555a44f",
+          "sha256": "2fbbb6e7ad7549a40b7f1cfbd24f6fc735f838b56a32faf168cf1273e555a44f",
+          "bytes": 2574765
         },
         {
-          "name": "track-18-5fc518676a2d.mp3",
-          "bytes": 2655597,
-          "sha256": "5fc518676a2d8e96b3290bc47a602d2c588a9fcef874d468cc67e8dfb67d97f8"
+          "name": "track-18-878b9e3a2f49.mp3",
+          "asset": "assets/bundled_library/files/878b9e3a2f49c45971a3313a2f0a2cda38b00c4dfc9fdd64b6ad3257cd7fdaec",
+          "sha256": "878b9e3a2f49c45971a3313a2f0a2cda38b00c4dfc9fdd64b6ad3257cd7fdaec",
+          "bytes": 2951277
         },
         {
-          "name": "track-19-a3e2ac8d73a8.mp3",
-          "bytes": 442029,
-          "sha256": "a3e2ac8d73a8fb848c7f489179540561c91a302003e3fd1fff3910ba383f1431"
+          "name": "track-19-3b5d629e31d4.mp3",
+          "asset": "assets/bundled_library/files/3b5d629e31d4dd21c1e9dbbcb1ed6d9614fb23b615e8130edff055652050a13b",
+          "sha256": "3b5d629e31d4dd21c1e9dbbcb1ed6d9614fb23b615e8130edff055652050a13b",
+          "bytes": 590253
         },
         {
-          "name": "track-20-1229002b2aae.mp3",
-          "bytes": 8129709,
-          "sha256": "1229002b2aaede12176c610d757ebe26ee5174e340db11f8c973e6b88e29ca7b"
+          "name": "track-20-e29a8cbc7988.mp3",
+          "asset": "assets/bundled_library/files/e29a8cbc7988cb6525f40a3142f04b8e87a86bce7443e0e52ca62538108cc156",
+          "sha256": "e29a8cbc7988cb6525f40a3142f04b8e87a86bce7443e0e52ca62538108cc156",
+          "bytes": 8327661
         },
         {
-          "name": "track-21-c5a4a4a42321.mp3",
-          "bytes": 3759405,
-          "sha256": "c5a4a4a42321ab1002943b60acbf1f6012fafef42dcd3aee5e05ac435de8b77e"
+          "name": "track-21-180b9e748c5c.mp3",
+          "asset": "assets/bundled_library/files/180b9e748c5c1ae88bb5725fa4506c5dcf32876925b09baa83dbdc7f3ed52402",
+          "sha256": "180b9e748c5c1ae88bb5725fa4506c5dcf32876925b09baa83dbdc7f3ed52402",
+          "bytes": 4395693
         },
         {
-          "name": "track-22-904fe635f668.mp3",
-          "bytes": 5881197,
-          "sha256": "904fe635f668e0436de7fc7b42933a0300dddec3fabe7207c04ee16c7503de02"
+          "name": "track-22-cbccbb119e4d.mp3",
+          "asset": "assets/bundled_library/files/cbccbb119e4dfe3daafa390ae17c19eb54b4262baab411ba075e6da36a4a4b27",
+          "sha256": "cbccbb119e4dfe3daafa390ae17c19eb54b4262baab411ba075e6da36a4a4b27",
+          "bytes": 6293997
         },
         {
-          "name": "track-23-b06cfbd3f1eb.mp3",
-          "bytes": 3651885,
-          "sha256": "b06cfbd3f1eb259906f4394eead008d111e6772e97f898402adead355d5e08b4"
+          "name": "track-23-db6506b3440e.mp3",
+          "asset": "assets/bundled_library/files/db6506b3440e7eb0d8aa36db1a5173088f9859ed65bea01fd709aa25124bd85d",
+          "sha256": "db6506b3440e7eb0d8aa36db1a5173088f9859ed65bea01fd709aa25124bd85d",
+          "bytes": 3696045
         },
         {
-          "name": "track-24-40cbb24308f3.mp3",
-          "bytes": 357741,
-          "sha256": "40cbb24308f3ca5760b9461d67591182af866e30cd92c701bbcd03533845ccb2"
+          "name": "track-24-771bbb4e9238.mp3",
+          "asset": "assets/bundled_library/files/771bbb4e923884be3796c161092377b2444a8759acf2a891d07cf26c4fd4368b",
+          "sha256": "771bbb4e923884be3796c161092377b2444a8759acf2a891d07cf26c4fd4368b",
+          "bytes": 454509
         },
         {
-          "name": "track-25-3946fe72019d.mp3",
-          "bytes": 6628077,
-          "sha256": "3946fe72019dd104a6fb22b723de183ed9fb49c1a56b379836f6c124389a5ba2"
+          "name": "track-25-c431e3a27922.mp3",
+          "asset": "assets/bundled_library/files/c431e3a279221ad2109c8f6ad9a963545b0e7227a23cfedce47e823b5119c5b4",
+          "sha256": "c431e3a279221ad2109c8f6ad9a963545b0e7227a23cfedce47e823b5119c5b4",
+          "bytes": 6959661
         },
         {
-          "name": "track-26-eaf3f39eb8a0.mp3",
-          "bytes": 3068013,
-          "sha256": "eaf3f39eb8a0999fbb267872bec5ddab391e660ffd5cc7d3db391d7b6f996473"
+          "name": "track-26-93ef632cd30e.mp3",
+          "asset": "assets/bundled_library/files/93ef632cd30ecadfd6395a52800e7b02ea33ae57f82af6594ca5bbdc3576d63b",
+          "sha256": "93ef632cd30ecadfd6395a52800e7b02ea33ae57f82af6594ca5bbdc3576d63b",
+          "bytes": 3117933
         },
         {
-          "name": "track-27-503d9bb465a6.mp3",
-          "bytes": 2009325,
-          "sha256": "503d9bb465a636456e9be56d584240c50750c801a240b39c702e291d94edfd0f"
+          "name": "track-27-8ffcfd189710.mp3",
+          "asset": "assets/bundled_library/files/8ffcfd189710d9b2bb2f0f2c958f0d57672afef401756b9e08a32f9b65332f81",
+          "sha256": "8ffcfd189710d9b2bb2f0f2c958f0d57672afef401756b9e08a32f9b65332f81",
+          "bytes": 2058669
         },
         {
-          "name": "track-28-bc51b4d0d2f9.mp3",
-          "bytes": 3167277,
-          "sha256": "bc51b4d0d2f9054eaa9d3253768805f04cb5bc8f000aa183fb010c49434c934d"
+          "name": "track-28-7a73761716aa.mp3",
+          "asset": "assets/bundled_library/files/7a73761716aaa336d228b2590251ae0fd9f1abc151f05b39a7ef2c3e7e5c24a4",
+          "sha256": "7a73761716aaa336d228b2590251ae0fd9f1abc151f05b39a7ef2c3e7e5c24a4",
+          "bytes": 3192237
         },
         {
-          "name": "track-29-e3775356e4b3.mp3",
-          "bytes": 2325165,
-          "sha256": "e3775356e4b32d0a24387dd01dd3fba4607e30c9676e3d600a72cb0bd9e858f4"
+          "name": "track-29-0ad06d78b9d4.mp3",
+          "asset": "assets/bundled_library/files/0ad06d78b9d44956a828627b8606c93056f24aeb4191b5cefe6c5c44c9c3b990",
+          "sha256": "0ad06d78b9d44956a828627b8606c93056f24aeb4191b5cefe6c5c44c9c3b990",
+          "bytes": 2769453
         },
         {
-          "name": "track-30-9c785427ef2a.mp3",
-          "bytes": 4976493,
-          "sha256": "9c785427ef2abbd43d82cc1207c40ec7b162a2999647e2e51a4355881602bc0c"
+          "name": "track-30-2cac7832944a.mp3",
+          "asset": "assets/bundled_library/files/2cac7832944a52180b6e2227dc53aee6c6a036a89c764b8ffb2ac34133042020",
+          "sha256": "2cac7832944a52180b6e2227dc53aee6c6a036a89c764b8ffb2ac34133042020",
+          "bytes": 5047533
         },
         {
-          "name": "track-31-19a52e4a0193.mp3",
-          "bytes": 6380781,
-          "sha256": "19a52e4a01934e035c8bfa3611eae256e0b8cbbae2bfbc50697a700552dd5599"
+          "name": "track-31-b904eb5a0616.mp3",
+          "asset": "assets/bundled_library/files/b904eb5a0616f05fedc6743be7c48e25d69c7baa9933a424f7ac67e7d85ab78b",
+          "sha256": "b904eb5a0616f05fedc6743be7c48e25d69c7baa9933a424f7ac67e7d85ab78b",
+          "bytes": 6556845
         },
         {
-          "name": "track-32-9b816e37dcef.mp3",
-          "bytes": 7253229,
-          "sha256": "9b816e37dcef59304a419d4e052284f525cfbb9ebbdf9482deb968b8a4b2ae3f"
+          "name": "track-32-7150ec54ba1b.mp3",
+          "asset": "assets/bundled_library/files/7150ec54ba1b6bf7ef7c14d8668703bd9681cec536dd226b23997490a121fe5c",
+          "sha256": "7150ec54ba1b6bf7ef7c14d8668703bd9681cec536dd226b23997490a121fe5c",
+          "bytes": 7344045
         },
         {
-          "name": "track-33-16abd5b795ca.mp3",
-          "bytes": 385005,
-          "sha256": "16abd5b795cafd6fa2c8c173242687d09694c492bc7d257230c7ef0e006dded7"
+          "name": "track-33-64febb7f645a.mp3",
+          "asset": "assets/bundled_library/files/64febb7f645add6a7625f7f93446da33196d50bee4a82af03774a6ee1430627b",
+          "sha256": "64febb7f645add6a7625f7f93446da33196d50bee4a82af03774a6ee1430627b",
+          "bytes": 533229
         },
         {
-          "name": "track-34-3c86a04b49c4.mp3",
-          "bytes": 5796909,
-          "sha256": "3c86a04b49c4d3cd813b3e0b139f4887f4233ad40ec2807f40694e18ee84595b"
+          "name": "track-34-ccd786b7607e.mp3",
+          "asset": "assets/bundled_library/files/ccd786b7607e24ec002be1a6fa038a6dd2ef88b54eae3162a1088fdc13a1df1b",
+          "sha256": "ccd786b7607e24ec002be1a6fa038a6dd2ef88b54eae3162a1088fdc13a1df1b",
+          "bytes": 5867181
         },
         {
-          "name": "track-35-90828be1175c.mp3",
-          "bytes": 3511341,
-          "sha256": "90828be1175c1f22837e68f6a7016bc162b44920b40440db705245f8562a5e81"
+          "name": "track-35-3a80f996d91e.mp3",
+          "asset": "assets/bundled_library/files/3a80f996d91ed286c7cb4598d82bc113f69b069ed375fec317cf2f7c30682f6f",
+          "sha256": "3a80f996d91ed286c7cb4598d82bc113f69b069ed375fec317cf2f7c30682f6f",
+          "bytes": 3563949
         },
         {
-          "name": "track-36-349d54e447c0.mp3",
-          "bytes": 8048685,
-          "sha256": "349d54e447c0c2ac1098d278fc6c3e316ecf79e0268d1c952ae97b55077c836d"
+          "name": "track-36-333507efe778.mp3",
+          "asset": "assets/bundled_library/files/333507efe7786161207a4451662348328a2a2e5e8815d2fbf8b45ac109188886",
+          "sha256": "333507efe7786161207a4451662348328a2a2e5e8815d2fbf8b45ac109188886",
+          "bytes": 8173677
         },
         {
-          "name": "track-37-4c8da15a2716.mp3",
-          "bytes": 390573,
-          "sha256": "4c8da15a271653c1a817d2cdbf9e5af655f7bbff9717e424cc617e8463029389"
+          "name": "track-37-91877dabaf03.mp3",
+          "asset": "assets/bundled_library/files/91877dabaf03844869e68b2b0297c70a18afe15aa6a711d42ba7e00a08f304fb",
+          "sha256": "91877dabaf03844869e68b2b0297c70a18afe15aa6a711d42ba7e00a08f304fb",
+          "bytes": 528621
         },
         {
-          "name": "track-38-403d9e8fc3fe.mp3",
-          "bytes": 5219181,
-          "sha256": "403d9e8fc3fe890400a9194f3f2b8153b2ccc0f85689ad479888847538294e71"
+          "name": "track-38-e62e2c398484.mp3",
+          "asset": "assets/bundled_library/files/e62e2c398484d90436c7414b6c6c7be29ba447ef99214d697c26b8158cc77bd4",
+          "sha256": "e62e2c398484d90436c7414b6c6c7be29ba447ef99214d697c26b8158cc77bd4",
+          "bytes": 5275629
         },
         {
-          "name": "track-39-1c9e694cdda8.mp3",
-          "bytes": 8488557,
-          "sha256": "1c9e694cdda8b57a52c9aacac19251e25df53afa6eda8352566701f968e6e310"
+          "name": "track-39-7818034234d6.mp3",
+          "asset": "assets/bundled_library/files/7818034234d6c72c55e481a8edb30e2537a1266b0cb4a6eb42c835e4c675d971",
+          "sha256": "7818034234d6c72c55e481a8edb30e2537a1266b0cb4a6eb42c835e4c675d971",
+          "bytes": 8681901
         },
         {
-          "name": "track-40-f997eec661f2.mp3",
-          "bytes": 7193325,
-          "sha256": "f997eec661f245f126f7612d60ba96717d921f949e19fdb487a88838a9e336a4"
+          "name": "track-40-57a6187ff5dd.mp3",
+          "asset": "assets/bundled_library/files/57a6187ff5dd0aa0ff95c3d566062a39b503d9ba7594f8fa9e3d166f525a15af",
+          "sha256": "57a6187ff5dd0aa0ff95c3d566062a39b503d9ba7594f8fa9e3d166f525a15af",
+          "bytes": 7332141
         },
         {
-          "name": "track-41-6edb9ba7379f.mp3",
-          "bytes": 6631917,
-          "sha256": "6edb9ba7379fb7ad0d8b5bf130bfd7094c425954c347c94d301e62e2d5382d9a"
+          "name": "track-41-a0683e6dca26.mp3",
+          "asset": "assets/bundled_library/files/a0683e6dca267d4b5fff3cd78d9fe193467cdedf7374cc5b58a582aae0497cc7",
+          "sha256": "a0683e6dca267d4b5fff3cd78d9fe193467cdedf7374cc5b58a582aae0497cc7",
+          "bytes": 6706221
         },
         {
-          "name": "track-42-0f60fda80f10.mp3",
-          "bytes": 4349229,
-          "sha256": "0f60fda80f10a4d7de1e79896a09a9b42c2f8dd4f2bf8e0a12870073c537a857"
+          "name": "track-42-f5b801ffa905.mp3",
+          "asset": "assets/bundled_library/files/f5b801ffa905bdabe64723970ee6c538bbcb481e79af9679053f31f911360cc8",
+          "sha256": "f5b801ffa905bdabe64723970ee6c538bbcb481e79af9679053f31f911360cc8",
+          "bytes": 4329453
         },
         {
-          "name": "track-43-47c5474d09fc.mp3",
-          "bytes": 316461,
-          "sha256": "47c5474d09fc5ac308615e6784679a9d3ed36c4354033b3fbb745bc821ce4998"
+          "name": "track-43-95c0267d8d29.mp3",
+          "asset": "assets/bundled_library/files/95c0267d8d29623d27e5642f38bf00be657c06de07535818c2318050e91a99a8",
+          "sha256": "95c0267d8d29623d27e5642f38bf00be657c06de07535818c2318050e91a99a8",
+          "bytes": 392109
         },
         {
-          "name": "track-44-2de757daee33.mp3",
-          "bytes": 9297069,
-          "sha256": "2de757daee338b75a4b13a8001f705878d24e5d3fc2c32a62a2f8d77d69c4bba"
+          "name": "track-44-334f032c7cc9.mp3",
+          "asset": "assets/bundled_library/files/334f032c7cc90841e4c3d7baf48e32adf60f450a5bb78f5b2a7e29858a4f926e",
+          "sha256": "334f032c7cc90841e4c3d7baf48e32adf60f450a5bb78f5b2a7e29858a4f926e",
+          "bytes": 9210861
         },
         {
-          "name": "track-45-9dc791cf33a4.mp3",
-          "bytes": 5669997,
-          "sha256": "9dc791cf33a475b9df083c4c15aa99963bcf31796294b09740f25fcdc651bf1a"
+          "name": "track-45-4822ca007229.mp3",
+          "asset": "assets/bundled_library/files/4822ca007229d70eba3633bee47f11ff3d6af4c1a70f8e5eab61e443b74d1c66",
+          "sha256": "4822ca007229d70eba3633bee47f11ff3d6af4c1a70f8e5eab61e443b74d1c66",
+          "bytes": 5691693
         },
         {
-          "name": "track-46-a4b6413288f0.mp3",
-          "bytes": 5648685,
-          "sha256": "a4b6413288f01260c41aef0cb8cd64414b632fc95855e1c9a5880007841814dd"
+          "name": "track-46-8c14ecb8561c.mp3",
+          "asset": "assets/bundled_library/files/8c14ecb8561c874b7569a72b4beab28a883501be6b36e4b7bf6677b0553b9707",
+          "sha256": "8c14ecb8561c874b7569a72b4beab28a883501be6b36e4b7bf6677b0553b9707",
+          "bytes": 5854125
         },
         {
-          "name": "track-47-bd4c6f17e2ad.mp3",
-          "bytes": 7600365,
-          "sha256": "bd4c6f17e2ad1e2873f4eb08ccd2206cb251cf0e93931acbed8770ead18eecd5"
+          "name": "track-47-37c2c5f74d59.mp3",
+          "asset": "assets/bundled_library/files/37c2c5f74d597ea8139784c59a436973f83d4c3e500950c4361a9a7a340d2605",
+          "sha256": "37c2c5f74d597ea8139784c59a436973f83d4c3e500950c4361a9a7a340d2605",
+          "bytes": 7713645
         },
         {
-          "name": "track-48-c372aa2c4c7e.mp3",
-          "bytes": 559917,
-          "sha256": "c372aa2c4c7e8c881162b9630cffd173038c1a6a3d242dc40062fa086a98786b"
+          "name": "track-48-b32a513d4526.mp3",
+          "asset": "assets/bundled_library/files/b32a513d45263a50c46119b85177a4f4c1f67f69bec6c56f24fbb8bd4c8a8a87",
+          "sha256": "b32a513d45263a50c46119b85177a4f4c1f67f69bec6c56f24fbb8bd4c8a8a87",
+          "bytes": 745965
         },
         {
-          "name": "track-49-98c7268118bb.mp3",
-          "bytes": 4482669,
-          "sha256": "98c7268118bb8993b1a778793f418e755af7cbbfbba015d3cc1f5dea8c496d7b"
+          "name": "track-49-b558208421e8.mp3",
+          "asset": "assets/bundled_library/files/b558208421e8f795a77df3e3fa303b8872734c02b8696ad211ce88628c41b1be",
+          "sha256": "b558208421e8f795a77df3e3fa303b8872734c02b8696ad211ce88628c41b1be",
+          "bytes": 4641453
         },
         {
-          "name": "track-50-3a34b38e37a4.mp3",
-          "bytes": 4174893,
-          "sha256": "3a34b38e37a4eb10a486b18d76a5f06a2db09f7ba9f29b2f4a129743f1f7028d"
+          "name": "track-50-a71633431d4a.mp3",
+          "asset": "assets/bundled_library/files/a71633431d4a8438250ff6945b1471b0d43e60f2301681ac519597a48070f877",
+          "sha256": "a71633431d4a8438250ff6945b1471b0d43e60f2301681ac519597a48070f877",
+          "bytes": 4188909
         },
         {
-          "name": "track-51-add129cb5035.mp3",
-          "bytes": 4534125,
-          "sha256": "add129cb50350b588d5c10e413ee301be57355c659bdb202c16725a9f348b39f"
+          "name": "track-51-1a658c38afc7.mp3",
+          "asset": "assets/bundled_library/files/1a658c38afc7dcb22ce5ed11432e9ce151e280857e1378fe468b93200f76d307",
+          "sha256": "1a658c38afc7dcb22ce5ed11432e9ce151e280857e1378fe468b93200f76d307",
+          "bytes": 4610349
         },
         {
-          "name": "track-52-351a15da46fe.mp3",
-          "bytes": 5427309,
-          "sha256": "351a15da46fe60f3f4ed8425045a11ec425767a7550484e13c4b5eb39ae21155"
+          "name": "track-52-92e707be1adc.mp3",
+          "asset": "assets/bundled_library/files/92e707be1adcaa400f0d77a76b0159222af0a59e1118d88f5e20c3ae98c90668",
+          "sha256": "92e707be1adcaa400f0d77a76b0159222af0a59e1118d88f5e20c3ae98c90668",
+          "bytes": 5424813
         },
         {
-          "name": "track-53-ae88df752ba2.mp3",
-          "bytes": 3175533,
-          "sha256": "ae88df752ba237bd0d0044082df9ce09bb1ccba6f19ddfaf0bf9df84c1c59171"
+          "name": "track-53-136952b14b22.mp3",
+          "asset": "assets/bundled_library/files/136952b14b223c3679a275e2b7e623150ac5bf73d7f07d42a7b69858744f44f4",
+          "sha256": "136952b14b223c3679a275e2b7e623150ac5bf73d7f07d42a7b69858744f44f4",
+          "bytes": 3424173
         },
         {
-          "name": "track-54-bee4de3e3870.mp3",
-          "bytes": 4425453,
-          "sha256": "bee4de3e3870b871906e7adab94bbfa5b0c390e92f7f925833089faf34bd035a"
+          "name": "track-54-c43e7e721f1d.mp3",
+          "asset": "assets/bundled_library/files/c43e7e721f1d940bc9275e2fc2ed260acaef421ae8c9ec19f3451931da2525fb",
+          "sha256": "c43e7e721f1d940bc9275e2fc2ed260acaef421ae8c9ec19f3451931da2525fb",
+          "bytes": 4489389
         },
         {
-          "name": "track-55-e2ec9b6f762b.mp3",
-          "bytes": 9051309,
-          "sha256": "e2ec9b6f762b93b66a970fdddd79d0d241f6050928d26f29553e6d085e67afe1"
+          "name": "track-55-39a1ae97b1a3.mp3",
+          "asset": "assets/bundled_library/files/39a1ae97b1a3ab231b8d0e7d353da2b2453ba583003aed503e3dfb6216288679",
+          "sha256": "39a1ae97b1a3ab231b8d0e7d353da2b2453ba583003aed503e3dfb6216288679",
+          "bytes": 3955053
         },
         {
-          "name": "track-56-af5d4c0cb137.mp3",
-          "bytes": 3664365,
-          "sha256": "af5d4c0cb137133f9cbce337f7ee2cdadd91c995779f8246bff49e808d8b608f"
+          "name": "track-56-07280679ad84.mp3",
+          "asset": "assets/bundled_library/files/07280679ad8496c88d285d6096a885012d427323a4e4dfaed60caaecee867178",
+          "sha256": "07280679ad8496c88d285d6096a885012d427323a4e4dfaed60caaecee867178",
+          "bytes": 3881325
         },
         {
-          "name": "track-57-3a145d8f080a.mp3",
-          "bytes": 3316461,
-          "sha256": "3a145d8f080a9b0d893bf1d75c009de5e45d9d7ac68704900f414da657a25b67"
+          "name": "track-57-13355ca6c728.mp3",
+          "asset": "assets/bundled_library/files/13355ca6c7281a661154a7e0b4f334415be2eb9a51dc305222c1d1debd4ac7dd",
+          "sha256": "13355ca6c7281a661154a7e0b4f334415be2eb9a51dc305222c1d1debd4ac7dd",
+          "bytes": 3388845
         },
         {
-          "name": "track-58-e166f374f9ca.mp3",
-          "bytes": 5282157,
-          "sha256": "e166f374f9ca23de87a9e4f8b530ad70d608fbfc023aae59cca33c9d58935fc6"
+          "name": "track-58-415286753ff7.mp3",
+          "asset": "assets/bundled_library/files/415286753ff7085f9c145fbca0f5ded207e382b81600b14b2a477b15ec023f0a",
+          "sha256": "415286753ff7085f9c145fbca0f5ded207e382b81600b14b2a477b15ec023f0a",
+          "bytes": 5374893
         },
         {
-          "name": "track-59-e6363187e19c.mp3",
-          "bytes": 5944173,
-          "sha256": "e6363187e19c44fc83b46b496ee1d39a624d3ae583737ae8c46ab3ec316c144a"
+          "name": "track-59-5d1080d7ef47.mp3",
+          "asset": "assets/bundled_library/files/5d1080d7ef478ae3d04a5ea0944fd1dc67c461f2e2ee24d5368a0ca482723cb2",
+          "sha256": "5d1080d7ef478ae3d04a5ea0944fd1dc67c461f2e2ee24d5368a0ca482723cb2",
+          "bytes": 5928237
         },
         {
-          "name": "track-60-0dfe4b1748f9.mp3",
-          "bytes": 3465069,
-          "sha256": "0dfe4b1748f9427a5b8c3c2d19c20563e7c6b29f7972db3d63fd0d379f4d258a"
+          "name": "track-60-1618e4f0a0e8.mp3",
+          "asset": "assets/bundled_library/files/1618e4f0a0e8d003f28bf274034c248589438ab22786848d3333416e4bedb65a",
+          "sha256": "1618e4f0a0e8d003f28bf274034c248589438ab22786848d3333416e4bedb65a",
+          "bytes": 3530925
         },
         {
-          "name": "track-61-c7df49a68714.mp3",
-          "bytes": 8203245,
-          "sha256": "c7df49a68714b68193ffa746ff5c6a0a2adea11acb1a5ce664f668474d3a9dd8"
+          "name": "track-61-53ece9de0069.mp3",
+          "asset": "assets/bundled_library/files/53ece9de00691c74fac970457baa2b24410a1e1cc93c6fc1ebac739c2c58093d",
+          "sha256": "53ece9de00691c74fac970457baa2b24410a1e1cc93c6fc1ebac739c2c58093d",
+          "bytes": 8306925
         },
         {
-          "name": "track-62-c809e0d47dd6.mp3",
-          "bytes": 7554285,
-          "sha256": "c809e0d47dd6d75dc883ef76a8c3bb85e1be6ceef8f04941f93b5f2397e1e0c4"
+          "name": "track-62-3214fecf702f.mp3",
+          "asset": "assets/bundled_library/files/3214fecf702f11b3c0a14d4216232ca4512a05e80eb4ac6cca8f96cec73ae05a",
+          "sha256": "3214fecf702f11b3c0a14d4216232ca4512a05e80eb4ac6cca8f96cec73ae05a",
+          "bytes": 7760877
         },
         {
           "name": "track-63-2fbaeb05960c.mp3",
-          "bytes": 718509,
-          "sha256": "2fbaeb05960c488422ce7966b748881353f85de040f8c8550ce52587a63b3198"
+          "asset": "assets/bundled_library/files/2fbaeb05960c488422ce7966b748881353f85de040f8c8550ce52587a63b3198",
+          "sha256": "2fbaeb05960c488422ce7966b748881353f85de040f8c8550ce52587a63b3198",
+          "bytes": 718509
         }
       ],
-      "url": "https://drive.usercontent.google.com/download?id=1ERDG164gNPyEqYMPcAF9wrHTZEHdrX6F&export=download&confirm=t"
+      "delivery": "assets",
+      "publisher_correction": "cis-word-timing-20261103-v1"
     },
     {
       "id": "dar",
       "title": "Daniel and the Revelation",
-      "bytes": 848679705,
-      "sha256": "04d8b220af866c6e436b6844fcd3dfba7df668e43e07d9f2eaf1dc4ef04b6854",
+      "bytes": 900186793,
+      "sha256": "e93de37b91d5bb465015c1bd5b0014c2221bccc1400d677e6c782047e7fa6ad2",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 1690119,
-          "sha256": "5082ea4e678504a9991059ce733a6691906d267cb5ac39926ee2729a8897a5ed"
+          "asset": "assets/bundled_library/files/e93de37b91d5bb465015c1bd5b0014c2221bccc1400d677e6c782047e7fa6ad2",
+          "sha256": "e93de37b91d5bb465015c1bd5b0014c2221bccc1400d677e6c782047e7fa6ad2",
+          "bytes": 53200879
         },
         {
           "name": "chapter-01.mp3",
-          "bytes": 8636013,
-          "sha256": "7da58d7a0124ab9dcd4c06f3b2418a4394c0258f6e9952773196e337e1e336ca"
+          "asset": "assets/bundled_library/files/7da58d7a0124ab9dcd4c06f3b2418a4394c0258f6e9952773196e337e1e336ca",
+          "sha256": "7da58d7a0124ab9dcd4c06f3b2418a4394c0258f6e9952773196e337e1e336ca",
+          "bytes": 8636013
         },
         {
           "name": "chapter-02.mp3",
-          "bytes": 53748909,
-          "sha256": "16801f9583da6c95cd60612801bcd4fe9a0f292804f2d903cab06340507327eb"
+          "asset": "assets/bundled_library/files/16801f9583da6c95cd60612801bcd4fe9a0f292804f2d903cab06340507327eb",
+          "sha256": "16801f9583da6c95cd60612801bcd4fe9a0f292804f2d903cab06340507327eb",
+          "bytes": 53748909
         },
         {
           "name": "chapter-03.mp3",
-          "bytes": 8470509,
-          "sha256": "ed2af0c06d9eceb93f04e9a0204082b911ffe7a1ea69d82e635fd22ca9e488bc"
+          "asset": "assets/bundled_library/files/ed2af0c06d9eceb93f04e9a0204082b911ffe7a1ea69d82e635fd22ca9e488bc",
+          "sha256": "ed2af0c06d9eceb93f04e9a0204082b911ffe7a1ea69d82e635fd22ca9e488bc",
+          "bytes": 8470509
         },
         {
           "name": "chapter-04.mp3",
-          "bytes": 10853229,
-          "sha256": "1ddb62e8df8c46f2a205d8117c707353d0f8fc271c130541bac046ef69af2e9f"
+          "asset": "assets/bundled_library/files/1ddb62e8df8c46f2a205d8117c707353d0f8fc271c130541bac046ef69af2e9f",
+          "sha256": "1ddb62e8df8c46f2a205d8117c707353d0f8fc271c130541bac046ef69af2e9f",
+          "bytes": 10853229
         },
         {
           "name": "chapter-05.mp3",
-          "bytes": 13539501,
-          "sha256": "02d11185dfa1450429b6cd55616c849576fd711ad237f143a2d65854caaa0361"
+          "asset": "assets/bundled_library/files/02d11185dfa1450429b6cd55616c849576fd711ad237f143a2d65854caaa0361",
+          "sha256": "02d11185dfa1450429b6cd55616c849576fd711ad237f143a2d65854caaa0361",
+          "bytes": 13539501
         },
         {
           "name": "chapter-06.mp3",
-          "bytes": 7983213,
-          "sha256": "22e3669928a5a4936e6885f2ec10ff65ba026ab291dbb2d15bfc01b6f4206e6d"
+          "asset": "assets/bundled_library/files/22e3669928a5a4936e6885f2ec10ff65ba026ab291dbb2d15bfc01b6f4206e6d",
+          "sha256": "22e3669928a5a4936e6885f2ec10ff65ba026ab291dbb2d15bfc01b6f4206e6d",
+          "bytes": 7983213
         },
         {
           "name": "chapter-07.mp3",
-          "bytes": 43896045,
-          "sha256": "fafc90c4762f87e2fbae0319f64cbad17eab22685e79fe6f140b158f1bdf97dd"
+          "asset": "assets/bundled_library/files/fafc90c4762f87e2fbae0319f64cbad17eab22685e79fe6f140b158f1bdf97dd",
+          "sha256": "fafc90c4762f87e2fbae0319f64cbad17eab22685e79fe6f140b158f1bdf97dd",
+          "bytes": 43896045
         },
         {
           "name": "chapter-08.mp3",
-          "bytes": 50027565,
-          "sha256": "8af002226369ee631498a923ebcae1c6a7abdb6232f46ecdc2ed183519282e72"
+          "asset": "assets/bundled_library/files/8af002226369ee631498a923ebcae1c6a7abdb6232f46ecdc2ed183519282e72",
+          "sha256": "8af002226369ee631498a923ebcae1c6a7abdb6232f46ecdc2ed183519282e72",
+          "bytes": 50027565
         },
         {
           "name": "chapter-09.mp3",
-          "bytes": 43550445,
-          "sha256": "2f28305d1a4fd0323dc5c13a785c407a05dd5029899c879250175f7fb792de6f"
+          "asset": "assets/bundled_library/files/2f28305d1a4fd0323dc5c13a785c407a05dd5029899c879250175f7fb792de6f",
+          "sha256": "2f28305d1a4fd0323dc5c13a785c407a05dd5029899c879250175f7fb792de6f",
+          "bytes": 43550445
         },
         {
           "name": "chapter-10.mp3",
-          "bytes": 10088109,
-          "sha256": "70fd3968df16fb70be1353e0c74a5ab8ee61f426f93a5405882cf217d67f9410"
+          "asset": "assets/bundled_library/files/70fd3968df16fb70be1353e0c74a5ab8ee61f426f93a5405882cf217d67f9410",
+          "sha256": "70fd3968df16fb70be1353e0c74a5ab8ee61f426f93a5405882cf217d67f9410",
+          "bytes": 10088109
         },
         {
           "name": "chapter-11.mp3",
-          "bytes": 83022957,
-          "sha256": "1dbbdbe7223eb8258cf719d6bedf6cc9c19a24c246b215a61782110ccc21f287"
+          "asset": "assets/bundled_library/files/1dbbdbe7223eb8258cf719d6bedf6cc9c19a24c246b215a61782110ccc21f287",
+          "sha256": "1dbbdbe7223eb8258cf719d6bedf6cc9c19a24c246b215a61782110ccc21f287",
+          "bytes": 83022957
         },
         {
           "name": "chapter-12.mp3",
-          "bytes": 34806189,
-          "sha256": "10bfb1463de4143242f4a039fe2d2837ef40e0712d6b25c5980f71de4a9f88f8"
+          "asset": "assets/bundled_library/files/10bfb1463de4143242f4a039fe2d2837ef40e0712d6b25c5980f71de4a9f88f8",
+          "sha256": "10bfb1463de4143242f4a039fe2d2837ef40e0712d6b25c5980f71de4a9f88f8",
+          "bytes": 34806189
         },
         {
           "name": "chapter-13.mp3",
-          "bytes": 25142061,
-          "sha256": "4b6c112dcbc74638039a54c453d8c0017689d6cc98f240945d3357d93a88d330"
+          "asset": "assets/bundled_library/files/4b6c112dcbc74638039a54c453d8c0017689d6cc98f240945d3357d93a88d330",
+          "sha256": "4b6c112dcbc74638039a54c453d8c0017689d6cc98f240945d3357d93a88d330",
+          "bytes": 25142061
         },
         {
           "name": "chapter-14.mp3",
-          "bytes": 21770349,
-          "sha256": "5458d1647ed8a16c3755689c134c3a30e29a8dd6adc75421895d38accd7bdd8f"
+          "asset": "assets/bundled_library/files/5458d1647ed8a16c3755689c134c3a30e29a8dd6adc75421895d38accd7bdd8f",
+          "sha256": "5458d1647ed8a16c3755689c134c3a30e29a8dd6adc75421895d38accd7bdd8f",
+          "bytes": 21770349
         },
         {
           "name": "chapter-15.mp3",
-          "bytes": 25934829,
-          "sha256": "574d28ceca5eb7f17c4867695328dfb6b021300417e8dff04b7950d2de94086c"
+          "asset": "assets/bundled_library/files/574d28ceca5eb7f17c4867695328dfb6b021300417e8dff04b7950d2de94086c",
+          "sha256": "574d28ceca5eb7f17c4867695328dfb6b021300417e8dff04b7950d2de94086c",
+          "bytes": 25934829
         },
         {
           "name": "chapter-16.mp3",
-          "bytes": 7925805,
-          "sha256": "c20574d908f5db0c17541f6ae8ab9801e87370252d413e4b2fafac5c7509dc4a"
+          "asset": "assets/bundled_library/files/c20574d908f5db0c17541f6ae8ab9801e87370252d413e4b2fafac5c7509dc4a",
+          "sha256": "c20574d908f5db0c17541f6ae8ab9801e87370252d413e4b2fafac5c7509dc4a",
+          "bytes": 7925805
         },
         {
           "name": "chapter-17.mp3",
-          "bytes": 13108653,
-          "sha256": "97eda90dbe84490d9c4433bb87adce52eb3669453c96a5ce92548416817e0e25"
+          "asset": "assets/bundled_library/files/97eda90dbe84490d9c4433bb87adce52eb3669453c96a5ce92548416817e0e25",
+          "sha256": "97eda90dbe84490d9c4433bb87adce52eb3669453c96a5ce92548416817e0e25",
+          "bytes": 13108653
         },
         {
           "name": "chapter-18.mp3",
-          "bytes": 38625261,
-          "sha256": "e66bb19094f1d4e385fa40776d25dfdbd62b5993d0f1125ea55368d247d74806"
+          "asset": "assets/bundled_library/files/e66bb19094f1d4e385fa40776d25dfdbd62b5993d0f1125ea55368d247d74806",
+          "sha256": "e66bb19094f1d4e385fa40776d25dfdbd62b5993d0f1125ea55368d247d74806",
+          "bytes": 38625261
         },
         {
           "name": "chapter-19.mp3",
-          "bytes": 20468973,
-          "sha256": "1c5a112d4ee8abc3b26ea28a019b17b606f008912a63dbd0a90d1651a07720e5"
+          "asset": "assets/bundled_library/files/1c5a112d4ee8abc3b26ea28a019b17b606f008912a63dbd0a90d1651a07720e5",
+          "sha256": "1c5a112d4ee8abc3b26ea28a019b17b606f008912a63dbd0a90d1651a07720e5",
+          "bytes": 20468973
         },
         {
           "name": "chapter-20.mp3",
-          "bytes": 23965485,
-          "sha256": "8018ee8d5e6350309ea9985419775cc95468ed62523e8016e144b7bc8738433e"
+          "asset": "assets/bundled_library/files/8018ee8d5e6350309ea9985419775cc95468ed62523e8016e144b7bc8738433e",
+          "sha256": "8018ee8d5e6350309ea9985419775cc95468ed62523e8016e144b7bc8738433e",
+          "bytes": 23965485
         },
         {
           "name": "chapter-21.mp3",
-          "bytes": 21871533,
-          "sha256": "3f63be846ed780701ea762b17d729447a6d7056320b421ea500eb3570f1424a4"
+          "asset": "assets/bundled_library/files/3f63be846ed780701ea762b17d729447a6d7056320b421ea500eb3570f1424a4",
+          "sha256": "3f63be846ed780701ea762b17d729447a6d7056320b421ea500eb3570f1424a4",
+          "bytes": 21871533
         },
         {
           "name": "chapter-22.mp3",
-          "bytes": 9976365,
-          "sha256": "841e16f575619d33770274aa7e34b9dfceaabf7bb881d5528b993aaa3e3ec44a"
+          "asset": "assets/bundled_library/files/841e16f575619d33770274aa7e34b9dfceaabf7bb881d5528b993aaa3e3ec44a",
+          "sha256": "841e16f575619d33770274aa7e34b9dfceaabf7bb881d5528b993aaa3e3ec44a",
+          "bytes": 9976365
         },
         {
           "name": "chapter-23.mp3",
-          "bytes": 13799853,
-          "sha256": "5287277c60461a9892befc8ef2933951b4df17437330b14d74930d099f3824a3"
+          "asset": "assets/bundled_library/files/5287277c60461a9892befc8ef2933951b4df17437330b14d74930d099f3824a3",
+          "sha256": "5287277c60461a9892befc8ef2933951b4df17437330b14d74930d099f3824a3",
+          "bytes": 13799853
         },
         {
           "name": "chapter-24.mp3",
-          "bytes": 13198893,
-          "sha256": "df5937c460e586a1cd8dc6eae8aeed7dc497bf0ad1549d62ca1a2930427647ac"
+          "asset": "assets/bundled_library/files/df5937c460e586a1cd8dc6eae8aeed7dc497bf0ad1549d62ca1a2930427647ac",
+          "sha256": "df5937c460e586a1cd8dc6eae8aeed7dc497bf0ad1549d62ca1a2930427647ac",
+          "bytes": 13198893
         },
         {
           "name": "chapter-25.mp3",
-          "bytes": 72303597,
-          "sha256": "7603733fd7e430b7e36c706a342d4088b7f503cc92c704f5af391c74c8741580"
+          "asset": "assets/bundled_library/files/7603733fd7e430b7e36c706a342d4088b7f503cc92c704f5af391c74c8741580",
+          "sha256": "7603733fd7e430b7e36c706a342d4088b7f503cc92c704f5af391c74c8741580",
+          "bytes": 72303597
         },
         {
           "name": "chapter-26.mp3",
-          "bytes": 65465709,
-          "sha256": "68892a3688a131b14e8094eed7f733a9721af75842312cddf187e6cd17e7d695"
+          "asset": "assets/bundled_library/files/68892a3688a131b14e8094eed7f733a9721af75842312cddf187e6cd17e7d695",
+          "sha256": "68892a3688a131b14e8094eed7f733a9721af75842312cddf187e6cd17e7d695",
+          "bytes": 65465709
         },
         {
           "name": "chapter-27.mp3",
-          "bytes": 3389613,
-          "sha256": "2d47c6ef6888d01adfd38a769efe2b5c3d486af19c16aed764906fd3b4846812"
+          "asset": "assets/bundled_library/files/2d47c6ef6888d01adfd38a769efe2b5c3d486af19c16aed764906fd3b4846812",
+          "sha256": "2d47c6ef6888d01adfd38a769efe2b5c3d486af19c16aed764906fd3b4846812",
+          "bytes": 3389613
         },
         {
           "name": "chapter-28.mp3",
-          "bytes": 18764013,
-          "sha256": "3820f03ac804fb2256c883370adcab785b44274198f97dade8d4ab7f9297bc47"
+          "asset": "assets/bundled_library/files/3820f03ac804fb2256c883370adcab785b44274198f97dade8d4ab7f9297bc47",
+          "sha256": "3820f03ac804fb2256c883370adcab785b44274198f97dade8d4ab7f9297bc47",
+          "bytes": 18764013
         },
         {
           "name": "chapter-29.mp3",
-          "bytes": 6336813,
-          "sha256": "13a26c6c39039768406f39b655ef426ebb80b0267fd52761c0dd287a5756a4ff"
+          "asset": "assets/bundled_library/files/13a26c6c39039768406f39b655ef426ebb80b0267fd52761c0dd287a5756a4ff",
+          "sha256": "13a26c6c39039768406f39b655ef426ebb80b0267fd52761c0dd287a5756a4ff",
+          "bytes": 6336813
         },
         {
           "name": "chapter-30.mp3",
-          "bytes": 19698477,
-          "sha256": "4d83f687c8fd1caa97352f5570f7100d0aa497fa0412bcdf7ea74f860d358c56"
+          "asset": "assets/bundled_library/files/4d83f687c8fd1caa97352f5570f7100d0aa497fa0412bcdf7ea74f860d358c56",
+          "sha256": "4d83f687c8fd1caa97352f5570f7100d0aa497fa0412bcdf7ea74f860d358c56",
+          "bytes": 19698477
         },
         {
           "name": "chapter-31.mp3",
-          "bytes": 8376237,
-          "sha256": "d95bc2926d7d5cfc81aa2b07903230742532343c85e6ac01b8ed28149d1037e8"
+          "asset": "assets/bundled_library/files/d95bc2926d7d5cfc81aa2b07903230742532343c85e6ac01b8ed28149d1037e8",
+          "sha256": "d95bc2926d7d5cfc81aa2b07903230742532343c85e6ac01b8ed28149d1037e8",
+          "bytes": 8376237
         },
         {
           "name": "chapter-32.mp3",
-          "bytes": 17575341,
-          "sha256": "396c4f1bf3d6bc5e8e15546f4ce2748fab60b5ebfc220f4ac3a1b84dcbdfd68d"
+          "asset": "assets/bundled_library/files/396c4f1bf3d6bc5e8e15546f4ce2748fab60b5ebfc220f4ac3a1b84dcbdfd68d",
+          "sha256": "396c4f1bf3d6bc5e8e15546f4ce2748fab60b5ebfc220f4ac3a1b84dcbdfd68d",
+          "bytes": 17575341
         },
         {
           "name": "chapter-33.mp3",
-          "bytes": 16819437,
-          "sha256": "6b7e38e3e4359c3f252d122e98274bf68f67ccc0375d2971e8a31fb25ac66302"
+          "asset": "assets/bundled_library/files/6b7e38e3e4359c3f252d122e98274bf68f67ccc0375d2971e8a31fb25ac66302",
+          "sha256": "6b7e38e3e4359c3f252d122e98274bf68f67ccc0375d2971e8a31fb25ac66302",
+          "bytes": 16819437
         },
         {
           "name": "chapter-34.mp3",
-          "bytes": 13845933,
-          "sha256": "3306e67d25767d21b784ec49ec825f55c44359f1bf3d331bc25a5b1ed14d6525"
+          "asset": "assets/bundled_library/files/3306e67d25767d21b784ec49ec825f55c44359f1bf3d331bc25a5b1ed14d6525",
+          "sha256": "3306e67d25767d21b784ec49ec825f55c44359f1bf3d331bc25a5b1ed14d6525",
+          "bytes": 13845933
         }
       ],
-      "url": "https://drive.usercontent.google.com/download?id=1tGmEyuyqvsVee7UXJj99-WZ3y3y0GMDy&export=download&confirm=t"
+      "delivery": "assets",
+      "publisher_correction": "dar-word-timing-20261103-v1"
     },
     {
       "id": "fp",
       "title": "Fundamental Principles",
-      "bytes": 7786463,
-      "sha256": "16e6a20cbc10b3294c7503be727d6013048ea56f4ac4c6b1013cb934ed89e348",
+      "bytes": 7614151,
+      "sha256": "93d8fda16f20ede702ecda1e7a86e071354b4b69029ce7052564359f7379af7c",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 17474,
-          "sha256": "7e858c4e198b984cd0ca458fad83eb691a1b82f0f9c96c234d59fdacd5008026"
+          "asset": "assets/bundled_library/files/93d8fda16f20ede702ecda1e7a86e071354b4b69029ce7052564359f7379af7c",
+          "sha256": "93d8fda16f20ede702ecda1e7a86e071354b4b69029ce7052564359f7379af7c",
+          "bytes": 476122
         },
         {
-          "name": "chapter-01.mp3",
-          "bytes": 7768749,
-          "sha256": "8d0bac7f84b55e664ea77560f93a48fcc05bd6be1f2a44f1b0d6ee80aed67a5f"
+          "name": "track-01-c6cfde9868d0.mp3",
+          "asset": "assets/bundled_library/files/c6cfde9868d06506339b5d2f0b000a7e0603497ecfd85b592a3ed1cca1846d43",
+          "sha256": "c6cfde9868d06506339b5d2f0b000a7e0603497ecfd85b592a3ed1cca1846d43",
+          "bytes": 7138029
         }
       ],
-      "url": "https://drive.usercontent.google.com/download?id=1yNcxSqZKWAYixMxeJ-hMnloRhxVcKSL-&export=download&confirm=t"
+      "delivery": "assets",
+      "publisher_correction": "fp-word-timing-20261103-v1"
     },
     {
       "id": "sc",
       "title": "Steps to Christ",
-      "bytes": 130487743,
-      "sha256": "beecf7d0ae81cf51374735a569c019e934b2ec9db2f9290a3559ad5cace5adb6",
+      "bytes": 118169083,
+      "sha256": "53ee384bbb6c64262d1eb139ba149cd2e08636acb87d3138502f213611dc5625",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 193688,
-          "sha256": "800ff31649b8efc9ce2c24a5242a655077c1ff949372b848bf682d59d1de2845"
+          "asset": "assets/bundled_library/files/53ee384bbb6c64262d1eb139ba149cd2e08636acb87d3138502f213611dc5625",
+          "sha256": "53ee384bbb6c64262d1eb139ba149cd2e08636acb87d3138502f213611dc5625",
+          "bytes": 7513138
         },
         {
-          "name": "chapter-01-level-b0651b4fe9da.mp3",
-          "bytes": 8839341,
-          "sha256": "b0651b4fe9daebd3e8fe753fd97f00b245015729101b1cf4b841187bf20ba46d"
+          "name": "track-01-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/73f5fcd3ea10faf2205754bf44efaa325969ea07342955c709ee0f9f6f910192",
+          "sha256": "73f5fcd3ea10faf2205754bf44efaa325969ea07342955c709ee0f9f6f910192",
+          "bytes": 7202637
         },
         {
-          "name": "chapter-02-level-2c2ea0bce4d1.mp3",
-          "bytes": 6544269,
-          "sha256": "2c2ea0bce4d1e82573988b3b52dbb6bb6a86bdf2f235210f23b51163ab8aa7c3"
+          "name": "track-02-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/4b071005cc2ee1f15f859634d3108af391331febfed8bb91184de411ccb89ed4",
+          "sha256": "4b071005cc2ee1f15f859634d3108af391331febfed8bb91184de411ccb89ed4",
+          "bytes": 5589549
         },
         {
-          "name": "chapter-03-title-c27867e5209b.mp3",
-          "bytes": 16721037,
-          "sha256": "c27867e5209b30842275d1a0bf2b77e92bc867824b00a72c1c61fe33c7895706"
+          "name": "track-03-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/00eec05fae5eb8a4bb43c50c8edfa0150aa98733e0a397706f14cf9f731fbdae",
+          "sha256": "00eec05fae5eb8a4bb43c50c8edfa0150aa98733e0a397706f14cf9f731fbdae",
+          "bytes": 14158413
         },
         {
-          "name": "chapter-04-level-ee8b8ed43e05.mp3",
-          "bytes": 5789133,
-          "sha256": "ee8b8ed43e0529c42dbc195456a51a51a2213a004e5f7218e1a7456e2b08ffeb"
+          "name": "track-04-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/4f6a9a34cd8ce979d62439ae55e088d66f20fabc8fa5a1ebf974ccf350cbc999",
+          "sha256": "4f6a9a34cd8ce979d62439ae55e088d66f20fabc8fa5a1ebf974ccf350cbc999",
+          "bytes": 4912461
         },
         {
-          "name": "chapter-05-level-4fefd88f73e0.mp3",
-          "bytes": 6579405,
-          "sha256": "4fefd88f73e01398cd156eff6e8a99eab671a092294146cd0cb96ef0cb2f865d"
+          "name": "track-05-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/66217f0b73d78424174d47a1ba1a58bea56efe1b8d1160c42ac85946c08196eb",
+          "sha256": "66217f0b73d78424174d47a1ba1a58bea56efe1b8d1160c42ac85946c08196eb",
+          "bytes": 5659533
         },
         {
-          "name": "chapter-06-level-affe1817a4f6.mp3",
-          "bytes": 7942221,
-          "sha256": "affe1817a4f686c458ae869619723730a6fd8899fea16289ce308ef36d90979a"
+          "name": "track-06-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/f2192262afdb4cbc4fb0fcb353572a3de6685bb9a0df4585b62e89032da63e88",
+          "sha256": "f2192262afdb4cbc4fb0fcb353572a3de6685bb9a0df4585b62e89032da63e88",
+          "bytes": 6906285
         },
         {
-          "name": "chapter-07-level-9c194d7250e6.mp3",
-          "bytes": 10870605,
-          "sha256": "9c194d7250e6695b0ae21db1b9594324b9cda96c63946dc5b2ac9abe18003652"
+          "name": "track-07-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/0e6cf770db3e1bdfe508fbb6fe98be97e19a4984c83ecb82591535816240b209",
+          "sha256": "0e6cf770db3e1bdfe508fbb6fe98be97e19a4984c83ecb82591535816240b209",
+          "bytes": 9134829
         },
         {
-          "name": "chapter-08-level-db0ab76fe282.mp3",
-          "bytes": 11466477,
-          "sha256": "db0ab76fe282ccfd945192faef27041a9b8248633c006b20c232f2907e2daf0e"
+          "name": "track-08-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/48403abecf8d8d0254b69e563dd7c6b045d01924078fedaed8b8c81188a840c7",
+          "sha256": "48403abecf8d8d0254b69e563dd7c6b045d01924078fedaed8b8c81188a840c7",
+          "bytes": 9720909
         },
         {
-          "name": "chapter-09-level-48a869bab0d8.mp3",
-          "bytes": 8187309,
-          "sha256": "48a869bab0d8f1410597797a1f465c219344e8078165c358e7385c6d33d91a37"
+          "name": "track-09-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/edcfdf6dfaa2ddcb02d4274a49a5071f97e1d084f126a72b96c61036109b43a6",
+          "sha256": "edcfdf6dfaa2ddcb02d4274a49a5071f97e1d084f126a72b96c61036109b43a6",
+          "bytes": 6971661
         },
         {
-          "name": "chapter-10-level-d52cbe39bfb5.mp3",
-          "bytes": 8374797,
-          "sha256": "d52cbe39bfb5f8aa33950676fc287ae2d0877472c351822b2228efc4a3c694a5"
+          "name": "track-10-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/b9fa90535389f1422dac8e290c7f755d23e581105145526cee010385faf2dcb8",
+          "sha256": "b9fa90535389f1422dac8e290c7f755d23e581105145526cee010385faf2dcb8",
+          "bytes": 7143021
         },
         {
-          "name": "chapter-11-level-f802ae8de557.mp3",
-          "bytes": 14119821,
-          "sha256": "f802ae8de557c7cd2672856f497e6137532bcdaa4c9ad3491d01718412f67cdb"
+          "name": "track-11-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/b3c3eeddd64761713ea0693641b856d7d3a34f4fb1859ab4343ecf4da0bbf49d",
+          "sha256": "b3c3eeddd64761713ea0693641b856d7d3a34f4fb1859ab4343ecf4da0bbf49d",
+          "bytes": 12257613
         },
         {
-          "name": "chapter-12-level-d3220f8c5bee.mp3",
-          "bytes": 10349325,
-          "sha256": "d3220f8c5bee97c035f3f42fed6ce1c2cb19fb2d96830863c06f4962cb732c9c"
+          "name": "track-12-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/c9e2f3f1c4a8f06fe492f10ebe001b6c48182526297edb1aac7b210f9b701f14",
+          "sha256": "c9e2f3f1c4a8f06fe492f10ebe001b6c48182526297edb1aac7b210f9b701f14",
+          "bytes": 8667981
         },
         {
-          "name": "chapter-13-level-d9a0dd6d84c4.mp3",
-          "bytes": 14508333,
-          "sha256": "d9a0dd6d84c42242903ae51db9ed05b33c502813b2747ab7fcf69b10e7f3865c"
+          "name": "track-13-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/529141ee3b70cf08baac409c4d56570c76e7dc30632d0d53226c230c274064fe",
+          "sha256": "529141ee3b70cf08baac409c4d56570c76e7dc30632d0d53226c230c274064fe",
+          "bytes": 12331053
         }
       ],
-      "url": "https://drive.usercontent.google.com/download?id=1XzBwJOTfqEiQXAFHqvcCcAR3MttnZGJg&export=download&confirm=t"
+      "delivery": "assets",
+      "publisher_correction": "sc-natural-pauses-20261103-v1"
     },
     {
       "id": "sdp",
       "title": "The Story of Daniel the Prophet",
-      "bytes": 383734097,
-      "sha256": "e1cb246cf398dd62641bb80e91dc0e7113e9128bb75f024532aac1261a7c3c55",
+      "bytes": 434500125,
+      "sha256": "1cb4d75b8735e48b97672a07e3d451af95862a6337186c52b48a0dd7d1144570",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 1223491,
-          "sha256": "51eb1f967a2c5c48be6b663a3bdb4b6b73d97fa27f70cc47454f1ab36d563974"
+          "asset": "assets/bundled_library/files/1cb4d75b8735e48b97672a07e3d451af95862a6337186c52b48a0dd7d1144570",
+          "sha256": "1cb4d75b8735e48b97672a07e3d451af95862a6337186c52b48a0dd7d1144570",
+          "bytes": 27379251
         },
         {
-          "name": "track-01-9d16a4899729.mp3",
-          "bytes": 21224301,
-          "sha256": "9d16a489972928114286ce6364378114d68da6da2f5b6d41dc93ab9c688e921f"
+          "name": "track-01-0da42b5e9a02.mp3",
+          "asset": "assets/bundled_library/files/0da42b5e9a02b9d25dbaca1b08bcf68ca6d451c72a0137d55553f63edf221bbf",
+          "sha256": "0da42b5e9a02b9d25dbaca1b08bcf68ca6d451c72a0137d55553f63edf221bbf",
+          "bytes": 22671405
         },
         {
-          "name": "track-02-0ac0b1741b22.mp3",
-          "bytes": 17901741,
-          "sha256": "0ac0b1741b22589126e6d18707b2438a0c682af580426ff534179beed4bb24ea"
+          "name": "track-02-64c5efc4d276.mp3",
+          "asset": "assets/bundled_library/files/64c5efc4d2760e22b2c8b69a52ad161faf959d5dddd67fb428394f6937c47292",
+          "sha256": "64c5efc4d2760e22b2c8b69a52ad161faf959d5dddd67fb428394f6937c47292",
+          "bytes": 19149165
         },
         {
-          "name": "track-03-e7509f8a496a.mp3",
-          "bytes": 16578861,
-          "sha256": "e7509f8a496aec39dc71f2c6aa8ce7423530cf5b8a5bb084884e53e39234ea8b"
+          "name": "track-03-14e03abb18e3.mp3",
+          "asset": "assets/bundled_library/files/14e03abb18e3ec637234dc7e07578db2eea70316bdae551a70955535105e10ae",
+          "sha256": "14e03abb18e3ec637234dc7e07578db2eea70316bdae551a70955535105e10ae",
+          "bytes": 17604141
         },
         {
-          "name": "track-04-df996c829091.mp3",
-          "bytes": 14333805,
-          "sha256": "df996c8290918029ff27882eb65b40947b2885c5c159ceb76b282ea64aec1356"
+          "name": "track-04-ab104f3b7898.mp3",
+          "asset": "assets/bundled_library/files/ab104f3b78984be95d51249f5c38db509a91c182443ce70b6926f9bf8d96d1fb",
+          "sha256": "ab104f3b78984be95d51249f5c38db509a91c182443ce70b6926f9bf8d96d1fb",
+          "bytes": 15414957
         },
         {
-          "name": "track-05-1f187829356c.mp3",
-          "bytes": 11474349,
-          "sha256": "1f187829356c6e72c5a9ecdd4adecd81d79bfa3c6e67426d0e409ead65509e44"
+          "name": "track-05-005a434508a6.mp3",
+          "asset": "assets/bundled_library/files/005a434508a62fa69794fbdc80e42e79c7cb91a1069ad31e9fadaad478826790",
+          "sha256": "005a434508a62fa69794fbdc80e42e79c7cb91a1069ad31e9fadaad478826790",
+          "bytes": 12593901
         },
         {
-          "name": "track-06-26ecebfa952d.mp3",
-          "bytes": 13708653,
-          "sha256": "26ecebfa952d4b765ddc3cd6aec9c9de4f08fa4b68a0efcf7896d3730fc9ab19"
+          "name": "track-06-33a07b741eb0.mp3",
+          "asset": "assets/bundled_library/files/33a07b741eb0c22ada3a7446f387b73351fa827b56fbf45503b0faf15ab7a6db",
+          "sha256": "33a07b741eb0c22ada3a7446f387b73351fa827b56fbf45503b0faf15ab7a6db",
+          "bytes": 14743725
         },
         {
-          "name": "track-07-034e7b5b777d.mp3",
-          "bytes": 16965741,
-          "sha256": "034e7b5b777d50183caa6bdba1e652ac178db98eaa22b3204f2e7de9d70908e3"
+          "name": "track-07-2c1c5566fb84.mp3",
+          "asset": "assets/bundled_library/files/2c1c5566fb844f3a061a213aa7d4abb3e155483bdfc52ae0f928481cb1a412f7",
+          "sha256": "2c1c5566fb844f3a061a213aa7d4abb3e155483bdfc52ae0f928481cb1a412f7",
+          "bytes": 17875821
         },
         {
-          "name": "track-08-7b50ad006f80.mp3",
-          "bytes": 24043245,
-          "sha256": "7b50ad006f8027fc07db3e60a449e1b0afc4d5eea778512b5c0f072dafa3849d"
+          "name": "track-08-80bd1e835bfb.mp3",
+          "asset": "assets/bundled_library/files/80bd1e835bfb8abc2bffc12aa8bf3d17b742188dd5f0339ee76b7b4bed4d59a3",
+          "sha256": "80bd1e835bfb8abc2bffc12aa8bf3d17b742188dd5f0339ee76b7b4bed4d59a3",
+          "bytes": 25386285
         },
         {
-          "name": "track-09-18c842e5e4a9.mp3",
-          "bytes": 21056301,
-          "sha256": "18c842e5e4a9651c2e9e173c1efa47ca4903bbb8529c0cde0e55f701a23bf555"
+          "name": "track-09-bc83d6e7761c.mp3",
+          "asset": "assets/bundled_library/files/bc83d6e7761ccc9bf55b7ec80cdf175490e8ad4183f32dbb7bd52bf285fa8d12",
+          "sha256": "bc83d6e7761ccc9bf55b7ec80cdf175490e8ad4183f32dbb7bd52bf285fa8d12",
+          "bytes": 22420461
         },
         {
-          "name": "track-10-f06fbffa6e4a.mp3",
-          "bytes": 23077677,
-          "sha256": "f06fbffa6e4a9b6b9b139c7a276b2ded25e7af255bce7d93cdf3ae923bf73fed"
+          "name": "track-10-ed4f26cf66f4.mp3",
+          "asset": "assets/bundled_library/files/ed4f26cf66f400c6f289895599cf253ed811088b9d04c710f165318704384239",
+          "sha256": "ed4f26cf66f400c6f289895599cf253ed811088b9d04c710f165318704384239",
+          "bytes": 24513645
         },
         {
-          "name": "track-11-0d11530ff445.mp3",
-          "bytes": 29418285,
-          "sha256": "0d11530ff44517f4f535d4caf0e25bd0152f5f1a9288baf91487242f4bdd3f1b"
+          "name": "track-11-9c9cc45b896f.mp3",
+          "asset": "assets/bundled_library/files/9c9cc45b896fa8ee98e4ca1c0b58747717fe5d3e89db7f18ef9b580193c76a5c",
+          "sha256": "9c9cc45b896fa8ee98e4ca1c0b58747717fe5d3e89db7f18ef9b580193c76a5c",
+          "bytes": 31278765
         },
         {
-          "name": "track-12-db5b9c25f2c2.mp3",
-          "bytes": 9390381,
-          "sha256": "db5b9c25f2c27c225b049cf2f3e5ce817b7cd99f9c83c50e024e14dc6328f913"
+          "name": "track-12-1345afb4ba47.mp3",
+          "asset": "assets/bundled_library/files/1345afb4ba4750767be031626ffe17e5beed6b46fe643b978d4344b1a9cd4faa",
+          "sha256": "1345afb4ba4750767be031626ffe17e5beed6b46fe643b978d4344b1a9cd4faa",
+          "bytes": 10086765
         },
         {
-          "name": "track-13-41067c1855e3.mp3",
-          "bytes": 27877869,
-          "sha256": "41067c1855e339d482b535eda98591e983c2d912b619249e142f8a086b8c4d34"
+          "name": "track-13-5dafab8ceb2d.mp3",
+          "asset": "assets/bundled_library/files/5dafab8ceb2d4253d83e590059bfc4bbea95779e146e78deb15d09e040b738ee",
+          "sha256": "5dafab8ceb2d4253d83e590059bfc4bbea95779e146e78deb15d09e040b738ee",
+          "bytes": 29274861
         },
         {
-          "name": "track-14-7766dca964ca.mp3",
-          "bytes": 29931693,
-          "sha256": "7766dca964caa9db9e5526d48c53c304b80ae1ea3866cd2fe024d8999d897919"
+          "name": "track-14-acd4693f8beb.mp3",
+          "asset": "assets/bundled_library/files/acd4693f8bebdb3cfb7adf275deee8afed5e93160f6d633e9b04db19e8b56485",
+          "sha256": "acd4693f8bebdb3cfb7adf275deee8afed5e93160f6d633e9b04db19e8b56485",
+          "bytes": 32005485
         },
         {
-          "name": "track-15-c52c7f27edca.mp3",
-          "bytes": 26579949,
-          "sha256": "c52c7f27edcae027491ea2ec6009bff57a66bdbfbfb1cb2272e9d42b8c19a5c9"
+          "name": "track-15-9cb15c367983.mp3",
+          "asset": "assets/bundled_library/files/9cb15c367983a004100f68e9c5875be2eae08cb019b423634591ac24123e553e",
+          "sha256": "9cb15c367983a004100f68e9c5875be2eae08cb019b423634591ac24123e553e",
+          "bytes": 28075437
         },
         {
-          "name": "track-16-91cea9e7fddb.mp3",
-          "bytes": 26819181,
-          "sha256": "91cea9e7fddb8b27e0f6e8da078119500aa559435c04f8cae19cbb4ad74eb144"
+          "name": "track-16-84ccfc0ac26a.mp3",
+          "asset": "assets/bundled_library/files/84ccfc0ac26adf506178a5e2d9b9b906b416c723d9b4dc91f7f005cabfd310e3",
+          "sha256": "84ccfc0ac26adf506178a5e2d9b9b906b416c723d9b4dc91f7f005cabfd310e3",
+          "bytes": 28651821
         },
         {
-          "name": "track-17-475062b206c4.mp3",
-          "bytes": 22547373,
-          "sha256": "475062b206c489d95486e71fecb7f9995ad98046d684f66d6f654b658b8ae663"
+          "name": "track-17-deb62ad58787.mp3",
+          "asset": "assets/bundled_library/files/deb62ad58787b15ae04ff7c713b2a238eacb22abeaccb1598936c028e4550c99",
+          "sha256": "deb62ad58787b15ae04ff7c713b2a238eacb22abeaccb1598936c028e4550c99",
+          "bytes": 23986989
         },
         {
-          "name": "track-18-ff0a351fb296.mp3",
-          "bytes": 29578797,
-          "sha256": "ff0a351fb29629c78de0f94cf78b5966ff768ed1d3a07887176444323bae7f3f"
+          "name": "track-18-f1ceefb9d18d.mp3",
+          "asset": "assets/bundled_library/files/f1ceefb9d18d2e9d4126b12962c44644644733e1a4d651a4771b4cd1e691cf2b",
+          "sha256": "f1ceefb9d18d2e9d4126b12962c44644644733e1a4d651a4771b4cd1e691cf2b",
+          "bytes": 31387245
         }
       ],
-      "url": "https://drive.usercontent.google.com/download?id=1nAd4eSwYUibhUgUjZJF2i0mifHbBfvHw&export=download&confirm=t"
+      "delivery": "assets",
+      "publisher_correction": "sdp-word-timing-20261103-v1"
     },
     {
       "id": "ssp",
       "title": "The Story of the Seer of Patmos",
-      "bytes": 292226965,
-      "sha256": "b460e704036b65e859158b588e864be8dfccb776a54129a2e2e543af676a0a78",
+      "bytes": 356907411,
+      "sha256": "bac6571162530d044adb2b02485b680f8b903cbc833849e54f837f880bdc3b27",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 1126917,
-          "sha256": "505cfec59a09c8a2d2f3ca0b09f764aa8e5313124e7235318260581b5a5203af"
+          "asset": "assets/bundled_library/files/bac6571162530d044adb2b02485b680f8b903cbc833849e54f837f880bdc3b27",
+          "sha256": "bac6571162530d044adb2b02485b680f8b903cbc833849e54f837f880bdc3b27",
+          "bytes": 22062939
         },
         {
-          "name": "track-01-b1b9cf28b0bd.mp3",
-          "bytes": 11808621,
-          "sha256": "b1b9cf28b0bd3be7740bca3243c291043111fd727a03aa31d3c6a7e45a5a77f3"
+          "name": "track-01-fe36b40343b9.mp3",
+          "asset": "assets/bundled_library/files/fe36b40343b9fbe4816b0fb7b1dc4086fb6c0a3ac0744897738249c6e4b59ef2",
+          "sha256": "fe36b40343b9fbe4816b0fb7b1dc4086fb6c0a3ac0744897738249c6e4b59ef2",
+          "bytes": 11960877
         },
         {
-          "name": "track-02-6a20e4c72810.mp3",
-          "bytes": 8153517,
-          "sha256": "6a20e4c728107ae94dde93d9a844d13f11aad7af36a2a49327ff366bf0b59f86"
+          "name": "track-02-fbb03b079ab9.mp3",
+          "asset": "assets/bundled_library/files/fbb03b079ab9b00e36c0b14683705242859832266952edee67225aa92845ca51",
+          "sha256": "fbb03b079ab9b00e36c0b14683705242859832266952edee67225aa92845ca51",
+          "bytes": 8492013
         },
         {
-          "name": "track-03-b74a7f820157.mp3",
-          "bytes": 22604205,
-          "sha256": "b74a7f820157584ed227771134864fb8328ed7bb4919edf7525ffb9e65bdd05d"
+          "name": "track-03-a899c2a72300.mp3",
+          "asset": "assets/bundled_library/files/a899c2a723002752f0ee6aca2f092dd4749d60c37a047c807939761a03f676bf",
+          "sha256": "a899c2a723002752f0ee6aca2f092dd4749d60c37a047c807939761a03f676bf",
+          "bytes": 22954221
         },
         {
-          "name": "track-04-dc2927ca7bec.mp3",
-          "bytes": 16882029,
-          "sha256": "dc2927ca7bec8b8756b055812d2e239e6f6b2b56fa99a0799abc5d5e120e57e2"
+          "name": "track-04-c3b6a7c092a7.mp3",
+          "asset": "assets/bundled_library/files/c3b6a7c092a7c4736e1c5dcfb5e5a8cf4365bd50a536fbeab3435d5b3a4916ae",
+          "sha256": "c3b6a7c092a7c4736e1c5dcfb5e5a8cf4365bd50a536fbeab3435d5b3a4916ae",
+          "bytes": 17142573
         },
         {
-          "name": "track-05-588e09cde021.mp3",
-          "bytes": 7017069,
-          "sha256": "588e09cde0212ee0b62ab489abf127111a0fdbc2318bbab54ac65874f1927dca"
+          "name": "track-05-d8a543c42b45.mp3",
+          "asset": "assets/bundled_library/files/d8a543c42b45e082e0ed7658e3ef550455a48235b467a22b9d8a52cc8235a211",
+          "sha256": "d8a543c42b45e082e0ed7658e3ef550455a48235b467a22b9d8a52cc8235a211",
+          "bytes": 7108653
         },
         {
-          "name": "track-06-8977b496ebb7.mp3",
-          "bytes": 6085677,
-          "sha256": "8977b496ebb7809fc8a7d86dc5ebd12e21203dc35a6d75ffa57202ee98d66d1c"
+          "name": "track-06-3b6ebe1877f0.mp3",
+          "asset": "assets/bundled_library/files/3b6ebe1877f0d88a00980950bd59a1d7e9eb032041789f464c53ff3bd6dd27dc",
+          "sha256": "3b6ebe1877f0d88a00980950bd59a1d7e9eb032041789f464c53ff3bd6dd27dc",
+          "bytes": 6207981
         },
         {
-          "name": "track-07-ad95a72671b0.mp3",
-          "bytes": 13300077,
-          "sha256": "ad95a72671b069a5bc6bce0758f26291a92ef161a81def22128caf1ef236c311"
+          "name": "track-07-532638be30b3.mp3",
+          "asset": "assets/bundled_library/files/532638be30b3c30f813d4b7f0f6727866749e359443e561127e4e3e051b7f524",
+          "sha256": "532638be30b3c30f813d4b7f0f6727866749e359443e561127e4e3e051b7f524",
+          "bytes": 13892013
         },
         {
-          "name": "track-08-88755c5e92b1.mp3",
-          "bytes": 16088109,
-          "sha256": "88755c5e92b1009291161df5bd5a994a55e8a8d8607d31a0020695e2c9b78641"
+          "name": "track-08-68131dacfeb0.mp3",
+          "asset": "assets/bundled_library/files/5dbaf15dcbb9860d8bf04bd036f62830e7f2c8665512387cc3b975a27f6459d4",
+          "sha256": "5dbaf15dcbb9860d8bf04bd036f62830e7f2c8665512387cc3b975a27f6459d4",
+          "bytes": 50339565
         },
         {
-          "name": "track-09-68228b94abab.mp3",
-          "bytes": 15798381,
-          "sha256": "68228b94ababab6fcb6b19fb8488f0f2603fc771cf4aabcc2eb79250ace13498"
+          "name": "track-09-b363aa59134a.mp3",
+          "asset": "assets/bundled_library/files/b363aa59134a626b68fdf00d6cf6aaa6273bffd0129636b876f5e547c1e38f74",
+          "sha256": "b363aa59134a626b68fdf00d6cf6aaa6273bffd0129636b876f5e547c1e38f74",
+          "bytes": 19969197
         },
         {
-          "name": "track-10-dba1084a805f.mp3",
-          "bytes": 16047405,
-          "sha256": "dba1084a805f9191f2d08cf14b340fd9eab3e2f1a603a92d89a39ad24fe89f7b"
+          "name": "track-10-ab3a69e1858d.mp3",
+          "asset": "assets/bundled_library/files/ab3a69e1858d85b0dda93220f2ca16ab9fc8d0b9b17453431229d7f719fd2f3e",
+          "sha256": "ab3a69e1858d85b0dda93220f2ca16ab9fc8d0b9b17453431229d7f719fd2f3e",
+          "bytes": 16220205
         },
         {
-          "name": "track-11-073d929cdcd5.mp3",
-          "bytes": 9071853,
-          "sha256": "073d929cdcd5f20704bb7c3a4806425bf1fe5f503aa27ec112fd67f0e05ab061"
+          "name": "track-11-d396efb31456.mp3",
+          "asset": "assets/bundled_library/files/d396efb31456b9c4aa9a503a24370c271faf346a9f0ab43dd5a90cf29b2ca081",
+          "sha256": "d396efb31456b9c4aa9a503a24370c271faf346a9f0ab43dd5a90cf29b2ca081",
+          "bytes": 9349677
         },
         {
-          "name": "track-12-207f1164596f.mp3",
-          "bytes": 15114477,
-          "sha256": "207f1164596fb67a88c656acc5dc502a5a0f2c8f597e92e1c5bcb0288e71a427"
+          "name": "track-12-59a7077827ef.mp3",
+          "asset": "assets/bundled_library/files/59a7077827efb5493ba639117849fd685b7f04a3af157fbaee0b135b17523f1d",
+          "sha256": "59a7077827efb5493ba639117849fd685b7f04a3af157fbaee0b135b17523f1d",
+          "bytes": 15478701
         },
         {
-          "name": "track-13-44768b894fa6.mp3",
-          "bytes": 12661869,
-          "sha256": "44768b894fa662251b199ae590e7caaa987c332cbec499776864f3e9870e687e"
+          "name": "track-13-a6f8e0e74b64.mp3",
+          "asset": "assets/bundled_library/files/a6f8e0e74b64ca8e3c3c868a1e5e1c3bc563d940f41f8e839ee1e31a629be074",
+          "sha256": "a6f8e0e74b64ca8e3c3c868a1e5e1c3bc563d940f41f8e839ee1e31a629be074",
+          "bytes": 13003821
         },
         {
-          "name": "track-14-180ff86a30cb.mp3",
-          "bytes": 17103405,
-          "sha256": "180ff86a30cb813d657783088ec295ba0c02bd954fcc2e97e884cf50b167ff10"
+          "name": "track-14-65ccbfd7ed69.mp3",
+          "asset": "assets/bundled_library/files/65ccbfd7ed693a0d739fe7810f80405b1da7fc1556339f45cc59cab784a54a95",
+          "sha256": "65ccbfd7ed693a0d739fe7810f80405b1da7fc1556339f45cc59cab784a54a95",
+          "bytes": 17121261
         },
         {
-          "name": "track-15-eda871cb6213.mp3",
-          "bytes": 16125549,
-          "sha256": "eda871cb621370e83a0b80322ef814a5d1d3deea138af6238393e3ca4945a554"
+          "name": "track-15-a4ccc8dbff0a.mp3",
+          "asset": "assets/bundled_library/files/a4ccc8dbff0a875a4073c547e8712f6e15eaeca6128845450c1def07a992392d",
+          "sha256": "a4ccc8dbff0a875a4073c547e8712f6e15eaeca6128845450c1def07a992392d",
+          "bytes": 16495533
         },
         {
-          "name": "track-16-ee08750a1056.mp3",
-          "bytes": 5727789,
-          "sha256": "ee08750a10563455f334442918d7152c50dc0896e03bbfcfeb383c88d7a101e8"
+          "name": "track-16-4ceacea73ec0.mp3",
+          "asset": "assets/bundled_library/files/4ceacea73ec020bfdf68ae6781072f2f064a3420ebc635a93d09dac0754b65f1",
+          "sha256": "4ceacea73ec020bfdf68ae6781072f2f064a3420ebc635a93d09dac0754b65f1",
+          "bytes": 5894829
         },
         {
-          "name": "track-17-a0b261991b95.mp3",
-          "bytes": 12634221,
-          "sha256": "a0b261991b9599b25641416f243135bd1629b77e66eb4dda58f68925299fbbee"
+          "name": "track-17-bd2a451cac00.mp3",
+          "asset": "assets/bundled_library/files/bd2a451cac00d78f0827321b054205f8053361ab02769bac1a20e7c986cf3728",
+          "sha256": "bd2a451cac00d78f0827321b054205f8053361ab02769bac1a20e7c986cf3728",
+          "bytes": 13070637
         },
         {
-          "name": "track-18-0c15db66df33.mp3",
-          "bytes": 9524205,
-          "sha256": "0c15db66df33623e6914b9f98664e0e41179110b7793646087bf7d6c0199c814"
+          "name": "track-18-f512a20670a2.mp3",
+          "asset": "assets/bundled_library/files/f512a20670a251e822a84d7769792cf0b65d8264a4f5747e428d8841fcc8911c",
+          "sha256": "f512a20670a251e822a84d7769792cf0b65d8264a4f5747e428d8841fcc8911c",
+          "bytes": 9732141
         },
         {
-          "name": "track-19-fb6fe6b15f0c.mp3",
-          "bytes": 11821485,
-          "sha256": "fb6fe6b15f0c0348c419c3f45ed158cf141e16dedae812c4855bfa453fb0e525"
+          "name": "track-19-bf2c62f53ed3.mp3",
+          "asset": "assets/bundled_library/files/bf2c62f53ed37a18eab024087eb26095898b2a5988e9e5f28dc5a273cb0c8240",
+          "sha256": "bf2c62f53ed37a18eab024087eb26095898b2a5988e9e5f28dc5a273cb0c8240",
+          "bytes": 11933421
         },
         {
-          "name": "track-20-8b8202305d56.mp3",
-          "bytes": 7921389,
-          "sha256": "8b8202305d568bd248787ea4bfeb823c26790d1fcf6193cf1dc31dc02009dac8"
+          "name": "track-20-c2aa85fc9877.mp3",
+          "asset": "assets/bundled_library/files/c2aa85fc9877bb144567e47c33e1cd2f3970d77a8578d43eee2b47a44b841ed7",
+          "sha256": "c2aa85fc9877bb144567e47c33e1cd2f3970d77a8578d43eee2b47a44b841ed7",
+          "bytes": 8076333
         },
         {
-          "name": "track-21-4e0c0aea6dc1.mp3",
-          "bytes": 11189997,
-          "sha256": "4e0c0aea6dc11aa846808d6dbc57213d68140cd05da413231ef82c346c16d4bb"
+          "name": "track-21-d87161a175a2.mp3",
+          "asset": "assets/bundled_library/files/d87161a175a219baa24fec0077b2d3e56f64ba56946cf76de92eaea94d99a3d7",
+          "sha256": "d87161a175a219baa24fec0077b2d3e56f64ba56946cf76de92eaea94d99a3d7",
+          "bytes": 11655213
         },
         {
-          "name": "track-22-52d2edc31a5d.mp3",
-          "bytes": 9823725,
-          "sha256": "52d2edc31a5d9e6cfe0abb6577e1c00e52df2f9905e08c5d90d2796318ae5d7a"
+          "name": "track-22-79711d220ad4.mp3",
+          "asset": "assets/bundled_library/files/79711d220ad4ecfd7a864c35eca361e000217ffaa8d203845f1ff800ee27d64f",
+          "sha256": "79711d220ad4ecfd7a864c35eca361e000217ffaa8d203845f1ff800ee27d64f",
+          "bytes": 9866541
         },
         {
-          "name": "track-23-b22806774296.mp3",
-          "bytes": 11205549,
-          "sha256": "b228067742965b6ec9a9d291767057dd831db44d13392ee7ee6d1d38ccd42d66"
+          "name": "track-23-a379f38ae27a.mp3",
+          "asset": "assets/bundled_library/files/a379f38ae27af2868cf15eed6c7e4830fa32eae1c0eaa4573234e50a23358f25",
+          "sha256": "a379f38ae27af2868cf15eed6c7e4830fa32eae1c0eaa4573234e50a23358f25",
+          "bytes": 11295021
         },
         {
-          "name": "track-24-1e8714bbc3e0.mp3",
-          "bytes": 7386285,
-          "sha256": "1e8714bbc3e0a7f8721d803e08f910ca38048c1d02d4d0c417dceac74edf18c9"
+          "name": "track-24-791349e88532.mp3",
+          "asset": "assets/bundled_library/files/791349e885324f41cba73c37e5dbaa53b5ad400fd8296d34944dedde2d9d23fc",
+          "sha256": "791349e885324f41cba73c37e5dbaa53b5ad400fd8296d34944dedde2d9d23fc",
+          "bytes": 7584045
         }
       ],
-      "url": "https://drive.usercontent.google.com/download?id=1faOo1n9H4GnDCTkYJBCTB6dI1BbMm7r9&export=download&confirm=t"
+      "delivery": "assets",
+      "publisher_correction": "ssp-word-timing-20261103-v1"
     },
     {
       "id": "wor",
       "title": "Waggoner on Romans",
       "requires_source_sha256": "49474b9b27e5fc4828aac88f07753acaf9b1930ef2efa3ea9bc5132ba9a70b83",
       "delivery": "assets",
-      "bytes": 476485321,
-      "sha256": "0706234136020e77df491e24079a602bbc548c922367c4f89066429fe3c62e92",
+      "bytes": 483023343,
+      "sha256": "d23190cb410226cb07ea5c8f6383b2089e40aee0c90234e4cdf4c14f5e7e41d4",
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 3720217,
-          "sha256": "0706234136020e77df491e24079a602bbc548c922367c4f89066429fe3c62e92",
-          "asset": "assets/bundled_library/files/0706234136020e77df491e24079a602bbc548c922367c4f89066429fe3c62e92"
+          "asset": "assets/bundled_library/files/d23190cb410226cb07ea5c8f6383b2089e40aee0c90234e4cdf4c14f5e7e41d4",
+          "sha256": "d23190cb410226cb07ea5c8f6383b2089e40aee0c90234e4cdf4c14f5e7e41d4",
+          "bytes": 26260671
         },
         {
-          "name": "track-01-de786d289d98.mp3",
-          "bytes": 65931021,
-          "sha256": "de786d289d9819f7c3e5b8dfff84c1dd6f3fcfe5a4a9a11b5c81fb5c59aec521",
-          "asset": "assets/bundled_library/files/de786d289d9819f7c3e5b8dfff84c1dd6f3fcfe5a4a9a11b5c81fb5c59aec521"
+          "name": "track-01-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/c1735c7b77c2b335770f292d3dd41a0b4dbf150bde9d9df216ff476e95cbe51f",
+          "sha256": "c1735c7b77c2b335770f292d3dd41a0b4dbf150bde9d9df216ff476e95cbe51f",
+          "bytes": 63217773
         },
         {
-          "name": "track-02-11d90306555b.mp3",
-          "bytes": 51514893,
-          "sha256": "11d90306555bebfef533afe4b8107ca706e226dc79aeb84c04435d19a727c611",
-          "asset": "assets/bundled_library/files/11d90306555bebfef533afe4b8107ca706e226dc79aeb84c04435d19a727c611"
+          "name": "track-02-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/3a09af6103277f687a67ddbc4886c40028131ec94055034b29467cc46d91ca5e",
+          "sha256": "3a09af6103277f687a67ddbc4886c40028131ec94055034b29467cc46d91ca5e",
+          "bytes": 49123629
         },
         {
-          "name": "track-03-c81623e35507.mp3",
-          "bytes": 44707437,
-          "sha256": "c81623e35507c7885e34b233f263270b0570c6723c42c4002761690cbd4878d9",
-          "asset": "assets/bundled_library/files/c81623e35507c7885e34b233f263270b0570c6723c42c4002761690cbd4878d9"
+          "name": "track-03-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/368d17a4f763d08531fbb094c2fdd86fdf6a22b26952a67e34aecd20b9317349",
+          "sha256": "368d17a4f763d08531fbb094c2fdd86fdf6a22b26952a67e34aecd20b9317349",
+          "bytes": 42695181
         },
         {
-          "name": "track-04-d457f5177441.mp3",
-          "bytes": 30311757,
-          "sha256": "d457f51774418b625eb0d499be6ed62144d6f17ea4db74e29b3303a0384337f8",
-          "asset": "assets/bundled_library/files/d457f51774418b625eb0d499be6ed62144d6f17ea4db74e29b3303a0384337f8"
+          "name": "track-04-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/912aca9938cdc7a3b06b8c00037853f03cb464fb66ff6646014e7c211dfa4c45",
+          "sha256": "912aca9938cdc7a3b06b8c00037853f03cb464fb66ff6646014e7c211dfa4c45",
+          "bytes": 28388493
         },
         {
-          "name": "track-05-6799d8640a63.mp3",
-          "bytes": 37948077,
-          "sha256": "6799d8640a639f8e26bbdca23aee535e7c0dc28e91101fe0c020019d7faba8a9",
-          "asset": "assets/bundled_library/files/6799d8640a639f8e26bbdca23aee535e7c0dc28e91101fe0c020019d7faba8a9"
+          "name": "track-05-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/52321a602649b31851bc0c15c555184fac4fe19e2fecdb39102ecf037a25b0e4",
+          "sha256": "52321a602649b31851bc0c15c555184fac4fe19e2fecdb39102ecf037a25b0e4",
+          "bytes": 36131661
         },
         {
-          "name": "track-06-56d9e71101df.mp3",
-          "bytes": 12891501,
-          "sha256": "56d9e71101dfd6df6bc96c297ef646fea75ec6c54775e8bdf87a1a780099ead5",
-          "asset": "assets/bundled_library/files/56d9e71101dfd6df6bc96c297ef646fea75ec6c54775e8bdf87a1a780099ead5"
+          "name": "track-06-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/9b07474c669137817d2d2b1269551abc247387b693e6ec13bd86353432895796",
+          "sha256": "9b07474c669137817d2d2b1269551abc247387b693e6ec13bd86353432895796",
+          "bytes": 18065709
         },
         {
-          "name": "track-07-18f487a91e62.mp3",
-          "bytes": 21799341,
-          "sha256": "18f487a91e6202120fdf9d2e1b6e30ca2b403bb7011a9e6a52a5aca9c14ecebf",
-          "asset": "assets/bundled_library/files/18f487a91e6202120fdf9d2e1b6e30ca2b403bb7011a9e6a52a5aca9c14ecebf"
+          "name": "track-07-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/71267336115fcd50010ccadfc4668c10f4953f4ff9f8dc7d38edf05ea4b58978",
+          "sha256": "71267336115fcd50010ccadfc4668c10f4953f4ff9f8dc7d38edf05ea4b58978",
+          "bytes": 20201805
         },
         {
-          "name": "track-08-14e0fcc37179.mp3",
-          "bytes": 59049549,
-          "sha256": "14e0fcc37179d94961fa8458877210bd265208a8915f9174f4458d0f2178eb5f",
-          "asset": "assets/bundled_library/files/14e0fcc37179d94961fa8458877210bd265208a8915f9174f4458d0f2178eb5f"
+          "name": "track-08-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/97afc2a7325670f6acf052de73287ac594fbf3b11b487f22fcf471b868b53d2f",
+          "sha256": "97afc2a7325670f6acf052de73287ac594fbf3b11b487f22fcf471b868b53d2f",
+          "bytes": 55501677
         },
         {
-          "name": "track-09-6c8acf1b4b43.mp3",
-          "bytes": 20986317,
-          "sha256": "6c8acf1b4b43474afa281eac0d6ff10b623d811ed6b5ce08fccf6d5298bb6fcc",
-          "asset": "assets/bundled_library/files/6c8acf1b4b43474afa281eac0d6ff10b623d811ed6b5ce08fccf6d5298bb6fcc"
+          "name": "track-09-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/449fbefb3ecbe5fcafbfe1c6a56e0d8e8d15ebd9cee539b38714cbbd86138371",
+          "sha256": "449fbefb3ecbe5fcafbfe1c6a56e0d8e8d15ebd9cee539b38714cbbd86138371",
+          "bytes": 20126061
         },
         {
-          "name": "track-10-160852e224d5.mp3",
-          "bytes": 14950125,
-          "sha256": "160852e224d5a414c5490349516c9702ef01a1e6b854276c90c3ca5ac5873126",
-          "asset": "assets/bundled_library/files/160852e224d5a414c5490349516c9702ef01a1e6b854276c90c3ca5ac5873126"
+          "name": "track-10-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/703ff994fb3c0719411ab48080408e19dfc8c386e02ff6fb41b12248957b577d",
+          "sha256": "703ff994fb3c0719411ab48080408e19dfc8c386e02ff6fb41b12248957b577d",
+          "bytes": 14178573
         },
         {
-          "name": "track-11-fbe16fa860da.mp3",
-          "bytes": 11960109,
-          "sha256": "fbe16fa860dafbdec296c49d20d9d1f26c43e2c82bf0eb8a2cf6ecf0b0dac063",
-          "asset": "assets/bundled_library/files/fbe16fa860dafbdec296c49d20d9d1f26c43e2c82bf0eb8a2cf6ecf0b0dac063"
+          "name": "track-11-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/33e760aa1d9689a39f3f03062b833ac0b960f05686f72836c9b8af4e5fd6543f",
+          "sha256": "33e760aa1d9689a39f3f03062b833ac0b960f05686f72836c9b8af4e5fd6543f",
+          "bytes": 11697453
         },
         {
-          "name": "track-12-0fbc634e8674.mp3",
-          "bytes": 13165677,
-          "sha256": "0fbc634e8674f4795a4d7e9a12d8bfb36e184e834bc69abd47b8ad3d5757e5de",
-          "asset": "assets/bundled_library/files/0fbc634e8674f4795a4d7e9a12d8bfb36e184e834bc69abd47b8ad3d5757e5de"
+          "name": "track-12-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/ed0fed316ababfe469fefc58d27f103ee351fffdbabca5d8d291a85243c54f19",
+          "sha256": "ed0fed316ababfe469fefc58d27f103ee351fffdbabca5d8d291a85243c54f19",
+          "bytes": 12637773
         },
         {
-          "name": "track-13-286a94d4600c.mp3",
-          "bytes": 37450125,
-          "sha256": "286a94d4600c61dbbfc04dedc95bdd2b8ff864dd5c03ef3d9241b563f3153e7f",
-          "asset": "assets/bundled_library/files/286a94d4600c61dbbfc04dedc95bdd2b8ff864dd5c03ef3d9241b563f3153e7f"
+          "name": "track-13-natural-question-answer.mp3",
+          "asset": "assets/bundled_library/files/6430e831f6e5b096e0b87a0049ac59088ab7d6b19d4b70b82fe1d499a4c794c4",
+          "sha256": "6430e831f6e5b096e0b87a0049ac59088ab7d6b19d4b70b82fe1d499a4c794c4",
+          "bytes": 36597933
         },
         {
-          "name": "track-14-daf598519895.mp3",
-          "bytes": 25677837,
-          "sha256": "daf5985198956102868e777038acae26a29675c1f912d4905573f6c487447253",
-          "asset": "assets/bundled_library/files/daf5985198956102868e777038acae26a29675c1f912d4905573f6c487447253"
+          "name": "track-14-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/bd9b17919b18af277e7c60ce54ec5b919d854fb1bff921919d8d573c8b20f776",
+          "sha256": "bd9b17919b18af277e7c60ce54ec5b919d854fb1bff921919d8d573c8b20f776",
+          "bytes": 24648525
         },
         {
-          "name": "track-15-d8a30680ab02.mp3",
-          "bytes": 8103789,
-          "sha256": "d8a30680ab028dc4338df11bc2a6ae61796ae322b68d1237896113755082a144",
-          "asset": "assets/bundled_library/files/d8a30680ab028dc4338df11bc2a6ae61796ae322b68d1237896113755082a144"
+          "name": "track-15-dialogue-rhythm.mp3",
+          "asset": "assets/bundled_library/files/2ecced89db0cca350ef0bc74ed6c5b14b2d0ec04a7c419b72a04c289f6e480a0",
+          "sha256": "2ecced89db0cca350ef0bc74ed6c5b14b2d0ec04a7c419b72a04c289f6e480a0",
+          "bytes": 7605837
         },
         {
-          "name": "track-16-164b3352199b.mp3",
-          "bytes": 16317549,
-          "sha256": "164b3352199be87eac3af402880acb19feb759d34de4793beb96ce733c029947",
-          "asset": "assets/bundled_library/files/164b3352199be87eac3af402880acb19feb759d34de4793beb96ce733c029947"
+          "name": "track-16-natural-pauses.mp3",
+          "asset": "assets/bundled_library/files/2a68ef1dbc2a15e9ba41164545bdb1599f537f420cb10c4b089679f0ec084524",
+          "sha256": "2a68ef1dbc2a15e9ba41164545bdb1599f537f420cb10c4b089679f0ec084524",
+          "bytes": 15944589
         }
       ],
-      "publisher_correction": "wor-102-14-from-v1"
+      "publisher_correction": "wor-dialogue-rhythm-20261103-v3"
     },
     {
       "id": "brhc1914",
       "title": "Bible Readings for the Home Circle (1914)",
       "requires_source_sha256": "e559dec92473f715c54f1370bd2a8833339a488b0788feeb5d9dc5907da70255",
       "delivery": "assets",
-      "sha256": "480b8869e6d69a65da0798bad787d9744b1ca1c7c67946f4672f39a1f86053cf",
-      "bytes": 815195543,
+      "sha256": "e63e27a1ebd976fe012f36515625957292c025e8aa56694fc7672ba606068b98",
+      "bytes": 853416186,
       "files": [
         {
           "name": "audio-manifest.json",
-          "bytes": 2350952,
-          "sha256": "0499471317684189c600ba9b4f095d4c636a9e252899a07ebe52985db9f3724c",
-          "asset": "assets/bundled_library/files/0499471317684189c600ba9b4f095d4c636a9e252899a07ebe52985db9f3724c"
+          "asset": "assets/bundled_library/files/e63e27a1ebd976fe012f36515625957292c025e8aa56694fc7672ba606068b98",
+          "sha256": "e63e27a1ebd976fe012f36515625957292c025e8aa56694fc7672ba606068b98",
+          "bytes": 40571595
         },
         {
           "name": "track-001.mp3",
-          "bytes": 5650605,
+          "asset": "assets/bundled_library/files/5c7fbf00eed89d9b8efb8e677438fe4f294630c27001b053a7064b8e146a69ff",
           "sha256": "5c7fbf00eed89d9b8efb8e677438fe4f294630c27001b053a7064b8e146a69ff",
-          "asset": "assets/bundled_library/files/5c7fbf00eed89d9b8efb8e677438fe4f294630c27001b053a7064b8e146a69ff"
+          "bytes": 5650605
         },
         {
           "name": "track-002.mp3",
-          "bytes": 3451821,
+          "asset": "assets/bundled_library/files/5e905dbb311e8a21ee9e4b50964fe6e4c86d11c51b72447a758fcb13a92e07ed",
           "sha256": "5e905dbb311e8a21ee9e4b50964fe6e4c86d11c51b72447a758fcb13a92e07ed",
-          "asset": "assets/bundled_library/files/5e905dbb311e8a21ee9e4b50964fe6e4c86d11c51b72447a758fcb13a92e07ed"
+          "bytes": 3451821
         },
         {
           "name": "track-003.mp3",
-          "bytes": 3047085,
+          "asset": "assets/bundled_library/files/d02ca5e8d0fee4bcdcb42a461b97e06833f9ca56a6f6491f7536ce77b34c6e38",
           "sha256": "d02ca5e8d0fee4bcdcb42a461b97e06833f9ca56a6f6491f7536ce77b34c6e38",
-          "asset": "assets/bundled_library/files/d02ca5e8d0fee4bcdcb42a461b97e06833f9ca56a6f6491f7536ce77b34c6e38"
+          "bytes": 3047085
         },
         {
           "name": "track-004.mp3",
-          "bytes": 4406253,
+          "asset": "assets/bundled_library/files/479e9efd3efd2e01071b03e5e5e5184500dbb551872c95a5bc491a595a7042b1",
           "sha256": "479e9efd3efd2e01071b03e5e5e5184500dbb551872c95a5bc491a595a7042b1",
-          "asset": "assets/bundled_library/files/479e9efd3efd2e01071b03e5e5e5184500dbb551872c95a5bc491a595a7042b1"
+          "bytes": 4406253
         },
         {
           "name": "track-005.mp3",
-          "bytes": 3280557,
+          "asset": "assets/bundled_library/files/a08285a8f3a4ab98990dc15a735916a354c261131e87eee65bf4dc461fb720fd",
           "sha256": "a08285a8f3a4ab98990dc15a735916a354c261131e87eee65bf4dc461fb720fd",
-          "asset": "assets/bundled_library/files/a08285a8f3a4ab98990dc15a735916a354c261131e87eee65bf4dc461fb720fd"
+          "bytes": 3280557
         },
         {
           "name": "track-006.mp3",
-          "bytes": 3193773,
+          "asset": "assets/bundled_library/files/e0b5c24062f8bb18873be88d89e19af62361a80437819158ab90de5a9feff993",
           "sha256": "e0b5c24062f8bb18873be88d89e19af62361a80437819158ab90de5a9feff993",
-          "asset": "assets/bundled_library/files/e0b5c24062f8bb18873be88d89e19af62361a80437819158ab90de5a9feff993"
+          "bytes": 3193773
         },
         {
           "name": "track-007.mp3",
-          "bytes": 4935981,
+          "asset": "assets/bundled_library/files/ffa30adc407ab4dabdcaeadd55835c5e4380c374493984fb012b78ad8eb95c23",
           "sha256": "ffa30adc407ab4dabdcaeadd55835c5e4380c374493984fb012b78ad8eb95c23",
-          "asset": "assets/bundled_library/files/ffa30adc407ab4dabdcaeadd55835c5e4380c374493984fb012b78ad8eb95c23"
+          "bytes": 4935981
         },
         {
           "name": "track-008.mp3",
-          "bytes": 3086637,
+          "asset": "assets/bundled_library/files/f5d8db807f3db9e2cab5625a52af983e781d07bb0774e1fe70a87d6f5c4c3604",
           "sha256": "f5d8db807f3db9e2cab5625a52af983e781d07bb0774e1fe70a87d6f5c4c3604",
-          "asset": "assets/bundled_library/files/f5d8db807f3db9e2cab5625a52af983e781d07bb0774e1fe70a87d6f5c4c3604"
+          "bytes": 3086637
         },
         {
           "name": "track-009.mp3",
-          "bytes": 2408685,
+          "asset": "assets/bundled_library/files/233f190e365fdfb44ba0e0dd19eb9784ce7f27c79c89f15ea892840c24b690e9",
           "sha256": "233f190e365fdfb44ba0e0dd19eb9784ce7f27c79c89f15ea892840c24b690e9",
-          "asset": "assets/bundled_library/files/233f190e365fdfb44ba0e0dd19eb9784ce7f27c79c89f15ea892840c24b690e9"
+          "bytes": 2408685
         },
         {
           "name": "track-010.mp3",
-          "bytes": 4466349,
+          "asset": "assets/bundled_library/files/56fe3901460ad7d644f34b3f223a5c1f7671dfd32ec0f83093487ea2479a2774",
           "sha256": "56fe3901460ad7d644f34b3f223a5c1f7671dfd32ec0f83093487ea2479a2774",
-          "asset": "assets/bundled_library/files/56fe3901460ad7d644f34b3f223a5c1f7671dfd32ec0f83093487ea2479a2774"
+          "bytes": 4466349
         },
         {
           "name": "track-011.mp3",
-          "bytes": 4903149,
+          "asset": "assets/bundled_library/files/01ceb752b28e811d93b6f512874b34ee90800f0ab9bb1d65e9bd1868ad4cfa5b",
           "sha256": "01ceb752b28e811d93b6f512874b34ee90800f0ab9bb1d65e9bd1868ad4cfa5b",
-          "asset": "assets/bundled_library/files/01ceb752b28e811d93b6f512874b34ee90800f0ab9bb1d65e9bd1868ad4cfa5b"
+          "bytes": 4903149
         },
         {
           "name": "track-012.mp3",
-          "bytes": 1976685,
+          "asset": "assets/bundled_library/files/fe4c11c5b96602e6b2d0ba611a8523b4bcaeea0a7a76f7d6557e269c690b9b8f",
           "sha256": "fe4c11c5b96602e6b2d0ba611a8523b4bcaeea0a7a76f7d6557e269c690b9b8f",
-          "asset": "assets/bundled_library/files/fe4c11c5b96602e6b2d0ba611a8523b4bcaeea0a7a76f7d6557e269c690b9b8f"
+          "bytes": 1976685
         },
         {
           "name": "track-013.mp3",
-          "bytes": 3166509,
+          "asset": "assets/bundled_library/files/96bf6c272e0c08b2357c70cd3d348dfddf8baf3f59effef1bed85687274ba1f1",
           "sha256": "96bf6c272e0c08b2357c70cd3d348dfddf8baf3f59effef1bed85687274ba1f1",
-          "asset": "assets/bundled_library/files/96bf6c272e0c08b2357c70cd3d348dfddf8baf3f59effef1bed85687274ba1f1"
+          "bytes": 3166509
         },
         {
           "name": "track-014.mp3",
-          "bytes": 3276717,
+          "asset": "assets/bundled_library/files/db40a79cd2e553d512a4298909a829cfe987c773be723072296b8e92fe0afe70",
           "sha256": "db40a79cd2e553d512a4298909a829cfe987c773be723072296b8e92fe0afe70",
-          "asset": "assets/bundled_library/files/db40a79cd2e553d512a4298909a829cfe987c773be723072296b8e92fe0afe70"
+          "bytes": 3276717
         },
         {
           "name": "track-015.mp3",
-          "bytes": 4361709,
+          "asset": "assets/bundled_library/files/dcc5514eb552eb216da3cb3d58cba5e8616292d1fd20e6966ad8016013dc8e4b",
           "sha256": "dcc5514eb552eb216da3cb3d58cba5e8616292d1fd20e6966ad8016013dc8e4b",
-          "asset": "assets/bundled_library/files/dcc5514eb552eb216da3cb3d58cba5e8616292d1fd20e6966ad8016013dc8e4b"
+          "bytes": 4361709
         },
         {
           "name": "track-016.mp3",
-          "bytes": 3118701,
+          "asset": "assets/bundled_library/files/cd2fb20a7a6c66802eb1aba89a9afd24872d5f1f77c38611062d3b2792e70d11",
           "sha256": "cd2fb20a7a6c66802eb1aba89a9afd24872d5f1f77c38611062d3b2792e70d11",
-          "asset": "assets/bundled_library/files/cd2fb20a7a6c66802eb1aba89a9afd24872d5f1f77c38611062d3b2792e70d11"
+          "bytes": 3118701
         },
         {
           "name": "track-017.mp3",
-          "bytes": 2135469,
+          "asset": "assets/bundled_library/files/cf735676ed15e4a1aeb05b5a31d10d7acab9b28138f40f4bbd57fef6a0f9116f",
           "sha256": "cf735676ed15e4a1aeb05b5a31d10d7acab9b28138f40f4bbd57fef6a0f9116f",
-          "asset": "assets/bundled_library/files/cf735676ed15e4a1aeb05b5a31d10d7acab9b28138f40f4bbd57fef6a0f9116f"
+          "bytes": 2135469
         },
         {
           "name": "track-018.mp3",
-          "bytes": 3154221,
+          "asset": "assets/bundled_library/files/c6da2fb694bde21f9160e18d4f8e3277dc20c1e21b43afec96c07dccee23a22e",
           "sha256": "c6da2fb694bde21f9160e18d4f8e3277dc20c1e21b43afec96c07dccee23a22e",
-          "asset": "assets/bundled_library/files/c6da2fb694bde21f9160e18d4f8e3277dc20c1e21b43afec96c07dccee23a22e"
+          "bytes": 3154221
         },
         {
           "name": "track-019.mp3",
-          "bytes": 2950701,
+          "asset": "assets/bundled_library/files/8970a44e0258740b9ff993608fba349c7b4ed5e4ccb20a8ccb58491e94bb98e1",
           "sha256": "8970a44e0258740b9ff993608fba349c7b4ed5e4ccb20a8ccb58491e94bb98e1",
-          "asset": "assets/bundled_library/files/8970a44e0258740b9ff993608fba349c7b4ed5e4ccb20a8ccb58491e94bb98e1"
+          "bytes": 2950701
         },
         {
           "name": "track-020.mp3",
-          "bytes": 1986669,
+          "asset": "assets/bundled_library/files/0e2a313e92cace167b6abaa949e777ec02c7e333a7bdd8085d52d70548628651",
           "sha256": "0e2a313e92cace167b6abaa949e777ec02c7e333a7bdd8085d52d70548628651",
-          "asset": "assets/bundled_library/files/0e2a313e92cace167b6abaa949e777ec02c7e333a7bdd8085d52d70548628651"
+          "bytes": 1986669
         },
         {
           "name": "track-021.mp3",
-          "bytes": 4724013,
+          "asset": "assets/bundled_library/files/c1ca750e48a249b0ece87d7741742f3b600e456563e92e6992b2b4623b766bea",
           "sha256": "c1ca750e48a249b0ece87d7741742f3b600e456563e92e6992b2b4623b766bea",
-          "asset": "assets/bundled_library/files/c1ca750e48a249b0ece87d7741742f3b600e456563e92e6992b2b4623b766bea"
+          "bytes": 4724013
         },
         {
           "name": "track-022.mp3",
-          "bytes": 3521133,
+          "asset": "assets/bundled_library/files/3da43c8324bf02e5162ab11c3c8c6f5c37a2ae509372bfabfa799d81f05bb15c",
           "sha256": "3da43c8324bf02e5162ab11c3c8c6f5c37a2ae509372bfabfa799d81f05bb15c",
-          "asset": "assets/bundled_library/files/3da43c8324bf02e5162ab11c3c8c6f5c37a2ae509372bfabfa799d81f05bb15c"
+          "bytes": 3521133
         },
         {
           "name": "track-023.mp3",
-          "bytes": 3745965,
+          "asset": "assets/bundled_library/files/406722383e1c4606c8e07c2d18311e975e058acb1a1ae65530c67b3216ef3096",
           "sha256": "406722383e1c4606c8e07c2d18311e975e058acb1a1ae65530c67b3216ef3096",
-          "asset": "assets/bundled_library/files/406722383e1c4606c8e07c2d18311e975e058acb1a1ae65530c67b3216ef3096"
+          "bytes": 3745965
         },
         {
           "name": "track-024.mp3",
-          "bytes": 1994733,
+          "asset": "assets/bundled_library/files/2a656d0151905e173babe3df068fe75156022640b98ee86fcc87abe682cbb69e",
           "sha256": "2a656d0151905e173babe3df068fe75156022640b98ee86fcc87abe682cbb69e",
-          "asset": "assets/bundled_library/files/2a656d0151905e173babe3df068fe75156022640b98ee86fcc87abe682cbb69e"
+          "bytes": 1994733
         },
         {
           "name": "track-025.mp3",
-          "bytes": 3237357,
+          "asset": "assets/bundled_library/files/ecea9c030d089fcc7e0d68e7f0b0be02abf13bf6cb61c3deda7d0573a2a2f4ad",
           "sha256": "ecea9c030d089fcc7e0d68e7f0b0be02abf13bf6cb61c3deda7d0573a2a2f4ad",
-          "asset": "assets/bundled_library/files/ecea9c030d089fcc7e0d68e7f0b0be02abf13bf6cb61c3deda7d0573a2a2f4ad"
+          "bytes": 3237357
         },
         {
           "name": "track-026.mp3",
-          "bytes": 5721837,
+          "asset": "assets/bundled_library/files/93acf39395d2cc31f2ced0d177145c5b76f30063c22b910c3f732ea6cc14571c",
           "sha256": "93acf39395d2cc31f2ced0d177145c5b76f30063c22b910c3f732ea6cc14571c",
-          "asset": "assets/bundled_library/files/93acf39395d2cc31f2ced0d177145c5b76f30063c22b910c3f732ea6cc14571c"
+          "bytes": 5721837
         },
         {
           "name": "track-027.mp3",
-          "bytes": 2027565,
+          "asset": "assets/bundled_library/files/240beafc4525099032e0033608a6040f766357e8a18c6b76f35e506789995c80",
           "sha256": "240beafc4525099032e0033608a6040f766357e8a18c6b76f35e506789995c80",
-          "asset": "assets/bundled_library/files/240beafc4525099032e0033608a6040f766357e8a18c6b76f35e506789995c80"
+          "bytes": 2027565
         },
         {
           "name": "track-028.mp3",
-          "bytes": 3009645,
+          "asset": "assets/bundled_library/files/48d9f00ebc95e3c8aff49f97df7930e340e9d01ad650ca3c1cf6c1e87ce4ec16",
           "sha256": "48d9f00ebc95e3c8aff49f97df7930e340e9d01ad650ca3c1cf6c1e87ce4ec16",
-          "asset": "assets/bundled_library/files/48d9f00ebc95e3c8aff49f97df7930e340e9d01ad650ca3c1cf6c1e87ce4ec16"
+          "bytes": 3009645
         },
         {
           "name": "track-029.mp3",
-          "bytes": 3390573,
+          "asset": "assets/bundled_library/files/de295d7fb8c5bb3b8216b927e07f3bcb91f04a206df44524bb3551230a03a21f",
           "sha256": "de295d7fb8c5bb3b8216b927e07f3bcb91f04a206df44524bb3551230a03a21f",
-          "asset": "assets/bundled_library/files/de295d7fb8c5bb3b8216b927e07f3bcb91f04a206df44524bb3551230a03a21f"
+          "bytes": 3390573
         },
         {
           "name": "track-030.mp3",
-          "bytes": 3123693,
+          "asset": "assets/bundled_library/files/2a0251fe807a29c6742d1d32838ab8296501f31fb7d30b327d9bdb16dc4f2bb1",
           "sha256": "2a0251fe807a29c6742d1d32838ab8296501f31fb7d30b327d9bdb16dc4f2bb1",
-          "asset": "assets/bundled_library/files/2a0251fe807a29c6742d1d32838ab8296501f31fb7d30b327d9bdb16dc4f2bb1"
+          "bytes": 3123693
         },
         {
           "name": "track-031.mp3",
-          "bytes": 4061805,
+          "asset": "assets/bundled_library/files/16c3a5e21dc7d2ea83fc5f32c8d8d96cb2e23144fbfaa35c2f086392eb3aa90f",
           "sha256": "16c3a5e21dc7d2ea83fc5f32c8d8d96cb2e23144fbfaa35c2f086392eb3aa90f",
-          "asset": "assets/bundled_library/files/16c3a5e21dc7d2ea83fc5f32c8d8d96cb2e23144fbfaa35c2f086392eb3aa90f"
+          "bytes": 4061805
         },
         {
           "name": "track-032.mp3",
-          "bytes": 6519405,
+          "asset": "assets/bundled_library/files/586d734633cc5573b28559f5d6ee64c37ba2082d5c1c263d1b58b1f81a14f33b",
           "sha256": "586d734633cc5573b28559f5d6ee64c37ba2082d5c1c263d1b58b1f81a14f33b",
-          "asset": "assets/bundled_library/files/586d734633cc5573b28559f5d6ee64c37ba2082d5c1c263d1b58b1f81a14f33b"
+          "bytes": 6519405
         },
         {
           "name": "track-033.mp3",
-          "bytes": 4322733,
+          "asset": "assets/bundled_library/files/51e7a4e415b1a396c9145dc3400dfe080ef98b74c199fd791b56399573c5e58a",
           "sha256": "51e7a4e415b1a396c9145dc3400dfe080ef98b74c199fd791b56399573c5e58a",
-          "asset": "assets/bundled_library/files/51e7a4e415b1a396c9145dc3400dfe080ef98b74c199fd791b56399573c5e58a"
+          "bytes": 4322733
         },
         {
           "name": "track-034.mp3",
-          "bytes": 4314477,
+          "asset": "assets/bundled_library/files/d97eab5677171c278d40518861f80cad6ef6e11b3bdcc33de73d070d1d30f904",
           "sha256": "d97eab5677171c278d40518861f80cad6ef6e11b3bdcc33de73d070d1d30f904",
-          "asset": "assets/bundled_library/files/d97eab5677171c278d40518861f80cad6ef6e11b3bdcc33de73d070d1d30f904"
+          "bytes": 4314477
         },
         {
           "name": "track-035.mp3",
-          "bytes": 3167661,
+          "asset": "assets/bundled_library/files/8aab2a5b4e10384b8a9cda7ce64627f7617461b4b7abe2bc6d0d42febb04f3db",
           "sha256": "8aab2a5b4e10384b8a9cda7ce64627f7617461b4b7abe2bc6d0d42febb04f3db",
-          "asset": "assets/bundled_library/files/8aab2a5b4e10384b8a9cda7ce64627f7617461b4b7abe2bc6d0d42febb04f3db"
+          "bytes": 3167661
         },
         {
           "name": "track-036.mp3",
-          "bytes": 3189165,
+          "asset": "assets/bundled_library/files/7a458ee4c2fd2b5670d6d2d0a50adb9757bee8e64c009a064b3016740b3ea408",
           "sha256": "7a458ee4c2fd2b5670d6d2d0a50adb9757bee8e64c009a064b3016740b3ea408",
-          "asset": "assets/bundled_library/files/7a458ee4c2fd2b5670d6d2d0a50adb9757bee8e64c009a064b3016740b3ea408"
+          "bytes": 3189165
         },
         {
           "name": "track-037.mp3",
-          "bytes": 4597677,
+          "asset": "assets/bundled_library/files/c31e7b22dbce07ef08870ff9f523aa1cf9b729e3476e19d2e5ace878c412a5ed",
           "sha256": "c31e7b22dbce07ef08870ff9f523aa1cf9b729e3476e19d2e5ace878c412a5ed",
-          "asset": "assets/bundled_library/files/c31e7b22dbce07ef08870ff9f523aa1cf9b729e3476e19d2e5ace878c412a5ed"
+          "bytes": 4597677
         },
         {
           "name": "track-038.mp3",
-          "bytes": 6927597,
+          "asset": "assets/bundled_library/files/a6d8b00c8cf07ff48525cb56dece1592d7b4f79f557a7d7ee741bd5b44ffcee4",
           "sha256": "a6d8b00c8cf07ff48525cb56dece1592d7b4f79f557a7d7ee741bd5b44ffcee4",
-          "asset": "assets/bundled_library/files/a6d8b00c8cf07ff48525cb56dece1592d7b4f79f557a7d7ee741bd5b44ffcee4"
+          "bytes": 6927597
         },
         {
           "name": "track-039.mp3",
-          "bytes": 5412717,
+          "asset": "assets/bundled_library/files/da2025d261e0557ef35bdf3153c46f127acbf25364d30ba17d4c2c7d907eeb2b",
           "sha256": "da2025d261e0557ef35bdf3153c46f127acbf25364d30ba17d4c2c7d907eeb2b",
-          "asset": "assets/bundled_library/files/da2025d261e0557ef35bdf3153c46f127acbf25364d30ba17d4c2c7d907eeb2b"
+          "bytes": 5412717
         },
         {
           "name": "track-040.mp3",
-          "bytes": 3546669,
+          "asset": "assets/bundled_library/files/45e8b4fd38903fafdd1e14251a7ff7db401882dcc960a96bb842d6069a2a1495",
           "sha256": "45e8b4fd38903fafdd1e14251a7ff7db401882dcc960a96bb842d6069a2a1495",
-          "asset": "assets/bundled_library/files/45e8b4fd38903fafdd1e14251a7ff7db401882dcc960a96bb842d6069a2a1495"
+          "bytes": 3546669
         },
         {
           "name": "track-041.mp3",
-          "bytes": 2301933,
+          "asset": "assets/bundled_library/files/c98161d2f29deffdf1fbde7943b1ccb6b991142b3943f6b0880db61724a2c3c7",
           "sha256": "c98161d2f29deffdf1fbde7943b1ccb6b991142b3943f6b0880db61724a2c3c7",
-          "asset": "assets/bundled_library/files/c98161d2f29deffdf1fbde7943b1ccb6b991142b3943f6b0880db61724a2c3c7"
+          "bytes": 2301933
         },
         {
           "name": "track-042.mp3",
-          "bytes": 2015277,
+          "asset": "assets/bundled_library/files/ce9be3b7d1011acc13506d74ea38b069b4e36890daea2365241165159941678e",
           "sha256": "ce9be3b7d1011acc13506d74ea38b069b4e36890daea2365241165159941678e",
-          "asset": "assets/bundled_library/files/ce9be3b7d1011acc13506d74ea38b069b4e36890daea2365241165159941678e"
+          "bytes": 2015277
         },
         {
           "name": "track-043.mp3",
-          "bytes": 1626285,
+          "asset": "assets/bundled_library/files/e91894799b00ef5cd7290965f23e7f5eb922a37f9b3421e072a01c4b0b7928ba",
           "sha256": "e91894799b00ef5cd7290965f23e7f5eb922a37f9b3421e072a01c4b0b7928ba",
-          "asset": "assets/bundled_library/files/e91894799b00ef5cd7290965f23e7f5eb922a37f9b3421e072a01c4b0b7928ba"
+          "bytes": 1626285
         },
         {
           "name": "track-044.mp3",
-          "bytes": 3458157,
+          "asset": "assets/bundled_library/files/f1830e374bce41fe49f038ad0366e8591554ec8e816e288f64b6eca01dd3967b",
           "sha256": "f1830e374bce41fe49f038ad0366e8591554ec8e816e288f64b6eca01dd3967b",
-          "asset": "assets/bundled_library/files/f1830e374bce41fe49f038ad0366e8591554ec8e816e288f64b6eca01dd3967b"
+          "bytes": 3458157
         },
         {
           "name": "track-045.mp3",
-          "bytes": 3490989,
+          "asset": "assets/bundled_library/files/7d0bdf30769fbe572ac26c2c03e4427f3820db5b58465a82684100cd034835be",
           "sha256": "7d0bdf30769fbe572ac26c2c03e4427f3820db5b58465a82684100cd034835be",
-          "asset": "assets/bundled_library/files/7d0bdf30769fbe572ac26c2c03e4427f3820db5b58465a82684100cd034835be"
+          "bytes": 3490989
         },
         {
           "name": "track-046.mp3",
-          "bytes": 1875117,
+          "asset": "assets/bundled_library/files/56e1a6a0f2027cd54aef2bb0946170994fb5297019c408b59060bfc23e70ada6",
           "sha256": "56e1a6a0f2027cd54aef2bb0946170994fb5297019c408b59060bfc23e70ada6",
-          "asset": "assets/bundled_library/files/56e1a6a0f2027cd54aef2bb0946170994fb5297019c408b59060bfc23e70ada6"
+          "bytes": 1875117
         },
         {
           "name": "track-047.mp3",
-          "bytes": 5698029,
+          "asset": "assets/bundled_library/files/488376f02c5f768e62c430bf6d9439bd33eb340525bedd661d26a6e9b3d2e4ac",
           "sha256": "488376f02c5f768e62c430bf6d9439bd33eb340525bedd661d26a6e9b3d2e4ac",
-          "asset": "assets/bundled_library/files/488376f02c5f768e62c430bf6d9439bd33eb340525bedd661d26a6e9b3d2e4ac"
+          "bytes": 5698029
         },
         {
           "name": "track-048.mp3",
-          "bytes": 4662381,
+          "asset": "assets/bundled_library/files/9a967b7a6a2519c9e1fae632a70cb83f2f66ad2749202d084a89f13b7a9955c2",
           "sha256": "9a967b7a6a2519c9e1fae632a70cb83f2f66ad2749202d084a89f13b7a9955c2",
-          "asset": "assets/bundled_library/files/9a967b7a6a2519c9e1fae632a70cb83f2f66ad2749202d084a89f13b7a9955c2"
+          "bytes": 4662381
         },
         {
           "name": "track-049.mp3",
-          "bytes": 3336813,
+          "asset": "assets/bundled_library/files/9204391e268890dbbeec1fa7bf662327aeb8d809129ef593f7a39229186ecad2",
           "sha256": "9204391e268890dbbeec1fa7bf662327aeb8d809129ef593f7a39229186ecad2",
-          "asset": "assets/bundled_library/files/9204391e268890dbbeec1fa7bf662327aeb8d809129ef593f7a39229186ecad2"
+          "bytes": 3336813
         },
         {
           "name": "track-050.mp3",
-          "bytes": 6180717,
+          "asset": "assets/bundled_library/files/9dde8fe7336f97ff2ebc3fd8a4b6395fe1007651ba8822391516da3b17397b12",
           "sha256": "9dde8fe7336f97ff2ebc3fd8a4b6395fe1007651ba8822391516da3b17397b12",
-          "asset": "assets/bundled_library/files/9dde8fe7336f97ff2ebc3fd8a4b6395fe1007651ba8822391516da3b17397b12"
+          "bytes": 6180717
         },
         {
           "name": "track-051.mp3",
-          "bytes": 5066157,
+          "asset": "assets/bundled_library/files/7ddcd7fe3c5b6c5d2f4df6110f8dae1139770bfc8fcc327d22ae5ebab3f6440a",
           "sha256": "7ddcd7fe3c5b6c5d2f4df6110f8dae1139770bfc8fcc327d22ae5ebab3f6440a",
-          "asset": "assets/bundled_library/files/7ddcd7fe3c5b6c5d2f4df6110f8dae1139770bfc8fcc327d22ae5ebab3f6440a"
+          "bytes": 5066157
         },
         {
           "name": "track-052.mp3",
-          "bytes": 5631597,
+          "asset": "assets/bundled_library/files/a062735f1b465a616b8a54a87a37283f3ff4d48836f4a9f107acf3f9d44455dc",
           "sha256": "a062735f1b465a616b8a54a87a37283f3ff4d48836f4a9f107acf3f9d44455dc",
-          "asset": "assets/bundled_library/files/a062735f1b465a616b8a54a87a37283f3ff4d48836f4a9f107acf3f9d44455dc"
+          "bytes": 5631597
         },
         {
           "name": "track-053.mp3",
-          "bytes": 9725613,
+          "asset": "assets/bundled_library/files/5ce658a5806e7cac6a02dbabf7bf22066aa3517fa0931e389da6ab2b794754fc",
           "sha256": "5ce658a5806e7cac6a02dbabf7bf22066aa3517fa0931e389da6ab2b794754fc",
-          "asset": "assets/bundled_library/files/5ce658a5806e7cac6a02dbabf7bf22066aa3517fa0931e389da6ab2b794754fc"
+          "bytes": 9725613
         },
         {
           "name": "track-054.mp3",
-          "bytes": 8957613,
+          "asset": "assets/bundled_library/files/d51d99db983c723d3a06e417bda7b31ecee295494d95db1072b7932fd7d2e4d5",
           "sha256": "d51d99db983c723d3a06e417bda7b31ecee295494d95db1072b7932fd7d2e4d5",
-          "asset": "assets/bundled_library/files/d51d99db983c723d3a06e417bda7b31ecee295494d95db1072b7932fd7d2e4d5"
+          "bytes": 8957613
         },
         {
           "name": "track-055.mp3",
-          "bytes": 9655533,
+          "asset": "assets/bundled_library/files/fa3a16bfa27c0eae3699c50f0ba76387eeb4d2ee1a285eaa72b72d1f44a55397",
           "sha256": "fa3a16bfa27c0eae3699c50f0ba76387eeb4d2ee1a285eaa72b72d1f44a55397",
-          "asset": "assets/bundled_library/files/fa3a16bfa27c0eae3699c50f0ba76387eeb4d2ee1a285eaa72b72d1f44a55397"
+          "bytes": 9655533
         },
         {
           "name": "track-056.mp3",
-          "bytes": 7854957,
+          "asset": "assets/bundled_library/files/e1a07ad02ecd843370fa520469717714c8184e6f9d29f4794bf93bc8e1f614c7",
           "sha256": "e1a07ad02ecd843370fa520469717714c8184e6f9d29f4794bf93bc8e1f614c7",
-          "asset": "assets/bundled_library/files/e1a07ad02ecd843370fa520469717714c8184e6f9d29f4794bf93bc8e1f614c7"
+          "bytes": 7854957
         },
         {
           "name": "track-057.mp3",
-          "bytes": 4979757,
+          "asset": "assets/bundled_library/files/d8c27dc27f1610c1df32c277481eb2b58837000c0e4f7ab032ae3e4d6317ebdf",
           "sha256": "d8c27dc27f1610c1df32c277481eb2b58837000c0e4f7ab032ae3e4d6317ebdf",
-          "asset": "assets/bundled_library/files/d8c27dc27f1610c1df32c277481eb2b58837000c0e4f7ab032ae3e4d6317ebdf"
+          "bytes": 4979757
         },
         {
           "name": "track-058.mp3",
-          "bytes": 3879789,
+          "asset": "assets/bundled_library/files/29018c724462e401504c599f7176bb637f32c5b3516bfabd9d29894c3943bda1",
           "sha256": "29018c724462e401504c599f7176bb637f32c5b3516bfabd9d29894c3943bda1",
-          "asset": "assets/bundled_library/files/29018c724462e401504c599f7176bb637f32c5b3516bfabd9d29894c3943bda1"
+          "bytes": 3879789
         },
         {
           "name": "track-059.mp3",
-          "bytes": 6949101,
+          "asset": "assets/bundled_library/files/3ef1b42578b73a0b92a9b71b2e793bfef6fa23ea7566ac7f777c90b5cecb0296",
           "sha256": "3ef1b42578b73a0b92a9b71b2e793bfef6fa23ea7566ac7f777c90b5cecb0296",
-          "asset": "assets/bundled_library/files/3ef1b42578b73a0b92a9b71b2e793bfef6fa23ea7566ac7f777c90b5cecb0296"
+          "bytes": 6949101
         },
         {
           "name": "track-060.mp3",
-          "bytes": 5020461,
+          "asset": "assets/bundled_library/files/9d86e9aa8151ff47e6f68a7c03683a5b00992ff25715a2128ba86d3f91438275",
           "sha256": "9d86e9aa8151ff47e6f68a7c03683a5b00992ff25715a2128ba86d3f91438275",
-          "asset": "assets/bundled_library/files/9d86e9aa8151ff47e6f68a7c03683a5b00992ff25715a2128ba86d3f91438275"
+          "bytes": 5020461
         },
         {
           "name": "track-061.mp3",
-          "bytes": 5390829,
+          "asset": "assets/bundled_library/files/57e03c6271df6a7d85da3e21139a66a48ad14b5f787b91d3352985ec9118d991",
           "sha256": "57e03c6271df6a7d85da3e21139a66a48ad14b5f787b91d3352985ec9118d991",
-          "asset": "assets/bundled_library/files/57e03c6271df6a7d85da3e21139a66a48ad14b5f787b91d3352985ec9118d991"
+          "bytes": 5390829
         },
         {
           "name": "track-062.mp3",
-          "bytes": 4096941,
+          "asset": "assets/bundled_library/files/1b743b24304786dec88c2de3ea562a8036448038e0241d4d55795d512e2ab64b",
           "sha256": "1b743b24304786dec88c2de3ea562a8036448038e0241d4d55795d512e2ab64b",
-          "asset": "assets/bundled_library/files/1b743b24304786dec88c2de3ea562a8036448038e0241d4d55795d512e2ab64b"
+          "bytes": 4096941
         },
         {
           "name": "track-063.mp3",
-          "bytes": 11665965,
+          "asset": "assets/bundled_library/files/7ab8ad3bfa6a58476af9381485e8d5b2fa0570bcbfd2b60637e0f562a8c1b00a",
           "sha256": "7ab8ad3bfa6a58476af9381485e8d5b2fa0570bcbfd2b60637e0f562a8c1b00a",
-          "asset": "assets/bundled_library/files/7ab8ad3bfa6a58476af9381485e8d5b2fa0570bcbfd2b60637e0f562a8c1b00a"
+          "bytes": 11665965
         },
         {
           "name": "track-064.mp3",
-          "bytes": 5342061,
+          "asset": "assets/bundled_library/files/698edef8a958ba5851cb8a08aeff5d6663e995213d423ac2907ff80a0cba3ce4",
           "sha256": "698edef8a958ba5851cb8a08aeff5d6663e995213d423ac2907ff80a0cba3ce4",
-          "asset": "assets/bundled_library/files/698edef8a958ba5851cb8a08aeff5d6663e995213d423ac2907ff80a0cba3ce4"
+          "bytes": 5342061
         },
         {
           "name": "track-065.mp3",
-          "bytes": 6734061,
+          "asset": "assets/bundled_library/files/12aebd78770d03687084039c93978f0ed8d0f4884108354f007b5756599d4ad1",
           "sha256": "12aebd78770d03687084039c93978f0ed8d0f4884108354f007b5756599d4ad1",
-          "asset": "assets/bundled_library/files/12aebd78770d03687084039c93978f0ed8d0f4884108354f007b5756599d4ad1"
+          "bytes": 6734061
         },
         {
           "name": "track-066.mp3",
-          "bytes": 10470381,
+          "asset": "assets/bundled_library/files/39c981643c2b567419e26f200a5c2d0c69da81d8d8dcddbeb30d3faf063deec8",
           "sha256": "39c981643c2b567419e26f200a5c2d0c69da81d8d8dcddbeb30d3faf063deec8",
-          "asset": "assets/bundled_library/files/39c981643c2b567419e26f200a5c2d0c69da81d8d8dcddbeb30d3faf063deec8"
+          "bytes": 10470381
         },
         {
           "name": "track-067.mp3",
-          "bytes": 7542765,
+          "asset": "assets/bundled_library/files/8e7c0ae177da9401da497d3bfcc4af41d4684b8ae1ea93a19983e3e0eb9a7ada",
           "sha256": "8e7c0ae177da9401da497d3bfcc4af41d4684b8ae1ea93a19983e3e0eb9a7ada",
-          "asset": "assets/bundled_library/files/8e7c0ae177da9401da497d3bfcc4af41d4684b8ae1ea93a19983e3e0eb9a7ada"
+          "bytes": 7542765
         },
         {
           "name": "track-068.mp3",
-          "bytes": 6453933,
+          "asset": "assets/bundled_library/files/55a954c6c9edc2061cd0695bf7acb8429d998f64b3c9a31bb538fa8cd259c556",
           "sha256": "55a954c6c9edc2061cd0695bf7acb8429d998f64b3c9a31bb538fa8cd259c556",
-          "asset": "assets/bundled_library/files/55a954c6c9edc2061cd0695bf7acb8429d998f64b3c9a31bb538fa8cd259c556"
+          "bytes": 6453933
         },
         {
           "name": "track-069.mp3",
-          "bytes": 3639789,
+          "asset": "assets/bundled_library/files/16892ce5932356305159c65e2e4fd15fd313c25c1fad96ad9dcd026359d01369",
           "sha256": "16892ce5932356305159c65e2e4fd15fd313c25c1fad96ad9dcd026359d01369",
-          "asset": "assets/bundled_library/files/16892ce5932356305159c65e2e4fd15fd313c25c1fad96ad9dcd026359d01369"
+          "bytes": 3639789
         },
         {
           "name": "track-070.mp3",
-          "bytes": 9957933,
+          "asset": "assets/bundled_library/files/59895e17cecd1a4d836bf93c5c8c0d88547fe3cb687f446f45040feaf42fe01a",
           "sha256": "59895e17cecd1a4d836bf93c5c8c0d88547fe3cb687f446f45040feaf42fe01a",
-          "asset": "assets/bundled_library/files/59895e17cecd1a4d836bf93c5c8c0d88547fe3cb687f446f45040feaf42fe01a"
+          "bytes": 9957933
         },
         {
           "name": "track-071.mp3",
-          "bytes": 8047341,
+          "asset": "assets/bundled_library/files/a864b9749d75cc8c936963e4ff6d88e41892f03eeb0c7a42118eee0c9b96e1cb",
           "sha256": "a864b9749d75cc8c936963e4ff6d88e41892f03eeb0c7a42118eee0c9b96e1cb",
-          "asset": "assets/bundled_library/files/a864b9749d75cc8c936963e4ff6d88e41892f03eeb0c7a42118eee0c9b96e1cb"
+          "bytes": 8047341
         },
         {
           "name": "track-072.mp3",
-          "bytes": 4507821,
+          "asset": "assets/bundled_library/files/cdcc45987b6898bd8e0f0c60e588dd836d8410cde56d4a53d3eb6650018f16c7",
           "sha256": "cdcc45987b6898bd8e0f0c60e588dd836d8410cde56d4a53d3eb6650018f16c7",
-          "asset": "assets/bundled_library/files/cdcc45987b6898bd8e0f0c60e588dd836d8410cde56d4a53d3eb6650018f16c7"
+          "bytes": 4507821
         },
         {
           "name": "track-073.mp3",
-          "bytes": 3610029,
+          "asset": "assets/bundled_library/files/ff384c8810e966c0a9a4b1b7121f3d700ac2f0f12b2815b74162541ed4e4e3e4",
           "sha256": "ff384c8810e966c0a9a4b1b7121f3d700ac2f0f12b2815b74162541ed4e4e3e4",
-          "asset": "assets/bundled_library/files/ff384c8810e966c0a9a4b1b7121f3d700ac2f0f12b2815b74162541ed4e4e3e4"
+          "bytes": 3610029
         },
         {
           "name": "track-074.mp3",
-          "bytes": 6054765,
+          "asset": "assets/bundled_library/files/6d6202a9b718e8f5818c837c42b1af150ec06cbc43bb2471a10fdaf0ba0b6233",
           "sha256": "6d6202a9b718e8f5818c837c42b1af150ec06cbc43bb2471a10fdaf0ba0b6233",
-          "asset": "assets/bundled_library/files/6d6202a9b718e8f5818c837c42b1af150ec06cbc43bb2471a10fdaf0ba0b6233"
+          "bytes": 6054765
         },
         {
           "name": "track-075.mp3",
-          "bytes": 2249517,
+          "asset": "assets/bundled_library/files/91c935613bc7d77df2248863135e23425f4928befbfe3d45717110362f29b780",
           "sha256": "91c935613bc7d77df2248863135e23425f4928befbfe3d45717110362f29b780",
-          "asset": "assets/bundled_library/files/91c935613bc7d77df2248863135e23425f4928befbfe3d45717110362f29b780"
+          "bytes": 2249517
         },
         {
           "name": "track-076.mp3",
-          "bytes": 3134445,
+          "asset": "assets/bundled_library/files/12a4f6a044ce4afeda5f6b0fc7ad47b0b412b910febdd71666b0f6b4672e3b15",
           "sha256": "12a4f6a044ce4afeda5f6b0fc7ad47b0b412b910febdd71666b0f6b4672e3b15",
-          "asset": "assets/bundled_library/files/12a4f6a044ce4afeda5f6b0fc7ad47b0b412b910febdd71666b0f6b4672e3b15"
+          "bytes": 3134445
         },
         {
           "name": "track-077.mp3",
-          "bytes": 3597165,
+          "asset": "assets/bundled_library/files/98a088b7151e6434890fbbbfec6646ef089e63530616801b2e870881298ccce3",
           "sha256": "98a088b7151e6434890fbbbfec6646ef089e63530616801b2e870881298ccce3",
-          "asset": "assets/bundled_library/files/98a088b7151e6434890fbbbfec6646ef089e63530616801b2e870881298ccce3"
+          "bytes": 3597165
         },
         {
           "name": "track-078.mp3",
-          "bytes": 6702957,
+          "asset": "assets/bundled_library/files/47152da6eec870784e6336d23a116e2165826abf490681e9cd4948089856eee8",
           "sha256": "47152da6eec870784e6336d23a116e2165826abf490681e9cd4948089856eee8",
-          "asset": "assets/bundled_library/files/47152da6eec870784e6336d23a116e2165826abf490681e9cd4948089856eee8"
+          "bytes": 6702957
         },
         {
           "name": "track-079.mp3",
-          "bytes": 3916269,
+          "asset": "assets/bundled_library/files/c544d25ca9a574cac1bb2f36edcfd9facbbca271aaa3590953e600790e347fec",
           "sha256": "c544d25ca9a574cac1bb2f36edcfd9facbbca271aaa3590953e600790e347fec",
-          "asset": "assets/bundled_library/files/c544d25ca9a574cac1bb2f36edcfd9facbbca271aaa3590953e600790e347fec"
+          "bytes": 3916269
         },
         {
           "name": "track-080.mp3",
-          "bytes": 6124269,
+          "asset": "assets/bundled_library/files/61d5216d85942e1809f9f487cfb852266c0accbc4c2acf63d51160639ff4befa",
           "sha256": "61d5216d85942e1809f9f487cfb852266c0accbc4c2acf63d51160639ff4befa",
-          "asset": "assets/bundled_library/files/61d5216d85942e1809f9f487cfb852266c0accbc4c2acf63d51160639ff4befa"
+          "bytes": 6124269
         },
         {
           "name": "track-081.mp3",
-          "bytes": 1959213,
+          "asset": "assets/bundled_library/files/27546f64ef36a2b3695bcfa2781b5560b0943688da381f3ed108d922c2bdb5b1",
           "sha256": "27546f64ef36a2b3695bcfa2781b5560b0943688da381f3ed108d922c2bdb5b1",
-          "asset": "assets/bundled_library/files/27546f64ef36a2b3695bcfa2781b5560b0943688da381f3ed108d922c2bdb5b1"
+          "bytes": 1959213
         },
         {
           "name": "track-082.mp3",
-          "bytes": 4310061,
+          "asset": "assets/bundled_library/files/cec6d26be83b85725f8e1369ad7e8c3f2615a36fef910c98f8c36273ffc1c321",
           "sha256": "cec6d26be83b85725f8e1369ad7e8c3f2615a36fef910c98f8c36273ffc1c321",
-          "asset": "assets/bundled_library/files/cec6d26be83b85725f8e1369ad7e8c3f2615a36fef910c98f8c36273ffc1c321"
+          "bytes": 4310061
         },
         {
           "name": "track-083.mp3",
-          "bytes": 6787821,
+          "asset": "assets/bundled_library/files/37e1855871f8215713caac2e8a0bf110a4df6e6a3eadff0655017a8b147d0e91",
           "sha256": "37e1855871f8215713caac2e8a0bf110a4df6e6a3eadff0655017a8b147d0e91",
-          "asset": "assets/bundled_library/files/37e1855871f8215713caac2e8a0bf110a4df6e6a3eadff0655017a8b147d0e91"
+          "bytes": 6787821
         },
         {
           "name": "track-084.mp3",
-          "bytes": 4939821,
+          "asset": "assets/bundled_library/files/55dccca1f0dc2221d94cb0f18384a5f2da8513664ece746d5cba6cdb5731cbd6",
           "sha256": "55dccca1f0dc2221d94cb0f18384a5f2da8513664ece746d5cba6cdb5731cbd6",
-          "asset": "assets/bundled_library/files/55dccca1f0dc2221d94cb0f18384a5f2da8513664ece746d5cba6cdb5731cbd6"
+          "bytes": 4939821
         },
         {
           "name": "track-085.mp3",
-          "bytes": 5357997,
+          "asset": "assets/bundled_library/files/1fb80d8dba83235f5f973070f837727ba816f52fc4f3bc64de02e32020f6f9a7",
           "sha256": "1fb80d8dba83235f5f973070f837727ba816f52fc4f3bc64de02e32020f6f9a7",
-          "asset": "assets/bundled_library/files/1fb80d8dba83235f5f973070f837727ba816f52fc4f3bc64de02e32020f6f9a7"
+          "bytes": 5357997
         },
         {
           "name": "track-086.mp3",
-          "bytes": 1962093,
+          "asset": "assets/bundled_library/files/2c19b80a1cc4ac18deef26d2fda9d191bba559051c338a2247db5e0779324997",
           "sha256": "2c19b80a1cc4ac18deef26d2fda9d191bba559051c338a2247db5e0779324997",
-          "asset": "assets/bundled_library/files/2c19b80a1cc4ac18deef26d2fda9d191bba559051c338a2247db5e0779324997"
+          "bytes": 1962093
         },
         {
           "name": "track-087.mp3",
-          "bytes": 3428589,
+          "asset": "assets/bundled_library/files/aa922c86180551e8918ac95d862866a2852fe81d1989ab161e2829f06fdd7221",
           "sha256": "aa922c86180551e8918ac95d862866a2852fe81d1989ab161e2829f06fdd7221",
-          "asset": "assets/bundled_library/files/aa922c86180551e8918ac95d862866a2852fe81d1989ab161e2829f06fdd7221"
+          "bytes": 3428589
         },
         {
           "name": "track-088.mp3",
-          "bytes": 4674861,
+          "asset": "assets/bundled_library/files/f3b2d7eb87a185ea6335b4feee15f4996376c1754f4ee0daefcaf16305aa879c",
           "sha256": "f3b2d7eb87a185ea6335b4feee15f4996376c1754f4ee0daefcaf16305aa879c",
-          "asset": "assets/bundled_library/files/f3b2d7eb87a185ea6335b4feee15f4996376c1754f4ee0daefcaf16305aa879c"
+          "bytes": 4674861
         },
         {
           "name": "track-089.mp3",
-          "bytes": 4984941,
+          "asset": "assets/bundled_library/files/510e6828e13db5fc9c5e24c2d7e72d697836f2cf7240aa36adbe1f9ae431c6ac",
           "sha256": "510e6828e13db5fc9c5e24c2d7e72d697836f2cf7240aa36adbe1f9ae431c6ac",
-          "asset": "assets/bundled_library/files/510e6828e13db5fc9c5e24c2d7e72d697836f2cf7240aa36adbe1f9ae431c6ac"
+          "bytes": 4984941
         },
         {
           "name": "track-090.mp3",
-          "bytes": 9152301,
+          "asset": "assets/bundled_library/files/43974e2c4ca999c14d7b04e6c1251f8f9cd7b9f4bb0fea80df9e57a037bbd897",
           "sha256": "43974e2c4ca999c14d7b04e6c1251f8f9cd7b9f4bb0fea80df9e57a037bbd897",
-          "asset": "assets/bundled_library/files/43974e2c4ca999c14d7b04e6c1251f8f9cd7b9f4bb0fea80df9e57a037bbd897"
+          "bytes": 9152301
         },
         {
           "name": "track-091.mp3",
-          "bytes": 4550253,
+          "asset": "assets/bundled_library/files/d64385d3d5dfc61f6115d229ae417f8b8ed6ed0bbb59baa06faf08a0749d6ff6",
           "sha256": "d64385d3d5dfc61f6115d229ae417f8b8ed6ed0bbb59baa06faf08a0749d6ff6",
-          "asset": "assets/bundled_library/files/d64385d3d5dfc61f6115d229ae417f8b8ed6ed0bbb59baa06faf08a0749d6ff6"
+          "bytes": 4550253
         },
         {
           "name": "track-092.mp3",
-          "bytes": 5106093,
+          "asset": "assets/bundled_library/files/34be2c2f2747370785d8023e2caa29f35f1bdb6fc96759ce79ff89a18bb55d95",
           "sha256": "34be2c2f2747370785d8023e2caa29f35f1bdb6fc96759ce79ff89a18bb55d95",
-          "asset": "assets/bundled_library/files/34be2c2f2747370785d8023e2caa29f35f1bdb6fc96759ce79ff89a18bb55d95"
+          "bytes": 5106093
         },
         {
           "name": "track-093.mp3",
-          "bytes": 3821997,
+          "asset": "assets/bundled_library/files/0d492e37b3d54cc25b18aeb1d9021e7a1525f1321d346c91f0eec915a838fdf0",
           "sha256": "0d492e37b3d54cc25b18aeb1d9021e7a1525f1321d346c91f0eec915a838fdf0",
-          "asset": "assets/bundled_library/files/0d492e37b3d54cc25b18aeb1d9021e7a1525f1321d346c91f0eec915a838fdf0"
+          "bytes": 3821997
         },
         {
           "name": "track-094.mp3",
-          "bytes": 3897453,
+          "asset": "assets/bundled_library/files/e7d4e8c027822c4ab11d1fb9ffdfce6be695dd9ebd691caef086e19abbcdad58",
           "sha256": "e7d4e8c027822c4ab11d1fb9ffdfce6be695dd9ebd691caef086e19abbcdad58",
-          "asset": "assets/bundled_library/files/e7d4e8c027822c4ab11d1fb9ffdfce6be695dd9ebd691caef086e19abbcdad58"
+          "bytes": 3897453
         },
         {
           "name": "track-095.mp3",
-          "bytes": 5437293,
+          "asset": "assets/bundled_library/files/6527a83cb986dcd7be24d9f9b7cb9680099cd991c321d7dd90010210b4168cea",
           "sha256": "6527a83cb986dcd7be24d9f9b7cb9680099cd991c321d7dd90010210b4168cea",
-          "asset": "assets/bundled_library/files/6527a83cb986dcd7be24d9f9b7cb9680099cd991c321d7dd90010210b4168cea"
+          "bytes": 5437293
         },
         {
           "name": "track-096.mp3",
-          "bytes": 5428845,
+          "asset": "assets/bundled_library/files/7181686f706efacbcdb798458bbda5252f340dad7fc0fce9ce1351fe2812bded",
           "sha256": "7181686f706efacbcdb798458bbda5252f340dad7fc0fce9ce1351fe2812bded",
-          "asset": "assets/bundled_library/files/7181686f706efacbcdb798458bbda5252f340dad7fc0fce9ce1351fe2812bded"
+          "bytes": 5428845
         },
         {
           "name": "track-097.mp3",
-          "bytes": 5064429,
+          "asset": "assets/bundled_library/files/7c7f425aa85c12675c29bd069b6c90811b48bff79c0e970687fe974c29ec9f8b",
           "sha256": "7c7f425aa85c12675c29bd069b6c90811b48bff79c0e970687fe974c29ec9f8b",
-          "asset": "assets/bundled_library/files/7c7f425aa85c12675c29bd069b6c90811b48bff79c0e970687fe974c29ec9f8b"
+          "bytes": 5064429
         },
         {
           "name": "track-098.mp3",
-          "bytes": 4940973,
+          "asset": "assets/bundled_library/files/f9fd20e42d3173cf8e2c7ce2e419766be3d75c05114da1718793a855f53741e2",
           "sha256": "f9fd20e42d3173cf8e2c7ce2e419766be3d75c05114da1718793a855f53741e2",
-          "asset": "assets/bundled_library/files/f9fd20e42d3173cf8e2c7ce2e419766be3d75c05114da1718793a855f53741e2"
+          "bytes": 4940973
         },
         {
           "name": "track-099.mp3",
-          "bytes": 9801453,
+          "asset": "assets/bundled_library/files/841ac4289bd23a94ce9d2bda85c64351489358ccd2087fd2e1f0b79be58b4e0b",
           "sha256": "841ac4289bd23a94ce9d2bda85c64351489358ccd2087fd2e1f0b79be58b4e0b",
-          "asset": "assets/bundled_library/files/841ac4289bd23a94ce9d2bda85c64351489358ccd2087fd2e1f0b79be58b4e0b"
+          "bytes": 9801453
         },
         {
           "name": "track-100.mp3",
-          "bytes": 6622317,
+          "asset": "assets/bundled_library/files/d4fc4e8832d94f6e5d8c10837d434e7916b96cd35c73e23c67957a66a2fd0f31",
           "sha256": "d4fc4e8832d94f6e5d8c10837d434e7916b96cd35c73e23c67957a66a2fd0f31",
-          "asset": "assets/bundled_library/files/d4fc4e8832d94f6e5d8c10837d434e7916b96cd35c73e23c67957a66a2fd0f31"
+          "bytes": 6622317
         },
         {
           "name": "track-101.mp3",
-          "bytes": 3411309,
+          "asset": "assets/bundled_library/files/597908913b4ed01d96712d73bcd38e027bbd7ebe075acb430ac535b825c7ff13",
           "sha256": "597908913b4ed01d96712d73bcd38e027bbd7ebe075acb430ac535b825c7ff13",
-          "asset": "assets/bundled_library/files/597908913b4ed01d96712d73bcd38e027bbd7ebe075acb430ac535b825c7ff13"
+          "bytes": 3411309
         },
         {
           "name": "track-102.mp3",
-          "bytes": 3897837,
+          "asset": "assets/bundled_library/files/2e09e21606864c0e6328ec7b2c8087f7c598855f9d810ba8aeed25f662f3b163",
           "sha256": "2e09e21606864c0e6328ec7b2c8087f7c598855f9d810ba8aeed25f662f3b163",
-          "asset": "assets/bundled_library/files/2e09e21606864c0e6328ec7b2c8087f7c598855f9d810ba8aeed25f662f3b163"
+          "bytes": 3897837
         },
         {
           "name": "track-103.mp3",
-          "bytes": 7847469,
+          "asset": "assets/bundled_library/files/da8b611e02f6ff79ef633f520e3e60227b795b950cb699e6415564068cb2a06e",
           "sha256": "da8b611e02f6ff79ef633f520e3e60227b795b950cb699e6415564068cb2a06e",
-          "asset": "assets/bundled_library/files/da8b611e02f6ff79ef633f520e3e60227b795b950cb699e6415564068cb2a06e"
+          "bytes": 7847469
         },
         {
           "name": "track-104.mp3",
-          "bytes": 7502445,
+          "asset": "assets/bundled_library/files/e40a5563d35cd61596daccd3be3516db1e3c3d408ada61a22f814f0b19e1d5fe",
           "sha256": "e40a5563d35cd61596daccd3be3516db1e3c3d408ada61a22f814f0b19e1d5fe",
-          "asset": "assets/bundled_library/files/e40a5563d35cd61596daccd3be3516db1e3c3d408ada61a22f814f0b19e1d5fe"
+          "bytes": 7502445
         },
         {
           "name": "track-105.mp3",
-          "bytes": 4857069,
+          "asset": "assets/bundled_library/files/b5e7683d708faef6d6ad9c615f4c4b6ddd5fea9e074b7f9b79fb1246ae7c6d53",
           "sha256": "b5e7683d708faef6d6ad9c615f4c4b6ddd5fea9e074b7f9b79fb1246ae7c6d53",
-          "asset": "assets/bundled_library/files/b5e7683d708faef6d6ad9c615f4c4b6ddd5fea9e074b7f9b79fb1246ae7c6d53"
+          "bytes": 4857069
         },
         {
           "name": "track-106.mp3",
-          "bytes": 8083053,
+          "asset": "assets/bundled_library/files/7dd1814194f0d1e9c7789b3dc7d352e9e13aa2223d63eeb2326b2829f60c42a3",
           "sha256": "7dd1814194f0d1e9c7789b3dc7d352e9e13aa2223d63eeb2326b2829f60c42a3",
-          "asset": "assets/bundled_library/files/7dd1814194f0d1e9c7789b3dc7d352e9e13aa2223d63eeb2326b2829f60c42a3"
+          "bytes": 8083053
         },
         {
           "name": "track-107.mp3",
-          "bytes": 2034285,
+          "asset": "assets/bundled_library/files/8ada7f4c4a07777bafdd012299be5f3ebcc74900af72a09e6c1704e9c86f4fea",
           "sha256": "8ada7f4c4a07777bafdd012299be5f3ebcc74900af72a09e6c1704e9c86f4fea",
-          "asset": "assets/bundled_library/files/8ada7f4c4a07777bafdd012299be5f3ebcc74900af72a09e6c1704e9c86f4fea"
+          "bytes": 2034285
         },
         {
           "name": "track-108.mp3",
-          "bytes": 4697901,
+          "asset": "assets/bundled_library/files/a220ccf8ee8adca3d01d3af5ffd709db0e55f0078ef57c6839679892db0013e1",
           "sha256": "a220ccf8ee8adca3d01d3af5ffd709db0e55f0078ef57c6839679892db0013e1",
-          "asset": "assets/bundled_library/files/a220ccf8ee8adca3d01d3af5ffd709db0e55f0078ef57c6839679892db0013e1"
+          "bytes": 4697901
         },
         {
           "name": "track-109.mp3",
-          "bytes": 3668973,
+          "asset": "assets/bundled_library/files/65a47b2b8c1ca10f390a8ad91a264670f8efb8fff47f983b784d5fe396b8d01a",
           "sha256": "65a47b2b8c1ca10f390a8ad91a264670f8efb8fff47f983b784d5fe396b8d01a",
-          "asset": "assets/bundled_library/files/65a47b2b8c1ca10f390a8ad91a264670f8efb8fff47f983b784d5fe396b8d01a"
+          "bytes": 3668973
         },
         {
           "name": "track-110.mp3",
-          "bytes": 6616557,
+          "asset": "assets/bundled_library/files/add5c021e0882322440208ef768871d6dc5edb9407f5b19ab2c3484692bbd78c",
           "sha256": "add5c021e0882322440208ef768871d6dc5edb9407f5b19ab2c3484692bbd78c",
-          "asset": "assets/bundled_library/files/add5c021e0882322440208ef768871d6dc5edb9407f5b19ab2c3484692bbd78c"
+          "bytes": 6616557
         },
         {
           "name": "track-111.mp3",
-          "bytes": 8002797,
+          "asset": "assets/bundled_library/files/23b0c757bd89eb166698b7b0426291ec82dc78fcfbbdf262fd52984defafe591",
           "sha256": "23b0c757bd89eb166698b7b0426291ec82dc78fcfbbdf262fd52984defafe591",
-          "asset": "assets/bundled_library/files/23b0c757bd89eb166698b7b0426291ec82dc78fcfbbdf262fd52984defafe591"
+          "bytes": 8002797
         },
         {
           "name": "track-112.mp3",
-          "bytes": 5286765,
+          "asset": "assets/bundled_library/files/c182c2bdad7aa223ddff594188503ec8090cde63b302bf00ab9056ccb064970b",
           "sha256": "c182c2bdad7aa223ddff594188503ec8090cde63b302bf00ab9056ccb064970b",
-          "asset": "assets/bundled_library/files/c182c2bdad7aa223ddff594188503ec8090cde63b302bf00ab9056ccb064970b"
+          "bytes": 5286765
         },
         {
           "name": "track-113.mp3",
-          "bytes": 1713645,
+          "asset": "assets/bundled_library/files/4c24c54378eee3d347f4fa55665e4816e473498702a9da6e7dc6f204d46f181b",
           "sha256": "4c24c54378eee3d347f4fa55665e4816e473498702a9da6e7dc6f204d46f181b",
-          "asset": "assets/bundled_library/files/4c24c54378eee3d347f4fa55665e4816e473498702a9da6e7dc6f204d46f181b"
+          "bytes": 1713645
         },
         {
           "name": "track-114.mp3",
-          "bytes": 3887277,
+          "asset": "assets/bundled_library/files/98a664b63a64ef8ed4663881e6a10034c3bd71498d2c6cf3b68fb563c22d983b",
           "sha256": "98a664b63a64ef8ed4663881e6a10034c3bd71498d2c6cf3b68fb563c22d983b",
-          "asset": "assets/bundled_library/files/98a664b63a64ef8ed4663881e6a10034c3bd71498d2c6cf3b68fb563c22d983b"
+          "bytes": 3887277
         },
         {
           "name": "track-115.mp3",
-          "bytes": 4946733,
+          "asset": "assets/bundled_library/files/faa757c40028f4d4e31ef3d0074781b580a4d6dd72bce8ed9c337a11571816b9",
           "sha256": "faa757c40028f4d4e31ef3d0074781b580a4d6dd72bce8ed9c337a11571816b9",
-          "asset": "assets/bundled_library/files/faa757c40028f4d4e31ef3d0074781b580a4d6dd72bce8ed9c337a11571816b9"
+          "bytes": 4946733
         },
         {
           "name": "track-116.mp3",
-          "bytes": 4979949,
+          "asset": "assets/bundled_library/files/7179008f5f970666767e5971db4fb281a6cf6bc7b13fcad68a242ee08bca5be4",
           "sha256": "7179008f5f970666767e5971db4fb281a6cf6bc7b13fcad68a242ee08bca5be4",
-          "asset": "assets/bundled_library/files/7179008f5f970666767e5971db4fb281a6cf6bc7b13fcad68a242ee08bca5be4"
+          "bytes": 4979949
         },
         {
           "name": "track-117.mp3",
-          "bytes": 7613037,
+          "asset": "assets/bundled_library/files/6911a79f85e635c20ca8e435b76c03df0d30ee45065203f2e71b620c30670cfd",
           "sha256": "6911a79f85e635c20ca8e435b76c03df0d30ee45065203f2e71b620c30670cfd",
-          "asset": "assets/bundled_library/files/6911a79f85e635c20ca8e435b76c03df0d30ee45065203f2e71b620c30670cfd"
+          "bytes": 7613037
         },
         {
           "name": "track-118.mp3",
-          "bytes": 4163949,
+          "asset": "assets/bundled_library/files/6b64c61ff826d057ad8ba81667b80424ee7eadea104f2a49e95e6c815bb95972",
           "sha256": "6b64c61ff826d057ad8ba81667b80424ee7eadea104f2a49e95e6c815bb95972",
-          "asset": "assets/bundled_library/files/6b64c61ff826d057ad8ba81667b80424ee7eadea104f2a49e95e6c815bb95972"
+          "bytes": 4163949
         },
         {
           "name": "track-119.mp3",
-          "bytes": 8133357,
+          "asset": "assets/bundled_library/files/e116b6cad2e4dea41f267d017b27655871b722d09999f97981ad5e0feb02a47a",
           "sha256": "e116b6cad2e4dea41f267d017b27655871b722d09999f97981ad5e0feb02a47a",
-          "asset": "assets/bundled_library/files/e116b6cad2e4dea41f267d017b27655871b722d09999f97981ad5e0feb02a47a"
+          "bytes": 8133357
         },
         {
           "name": "track-120.mp3",
-          "bytes": 2366253,
+          "asset": "assets/bundled_library/files/8e2a4e2c8afc94cb9e5a2346029e72fd4aebd39d4482cfb69c43870337e5f4eb",
           "sha256": "8e2a4e2c8afc94cb9e5a2346029e72fd4aebd39d4482cfb69c43870337e5f4eb",
-          "asset": "assets/bundled_library/files/8e2a4e2c8afc94cb9e5a2346029e72fd4aebd39d4482cfb69c43870337e5f4eb"
+          "bytes": 2366253
         },
         {
           "name": "track-121.mp3",
-          "bytes": 3372909,
+          "asset": "assets/bundled_library/files/22bf220e220e1fc6a8a56aa0f567cc2f7540b336a167b8b361dc4b08cf9ccc9f",
           "sha256": "22bf220e220e1fc6a8a56aa0f567cc2f7540b336a167b8b361dc4b08cf9ccc9f",
-          "asset": "assets/bundled_library/files/22bf220e220e1fc6a8a56aa0f567cc2f7540b336a167b8b361dc4b08cf9ccc9f"
+          "bytes": 3372909
         },
         {
           "name": "track-122.mp3",
-          "bytes": 4553901,
+          "asset": "assets/bundled_library/files/e667f62088e07f057c342c721c15428cbfc71a7bf9e5233c8a1398bd86788004",
           "sha256": "e667f62088e07f057c342c721c15428cbfc71a7bf9e5233c8a1398bd86788004",
-          "asset": "assets/bundled_library/files/e667f62088e07f057c342c721c15428cbfc71a7bf9e5233c8a1398bd86788004"
+          "bytes": 4553901
         },
         {
           "name": "track-123.mp3",
-          "bytes": 3715053,
+          "asset": "assets/bundled_library/files/8dcaab71ef79ac4ffdb057c40a848746cd61dcf05b6980faad095a6662017aa7",
           "sha256": "8dcaab71ef79ac4ffdb057c40a848746cd61dcf05b6980faad095a6662017aa7",
-          "asset": "assets/bundled_library/files/8dcaab71ef79ac4ffdb057c40a848746cd61dcf05b6980faad095a6662017aa7"
+          "bytes": 3715053
         },
         {
           "name": "track-124.mp3",
-          "bytes": 3469293,
+          "asset": "assets/bundled_library/files/aa7031055e87c7575c0c3b1f02a66b80e97142ed63ccb82b0affcdd016bbc55e",
           "sha256": "aa7031055e87c7575c0c3b1f02a66b80e97142ed63ccb82b0affcdd016bbc55e",
-          "asset": "assets/bundled_library/files/aa7031055e87c7575c0c3b1f02a66b80e97142ed63ccb82b0affcdd016bbc55e"
+          "bytes": 3469293
         },
         {
           "name": "track-125.mp3",
-          "bytes": 1691373,
+          "asset": "assets/bundled_library/files/97137f90049d5fb68119688ef0127f1f06c1f8e0636e10eadab41d69f33cb6db",
           "sha256": "97137f90049d5fb68119688ef0127f1f06c1f8e0636e10eadab41d69f33cb6db",
-          "asset": "assets/bundled_library/files/97137f90049d5fb68119688ef0127f1f06c1f8e0636e10eadab41d69f33cb6db"
+          "bytes": 1691373
         },
         {
           "name": "track-126.mp3",
-          "bytes": 2219949,
+          "asset": "assets/bundled_library/files/7641dc90ee5b9ae6e8b9914cb6031e28472a9e9c37c9213c3c020e2c747f4bfa",
           "sha256": "7641dc90ee5b9ae6e8b9914cb6031e28472a9e9c37c9213c3c020e2c747f4bfa",
-          "asset": "assets/bundled_library/files/7641dc90ee5b9ae6e8b9914cb6031e28472a9e9c37c9213c3c020e2c747f4bfa"
+          "bytes": 2219949
         },
         {
           "name": "track-127.mp3",
-          "bytes": 4383597,
+          "asset": "assets/bundled_library/files/02d1f406da55c274b3d5968e8d9f1fcbc2f74c3b9a23c78622439f2462be3d2e",
           "sha256": "02d1f406da55c274b3d5968e8d9f1fcbc2f74c3b9a23c78622439f2462be3d2e",
-          "asset": "assets/bundled_library/files/02d1f406da55c274b3d5968e8d9f1fcbc2f74c3b9a23c78622439f2462be3d2e"
+          "bytes": 4383597
         },
         {
           "name": "track-128.mp3",
-          "bytes": 2105517,
+          "asset": "assets/bundled_library/files/9b2791cccc27135c188314c9d84a7aaebede6fa165583593b64f6210aa93cd4a",
           "sha256": "9b2791cccc27135c188314c9d84a7aaebede6fa165583593b64f6210aa93cd4a",
-          "asset": "assets/bundled_library/files/9b2791cccc27135c188314c9d84a7aaebede6fa165583593b64f6210aa93cd4a"
+          "bytes": 2105517
         },
         {
           "name": "track-129.mp3",
-          "bytes": 2076717,
+          "asset": "assets/bundled_library/files/32ce8e3a2e9af5ff016913ed8e2d75ffca92340a63a2f3a6e77dea5563c7efc3",
           "sha256": "32ce8e3a2e9af5ff016913ed8e2d75ffca92340a63a2f3a6e77dea5563c7efc3",
-          "asset": "assets/bundled_library/files/32ce8e3a2e9af5ff016913ed8e2d75ffca92340a63a2f3a6e77dea5563c7efc3"
+          "bytes": 2076717
         },
         {
           "name": "track-130.mp3",
-          "bytes": 2216685,
+          "asset": "assets/bundled_library/files/1e9407e0acb0a146a925374eb75ffc5b8e14c2fd2b22ea7112eb9e639a2bb8d3",
           "sha256": "1e9407e0acb0a146a925374eb75ffc5b8e14c2fd2b22ea7112eb9e639a2bb8d3",
-          "asset": "assets/bundled_library/files/1e9407e0acb0a146a925374eb75ffc5b8e14c2fd2b22ea7112eb9e639a2bb8d3"
+          "bytes": 2216685
         },
         {
           "name": "track-131.mp3",
-          "bytes": 3645933,
+          "asset": "assets/bundled_library/files/a800c4959ce1b0864d7e4012bea2ad0bc9f7734cdff4288f7f40f636489a7092",
           "sha256": "a800c4959ce1b0864d7e4012bea2ad0bc9f7734cdff4288f7f40f636489a7092",
-          "asset": "assets/bundled_library/files/a800c4959ce1b0864d7e4012bea2ad0bc9f7734cdff4288f7f40f636489a7092"
+          "bytes": 3645933
         },
         {
           "name": "track-132.mp3",
-          "bytes": 859437,
+          "asset": "assets/bundled_library/files/42c395755cbcec66eeae275daecb5377fb4b4e10e1fb955e9062063b41a61b98",
           "sha256": "42c395755cbcec66eeae275daecb5377fb4b4e10e1fb955e9062063b41a61b98",
-          "asset": "assets/bundled_library/files/42c395755cbcec66eeae275daecb5377fb4b4e10e1fb955e9062063b41a61b98"
+          "bytes": 859437
         },
         {
           "name": "track-133.mp3",
-          "bytes": 3619821,
+          "asset": "assets/bundled_library/files/57eb1efe9730649e9b67a8d4aeed3b1c1731ab8412b1a9261ff71d1daa659aa5",
           "sha256": "57eb1efe9730649e9b67a8d4aeed3b1c1731ab8412b1a9261ff71d1daa659aa5",
-          "asset": "assets/bundled_library/files/57eb1efe9730649e9b67a8d4aeed3b1c1731ab8412b1a9261ff71d1daa659aa5"
+          "bytes": 3619821
         },
         {
           "name": "track-134.mp3",
-          "bytes": 2098797,
+          "asset": "assets/bundled_library/files/bb5b742556facd62204148b4dd6ba467d3091df2a29a69b273e0ba461661a9b0",
           "sha256": "bb5b742556facd62204148b4dd6ba467d3091df2a29a69b273e0ba461661a9b0",
-          "asset": "assets/bundled_library/files/bb5b742556facd62204148b4dd6ba467d3091df2a29a69b273e0ba461661a9b0"
+          "bytes": 2098797
         },
         {
           "name": "track-135.mp3",
-          "bytes": 3338541,
+          "asset": "assets/bundled_library/files/8f32171262714ec1559242507c5658e8af03a2056262c550a758381274b25bd9",
           "sha256": "8f32171262714ec1559242507c5658e8af03a2056262c550a758381274b25bd9",
-          "asset": "assets/bundled_library/files/8f32171262714ec1559242507c5658e8af03a2056262c550a758381274b25bd9"
+          "bytes": 3338541
         },
         {
           "name": "track-136.mp3",
-          "bytes": 3410925,
+          "asset": "assets/bundled_library/files/47183aabecf5fd8e6b108587fa293ff1c54d8d825472cdbd68a09c6f76a73b72",
           "sha256": "47183aabecf5fd8e6b108587fa293ff1c54d8d825472cdbd68a09c6f76a73b72",
-          "asset": "assets/bundled_library/files/47183aabecf5fd8e6b108587fa293ff1c54d8d825472cdbd68a09c6f76a73b72"
+          "bytes": 3410925
         },
         {
           "name": "track-137.mp3",
-          "bytes": 1954029,
+          "asset": "assets/bundled_library/files/b07849ffad1f2eef47152e8512e55199239a3f946012c609f2dc28542bd6ca21",
           "sha256": "b07849ffad1f2eef47152e8512e55199239a3f946012c609f2dc28542bd6ca21",
-          "asset": "assets/bundled_library/files/b07849ffad1f2eef47152e8512e55199239a3f946012c609f2dc28542bd6ca21"
+          "bytes": 1954029
         },
         {
           "name": "track-138.mp3",
-          "bytes": 2895597,
+          "asset": "assets/bundled_library/files/f18bd2a7d50c854b2d4e9cdf4a03906ec382f641d933cf9b18b65c5f16c9c9e9",
           "sha256": "f18bd2a7d50c854b2d4e9cdf4a03906ec382f641d933cf9b18b65c5f16c9c9e9",
-          "asset": "assets/bundled_library/files/f18bd2a7d50c854b2d4e9cdf4a03906ec382f641d933cf9b18b65c5f16c9c9e9"
+          "bytes": 2895597
         },
         {
           "name": "track-139.mp3",
-          "bytes": 3815661,
+          "asset": "assets/bundled_library/files/62fc6c15d6209b60b173fc19eabecebe99b8425346ed071100bd108fb476200f",
           "sha256": "62fc6c15d6209b60b173fc19eabecebe99b8425346ed071100bd108fb476200f",
-          "asset": "assets/bundled_library/files/62fc6c15d6209b60b173fc19eabecebe99b8425346ed071100bd108fb476200f"
+          "bytes": 3815661
         },
         {
           "name": "track-140.mp3",
-          "bytes": 1966701,
+          "asset": "assets/bundled_library/files/6ed1e3de4d7c4122aada1f8ea908a8024e36ac3e978e65d537a1c7965f4352b0",
           "sha256": "6ed1e3de4d7c4122aada1f8ea908a8024e36ac3e978e65d537a1c7965f4352b0",
-          "asset": "assets/bundled_library/files/6ed1e3de4d7c4122aada1f8ea908a8024e36ac3e978e65d537a1c7965f4352b0"
+          "bytes": 1966701
         },
         {
           "name": "track-141.mp3",
-          "bytes": 2501421,
+          "asset": "assets/bundled_library/files/cd4ef97b74ed6f5ad1b08fe4af18116b6a3611854e1c55755926b0c6bb533b9c",
           "sha256": "cd4ef97b74ed6f5ad1b08fe4af18116b6a3611854e1c55755926b0c6bb533b9c",
-          "asset": "assets/bundled_library/files/cd4ef97b74ed6f5ad1b08fe4af18116b6a3611854e1c55755926b0c6bb533b9c"
+          "bytes": 2501421
         },
         {
           "name": "track-142.mp3",
-          "bytes": 3474669,
+          "asset": "assets/bundled_library/files/5e39b33447a4f4306284a61902d098ec87413ac501268f5cb7fcf771de76136d",
           "sha256": "5e39b33447a4f4306284a61902d098ec87413ac501268f5cb7fcf771de76136d",
-          "asset": "assets/bundled_library/files/5e39b33447a4f4306284a61902d098ec87413ac501268f5cb7fcf771de76136d"
+          "bytes": 3474669
         },
         {
           "name": "track-143.mp3",
-          "bytes": 1925421,
+          "asset": "assets/bundled_library/files/e8ad70a53843e50d89b7d6017fede3750cf62a7a3da4ab5f1eed80a4da2e6b07",
           "sha256": "e8ad70a53843e50d89b7d6017fede3750cf62a7a3da4ab5f1eed80a4da2e6b07",
-          "asset": "assets/bundled_library/files/e8ad70a53843e50d89b7d6017fede3750cf62a7a3da4ab5f1eed80a4da2e6b07"
+          "bytes": 1925421
         },
         {
           "name": "track-144.mp3",
-          "bytes": 1980141,
+          "asset": "assets/bundled_library/files/ed4d50c476705d9f61e425f061cfdaf79d7efb5d77632416376044412f33e136",
           "sha256": "ed4d50c476705d9f61e425f061cfdaf79d7efb5d77632416376044412f33e136",
-          "asset": "assets/bundled_library/files/ed4d50c476705d9f61e425f061cfdaf79d7efb5d77632416376044412f33e136"
+          "bytes": 1980141
         },
         {
           "name": "track-145.mp3",
-          "bytes": 4177773,
+          "asset": "assets/bundled_library/files/e6f71f3655ce84d42b19d5f600326be36e8bd3fdcab7704288a7094c1f7fdd52",
           "sha256": "e6f71f3655ce84d42b19d5f600326be36e8bd3fdcab7704288a7094c1f7fdd52",
-          "asset": "assets/bundled_library/files/e6f71f3655ce84d42b19d5f600326be36e8bd3fdcab7704288a7094c1f7fdd52"
+          "bytes": 4177773
         },
         {
           "name": "track-146.mp3",
-          "bytes": 3641709,
+          "asset": "assets/bundled_library/files/7c351cd01c07f4bba0121bb4d9d5dadc97aea9bdc1d54c9bcf8f5110aee0e70e",
           "sha256": "7c351cd01c07f4bba0121bb4d9d5dadc97aea9bdc1d54c9bcf8f5110aee0e70e",
-          "asset": "assets/bundled_library/files/7c351cd01c07f4bba0121bb4d9d5dadc97aea9bdc1d54c9bcf8f5110aee0e70e"
+          "bytes": 3641709
         },
         {
           "name": "track-147.mp3",
-          "bytes": 3337581,
+          "asset": "assets/bundled_library/files/8c478f3aa92219aaf51f61fa1ed9b0ec16d52f3cedaa55766637cf4b44d8cf07",
           "sha256": "8c478f3aa92219aaf51f61fa1ed9b0ec16d52f3cedaa55766637cf4b44d8cf07",
-          "asset": "assets/bundled_library/files/8c478f3aa92219aaf51f61fa1ed9b0ec16d52f3cedaa55766637cf4b44d8cf07"
+          "bytes": 3337581
         },
         {
           "name": "track-148.mp3",
-          "bytes": 2047149,
+          "asset": "assets/bundled_library/files/953cb6bb60910edcbef84cd28c9e8502160d02d6bd0af4f8f353c9cec23d2d35",
           "sha256": "953cb6bb60910edcbef84cd28c9e8502160d02d6bd0af4f8f353c9cec23d2d35",
-          "asset": "assets/bundled_library/files/953cb6bb60910edcbef84cd28c9e8502160d02d6bd0af4f8f353c9cec23d2d35"
+          "bytes": 2047149
         },
         {
           "name": "track-149.mp3",
-          "bytes": 2014701,
+          "asset": "assets/bundled_library/files/511347cff14596067ebabcdc50f333452ebfd46b6f1416454f84bd0965418a2c",
           "sha256": "511347cff14596067ebabcdc50f333452ebfd46b6f1416454f84bd0965418a2c",
-          "asset": "assets/bundled_library/files/511347cff14596067ebabcdc50f333452ebfd46b6f1416454f84bd0965418a2c"
+          "bytes": 2014701
         },
         {
           "name": "track-150.mp3",
-          "bytes": 2532717,
+          "asset": "assets/bundled_library/files/4c873cd51a4f67ebfb75bb76ebb8e95fdbb5aba151343ff9107af7786bc749fb",
           "sha256": "4c873cd51a4f67ebfb75bb76ebb8e95fdbb5aba151343ff9107af7786bc749fb",
-          "asset": "assets/bundled_library/files/4c873cd51a4f67ebfb75bb76ebb8e95fdbb5aba151343ff9107af7786bc749fb"
+          "bytes": 2532717
         },
         {
           "name": "track-151.mp3",
-          "bytes": 2058093,
+          "asset": "assets/bundled_library/files/50745c5c5efa2a93379cb7ba9e5f998ef4ce89b86e27412ade98ef1218054e3b",
           "sha256": "50745c5c5efa2a93379cb7ba9e5f998ef4ce89b86e27412ade98ef1218054e3b",
-          "asset": "assets/bundled_library/files/50745c5c5efa2a93379cb7ba9e5f998ef4ce89b86e27412ade98ef1218054e3b"
+          "bytes": 2058093
         },
         {
           "name": "track-152.mp3",
-          "bytes": 3337197,
+          "asset": "assets/bundled_library/files/8458860b44d2369d8ff93a9e6776db54f07773e7f418b64528d5b73384e53c02",
           "sha256": "8458860b44d2369d8ff93a9e6776db54f07773e7f418b64528d5b73384e53c02",
-          "asset": "assets/bundled_library/files/8458860b44d2369d8ff93a9e6776db54f07773e7f418b64528d5b73384e53c02"
+          "bytes": 3337197
         },
         {
           "name": "track-153.mp3",
-          "bytes": 3126765,
+          "asset": "assets/bundled_library/files/b462ef967ad6c1c0d74b43ee23cbd618f697730ad89818129bc90567a7bd971e",
           "sha256": "b462ef967ad6c1c0d74b43ee23cbd618f697730ad89818129bc90567a7bd971e",
-          "asset": "assets/bundled_library/files/b462ef967ad6c1c0d74b43ee23cbd618f697730ad89818129bc90567a7bd971e"
+          "bytes": 3126765
         },
         {
           "name": "track-154.mp3",
-          "bytes": 3117933,
+          "asset": "assets/bundled_library/files/fa37da3ad61de67a811baefec47f9c783a0f5223b23537b9b67acf8298d3204e",
           "sha256": "fa37da3ad61de67a811baefec47f9c783a0f5223b23537b9b67acf8298d3204e",
-          "asset": "assets/bundled_library/files/fa37da3ad61de67a811baefec47f9c783a0f5223b23537b9b67acf8298d3204e"
+          "bytes": 3117933
         },
         {
           "name": "track-155.mp3",
-          "bytes": 2131245,
+          "asset": "assets/bundled_library/files/fe5856c65c5ae5c8fd802c7d7a22c5631b20c546d940f9091f4fe04467797af4",
           "sha256": "fe5856c65c5ae5c8fd802c7d7a22c5631b20c546d940f9091f4fe04467797af4",
-          "asset": "assets/bundled_library/files/fe5856c65c5ae5c8fd802c7d7a22c5631b20c546d940f9091f4fe04467797af4"
+          "bytes": 2131245
         },
         {
           "name": "track-156.mp3",
-          "bytes": 3372717,
+          "asset": "assets/bundled_library/files/ff70836b61dc76462bcfe05a464c6db6e7b6073da70abdd5924c810b0b85d3f9",
           "sha256": "ff70836b61dc76462bcfe05a464c6db6e7b6073da70abdd5924c810b0b85d3f9",
-          "asset": "assets/bundled_library/files/ff70836b61dc76462bcfe05a464c6db6e7b6073da70abdd5924c810b0b85d3f9"
+          "bytes": 3372717
         },
         {
           "name": "track-157.mp3",
-          "bytes": 768813,
+          "asset": "assets/bundled_library/files/48b15dfe1e3f780be13a0df45e615cf1b227900db0314ec8e8d49a62dd1141bd",
           "sha256": "48b15dfe1e3f780be13a0df45e615cf1b227900db0314ec8e8d49a62dd1141bd",
-          "asset": "assets/bundled_library/files/48b15dfe1e3f780be13a0df45e615cf1b227900db0314ec8e8d49a62dd1141bd"
+          "bytes": 768813
         },
         {
           "name": "track-158.mp3",
-          "bytes": 3471981,
+          "asset": "assets/bundled_library/files/0937141c796cf19ea0868708e1733d88aeb4aeda65caa69d22295c39bb545027",
           "sha256": "0937141c796cf19ea0868708e1733d88aeb4aeda65caa69d22295c39bb545027",
-          "asset": "assets/bundled_library/files/0937141c796cf19ea0868708e1733d88aeb4aeda65caa69d22295c39bb545027"
+          "bytes": 3471981
         },
         {
           "name": "track-159.mp3",
-          "bytes": 2113773,
+          "asset": "assets/bundled_library/files/4d3f6038b5eb5090e28326f595344aa0d09929c72091f78d4f553845bded5269",
           "sha256": "4d3f6038b5eb5090e28326f595344aa0d09929c72091f78d4f553845bded5269",
-          "asset": "assets/bundled_library/files/4d3f6038b5eb5090e28326f595344aa0d09929c72091f78d4f553845bded5269"
+          "bytes": 2113773
         },
         {
           "name": "track-160.mp3",
-          "bytes": 4117869,
+          "asset": "assets/bundled_library/files/5a2d5ed981fa78581c4673d2c3ab5e6d2f6f80089238725a62f3b1b29e3af877",
           "sha256": "5a2d5ed981fa78581c4673d2c3ab5e6d2f6f80089238725a62f3b1b29e3af877",
-          "asset": "assets/bundled_library/files/5a2d5ed981fa78581c4673d2c3ab5e6d2f6f80089238725a62f3b1b29e3af877"
+          "bytes": 4117869
         },
         {
           "name": "track-161.mp3",
-          "bytes": 3112749,
+          "asset": "assets/bundled_library/files/91ba384204122a4dd8488ebd1c3459ddbae5d4269b6e9d30149eca41db087d74",
           "sha256": "91ba384204122a4dd8488ebd1c3459ddbae5d4269b6e9d30149eca41db087d74",
-          "asset": "assets/bundled_library/files/91ba384204122a4dd8488ebd1c3459ddbae5d4269b6e9d30149eca41db087d74"
+          "bytes": 3112749
         },
         {
           "name": "track-162.mp3",
-          "bytes": 2111085,
+          "asset": "assets/bundled_library/files/72dd0bd9407dd921fcf8a2170ec7a514133c72a0d352bdcda24714cee4d4c6f0",
           "sha256": "72dd0bd9407dd921fcf8a2170ec7a514133c72a0d352bdcda24714cee4d4c6f0",
-          "asset": "assets/bundled_library/files/72dd0bd9407dd921fcf8a2170ec7a514133c72a0d352bdcda24714cee4d4c6f0"
+          "bytes": 2111085
         },
         {
           "name": "track-163.mp3",
-          "bytes": 862125,
+          "asset": "assets/bundled_library/files/05b2eedc5376b0758788f4455a501b7d3dac10a00b142f3ca203a1082cf1c350",
           "sha256": "05b2eedc5376b0758788f4455a501b7d3dac10a00b142f3ca203a1082cf1c350",
-          "asset": "assets/bundled_library/files/05b2eedc5376b0758788f4455a501b7d3dac10a00b142f3ca203a1082cf1c350"
+          "bytes": 862125
         },
         {
           "name": "track-164.mp3",
-          "bytes": 3499821,
+          "asset": "assets/bundled_library/files/9a2e4167a3aeea11d317475c819912dcfd6253e727ce0f2f44b91391689ed942",
           "sha256": "9a2e4167a3aeea11d317475c819912dcfd6253e727ce0f2f44b91391689ed942",
-          "asset": "assets/bundled_library/files/9a2e4167a3aeea11d317475c819912dcfd6253e727ce0f2f44b91391689ed942"
+          "bytes": 3499821
         },
         {
           "name": "track-165.mp3",
-          "bytes": 793005,
+          "asset": "assets/bundled_library/files/0fd82c176302436ccf2e2dd751bf44b4a9a642d756e0396fb79c72cbbafb852c",
           "sha256": "0fd82c176302436ccf2e2dd751bf44b4a9a642d756e0396fb79c72cbbafb852c",
-          "asset": "assets/bundled_library/files/0fd82c176302436ccf2e2dd751bf44b4a9a642d756e0396fb79c72cbbafb852c"
+          "bytes": 793005
         },
         {
           "name": "track-166.mp3",
-          "bytes": 878637,
+          "asset": "assets/bundled_library/files/365170174c326000f41261ddc5d15872b0af7e1a9b311f168f49557b75570df4",
           "sha256": "365170174c326000f41261ddc5d15872b0af7e1a9b311f168f49557b75570df4",
-          "asset": "assets/bundled_library/files/365170174c326000f41261ddc5d15872b0af7e1a9b311f168f49557b75570df4"
+          "bytes": 878637
         },
         {
           "name": "track-167.mp3",
-          "bytes": 6088173,
+          "asset": "assets/bundled_library/files/a011fb10399510aac5a7fc894d97131598eb8854f865b92f9f6ebe6a50af6960",
           "sha256": "a011fb10399510aac5a7fc894d97131598eb8854f865b92f9f6ebe6a50af6960",
-          "asset": "assets/bundled_library/files/a011fb10399510aac5a7fc894d97131598eb8854f865b92f9f6ebe6a50af6960"
+          "bytes": 6088173
         },
         {
           "name": "track-168.mp3",
-          "bytes": 3576429,
+          "asset": "assets/bundled_library/files/aa63f6dc580d82d5c72620e9e0247cfb9b1b985a931d3c255208907d478bd40a",
           "sha256": "aa63f6dc580d82d5c72620e9e0247cfb9b1b985a931d3c255208907d478bd40a",
-          "asset": "assets/bundled_library/files/aa63f6dc580d82d5c72620e9e0247cfb9b1b985a931d3c255208907d478bd40a"
+          "bytes": 3576429
         },
         {
           "name": "track-169.mp3",
-          "bytes": 1931757,
+          "asset": "assets/bundled_library/files/76c3b28fcc68c799ec0ef312ed203158b4ad1da7bc2e0987501c517b99d11f10",
           "sha256": "76c3b28fcc68c799ec0ef312ed203158b4ad1da7bc2e0987501c517b99d11f10",
-          "asset": "assets/bundled_library/files/76c3b28fcc68c799ec0ef312ed203158b4ad1da7bc2e0987501c517b99d11f10"
+          "bytes": 1931757
         },
         {
           "name": "track-170.mp3",
-          "bytes": 3084141,
+          "asset": "assets/bundled_library/files/a19f9432241833d7aa04c5dd0fd14853ab362a5e7d3be29270f424b62417dc72",
           "sha256": "a19f9432241833d7aa04c5dd0fd14853ab362a5e7d3be29270f424b62417dc72",
-          "asset": "assets/bundled_library/files/a19f9432241833d7aa04c5dd0fd14853ab362a5e7d3be29270f424b62417dc72"
+          "bytes": 3084141
         },
         {
           "name": "track-171.mp3",
-          "bytes": 3213933,
+          "asset": "assets/bundled_library/files/8a04332f0c98a52693d4c9c0e8c2f2733e21df365b3d1327d12b97018347ca84",
           "sha256": "8a04332f0c98a52693d4c9c0e8c2f2733e21df365b3d1327d12b97018347ca84",
-          "asset": "assets/bundled_library/files/8a04332f0c98a52693d4c9c0e8c2f2733e21df365b3d1327d12b97018347ca84"
+          "bytes": 3213933
         },
         {
           "name": "track-172.mp3",
-          "bytes": 3215469,
+          "asset": "assets/bundled_library/files/576cd47c3ac82a7f4b3f86e9d8302563e51b4c7c3c3a4c0ad49edad66264af40",
           "sha256": "576cd47c3ac82a7f4b3f86e9d8302563e51b4c7c3c3a4c0ad49edad66264af40",
-          "asset": "assets/bundled_library/files/576cd47c3ac82a7f4b3f86e9d8302563e51b4c7c3c3a4c0ad49edad66264af40"
+          "bytes": 3215469
         },
         {
           "name": "track-173.mp3",
-          "bytes": 3312429,
+          "asset": "assets/bundled_library/files/0cb532921e251933fdae4840579bffdcb28788bc06b4205f694ac1b18e2bf243",
           "sha256": "0cb532921e251933fdae4840579bffdcb28788bc06b4205f694ac1b18e2bf243",
-          "asset": "assets/bundled_library/files/0cb532921e251933fdae4840579bffdcb28788bc06b4205f694ac1b18e2bf243"
+          "bytes": 3312429
         },
         {
           "name": "track-174.mp3",
-          "bytes": 802605,
+          "asset": "assets/bundled_library/files/1034e8796dc31f8eaf01d601baf35eba1ee83f87e0a770c33ca69155fd0717ce",
           "sha256": "1034e8796dc31f8eaf01d601baf35eba1ee83f87e0a770c33ca69155fd0717ce",
-          "asset": "assets/bundled_library/files/1034e8796dc31f8eaf01d601baf35eba1ee83f87e0a770c33ca69155fd0717ce"
+          "bytes": 802605
         },
         {
           "name": "track-175.mp3",
-          "bytes": 2060397,
+          "asset": "assets/bundled_library/files/411a72fd286508715018fae188f976dbacaa36ef8c7828c80d08dde65a22c36c",
           "sha256": "411a72fd286508715018fae188f976dbacaa36ef8c7828c80d08dde65a22c36c",
-          "asset": "assets/bundled_library/files/411a72fd286508715018fae188f976dbacaa36ef8c7828c80d08dde65a22c36c"
+          "bytes": 2060397
         },
         {
           "name": "track-176.mp3",
-          "bytes": 784173,
+          "asset": "assets/bundled_library/files/040504a93b92c4d492ba6fe570fbf1787bceb1cdf4cb14abedf97841b201991d",
           "sha256": "040504a93b92c4d492ba6fe570fbf1787bceb1cdf4cb14abedf97841b201991d",
-          "asset": "assets/bundled_library/files/040504a93b92c4d492ba6fe570fbf1787bceb1cdf4cb14abedf97841b201991d"
+          "bytes": 784173
         },
         {
           "name": "track-177.mp3",
-          "bytes": 1946733,
+          "asset": "assets/bundled_library/files/551fc948f87c46b44139dec5c7ad5d0d2d1f3419ed681f7f28f7c24d544f1a1f",
           "sha256": "551fc948f87c46b44139dec5c7ad5d0d2d1f3419ed681f7f28f7c24d544f1a1f",
-          "asset": "assets/bundled_library/files/551fc948f87c46b44139dec5c7ad5d0d2d1f3419ed681f7f28f7c24d544f1a1f"
+          "bytes": 1946733
         },
         {
           "name": "track-178.mp3",
-          "bytes": 5193837,
+          "asset": "assets/bundled_library/files/649fb03e853b9d2bf97f2cccd739e8b7ca54b75189930b413d986c1f8a0979ca",
           "sha256": "649fb03e853b9d2bf97f2cccd739e8b7ca54b75189930b413d986c1f8a0979ca",
-          "asset": "assets/bundled_library/files/649fb03e853b9d2bf97f2cccd739e8b7ca54b75189930b413d986c1f8a0979ca"
+          "bytes": 5193837
         },
         {
           "name": "track-179.mp3",
-          "bytes": 3478317,
+          "asset": "assets/bundled_library/files/739d0e2a583d70ccf85129a7a0b61cf0acd822a1941e389aa13e32f69b996d4d",
           "sha256": "739d0e2a583d70ccf85129a7a0b61cf0acd822a1941e389aa13e32f69b996d4d",
-          "asset": "assets/bundled_library/files/739d0e2a583d70ccf85129a7a0b61cf0acd822a1941e389aa13e32f69b996d4d"
+          "bytes": 3478317
         },
         {
           "name": "track-180.mp3",
-          "bytes": 3439917,
+          "asset": "assets/bundled_library/files/5b3fef65124f9fadc82c49843b4a1e7d3e78b0166f7fcbab1a62004900583306",
           "sha256": "5b3fef65124f9fadc82c49843b4a1e7d3e78b0166f7fcbab1a62004900583306",
-          "asset": "assets/bundled_library/files/5b3fef65124f9fadc82c49843b4a1e7d3e78b0166f7fcbab1a62004900583306"
+          "bytes": 3439917
         },
         {
           "name": "track-181.mp3",
-          "bytes": 3297261,
+          "asset": "assets/bundled_library/files/6ccde87ac28b52e8c4828b73c96942c92be751f673b51811751b350f8373f53c",
           "sha256": "6ccde87ac28b52e8c4828b73c96942c92be751f673b51811751b350f8373f53c",
-          "asset": "assets/bundled_library/files/6ccde87ac28b52e8c4828b73c96942c92be751f673b51811751b350f8373f53c"
+          "bytes": 3297261
         },
         {
           "name": "track-182.mp3",
-          "bytes": 3789933,
+          "asset": "assets/bundled_library/files/f336ac945c92d717ca1eda1ea596c245e95df6a06a26dccbed037ce709957cc5",
           "sha256": "f336ac945c92d717ca1eda1ea596c245e95df6a06a26dccbed037ce709957cc5",
-          "asset": "assets/bundled_library/files/f336ac945c92d717ca1eda1ea596c245e95df6a06a26dccbed037ce709957cc5"
+          "bytes": 3789933
         },
         {
           "name": "track-183.mp3",
-          "bytes": 2125869,
+          "asset": "assets/bundled_library/files/08de30e33fc1b6e1ab2003c364ce6814e50068680e34992537b02b0a6e06a617",
           "sha256": "08de30e33fc1b6e1ab2003c364ce6814e50068680e34992537b02b0a6e06a617",
-          "asset": "assets/bundled_library/files/08de30e33fc1b6e1ab2003c364ce6814e50068680e34992537b02b0a6e06a617"
+          "bytes": 2125869
         },
         {
           "name": "track-184.mp3",
-          "bytes": 4720941,
+          "asset": "assets/bundled_library/files/53c2bbf0bfce96e34ea4eae354e87334948cfb3367bd41848469e94acf89ad13",
           "sha256": "53c2bbf0bfce96e34ea4eae354e87334948cfb3367bd41848469e94acf89ad13",
-          "asset": "assets/bundled_library/files/53c2bbf0bfce96e34ea4eae354e87334948cfb3367bd41848469e94acf89ad13"
+          "bytes": 4720941
         },
         {
           "name": "track-185.mp3",
-          "bytes": 1738413,
+          "asset": "assets/bundled_library/files/ffb0c33f303bd137a2b0cfd768c58d88bafce7d2bd2688f84b88759048101224",
           "sha256": "ffb0c33f303bd137a2b0cfd768c58d88bafce7d2bd2688f84b88759048101224",
-          "asset": "assets/bundled_library/files/ffb0c33f303bd137a2b0cfd768c58d88bafce7d2bd2688f84b88759048101224"
+          "bytes": 1738413
         },
         {
           "name": "track-186.mp3",
-          "bytes": 3616365,
+          "asset": "assets/bundled_library/files/a447e2c0d389f4e484d26e9f0e55790e0d027698ce5628046c6e3d4ec829f170",
           "sha256": "a447e2c0d389f4e484d26e9f0e55790e0d027698ce5628046c6e3d4ec829f170",
-          "asset": "assets/bundled_library/files/a447e2c0d389f4e484d26e9f0e55790e0d027698ce5628046c6e3d4ec829f170"
+          "bytes": 3616365
         },
         {
           "name": "track-187.mp3",
-          "bytes": 3295533,
+          "asset": "assets/bundled_library/files/9d53c0d198f61fe533662bcb30d0b1f380c82d1fdb27ed61fc9ba7520df5cec1",
           "sha256": "9d53c0d198f61fe533662bcb30d0b1f380c82d1fdb27ed61fc9ba7520df5cec1",
-          "asset": "assets/bundled_library/files/9d53c0d198f61fe533662bcb30d0b1f380c82d1fdb27ed61fc9ba7520df5cec1"
+          "bytes": 3295533
         },
         {
           "name": "track-188.mp3",
-          "bytes": 2205933,
+          "asset": "assets/bundled_library/files/fa27b393254d0d5df8524f2856bb3dc553acf54c534454486aa55fbf4e9ae39d",
           "sha256": "fa27b393254d0d5df8524f2856bb3dc553acf54c534454486aa55fbf4e9ae39d",
-          "asset": "assets/bundled_library/files/fa27b393254d0d5df8524f2856bb3dc553acf54c534454486aa55fbf4e9ae39d"
+          "bytes": 2205933
         },
         {
           "name": "track-189.mp3",
-          "bytes": 3426477,
+          "asset": "assets/bundled_library/files/0b2bc8c10f2d22c0808d9943871f1fc1c36f888bd08c44e3be073d6a94bbecbd",
           "sha256": "0b2bc8c10f2d22c0808d9943871f1fc1c36f888bd08c44e3be073d6a94bbecbd",
-          "asset": "assets/bundled_library/files/0b2bc8c10f2d22c0808d9943871f1fc1c36f888bd08c44e3be073d6a94bbecbd"
+          "bytes": 3426477
         },
         {
           "name": "track-190.mp3",
-          "bytes": 4095021,
+          "asset": "assets/bundled_library/files/0ecdeed50b54458958afd01dde9dcae8df1f2e149221cc2a631746adec05e398",
           "sha256": "0ecdeed50b54458958afd01dde9dcae8df1f2e149221cc2a631746adec05e398",
-          "asset": "assets/bundled_library/files/0ecdeed50b54458958afd01dde9dcae8df1f2e149221cc2a631746adec05e398"
+          "bytes": 4095021
         },
         {
           "name": "track-191.mp3",
-          "bytes": 6216045,
+          "asset": "assets/bundled_library/files/2ae4072f48201757d04d0136003a8c87510a1765564d0e60e1d35c8f6318dbfd",
           "sha256": "2ae4072f48201757d04d0136003a8c87510a1765564d0e60e1d35c8f6318dbfd",
-          "asset": "assets/bundled_library/files/2ae4072f48201757d04d0136003a8c87510a1765564d0e60e1d35c8f6318dbfd"
+          "bytes": 6216045
         },
         {
           "name": "track-192.mp3",
-          "bytes": 1964781,
+          "asset": "assets/bundled_library/files/688d0c305793ca2e3585f74523a9c336c036a6fbe9cb2b8f0df7c644b2ef16f4",
           "sha256": "688d0c305793ca2e3585f74523a9c336c036a6fbe9cb2b8f0df7c644b2ef16f4",
-          "asset": "assets/bundled_library/files/688d0c305793ca2e3585f74523a9c336c036a6fbe9cb2b8f0df7c644b2ef16f4"
+          "bytes": 1964781
         },
         {
           "name": "track-193.mp3",
-          "bytes": 1989741,
+          "asset": "assets/bundled_library/files/64a18d1fffee06b5d46263799db98ff978bcc99470e536e8dfee7e4d8850072a",
           "sha256": "64a18d1fffee06b5d46263799db98ff978bcc99470e536e8dfee7e4d8850072a",
-          "asset": "assets/bundled_library/files/64a18d1fffee06b5d46263799db98ff978bcc99470e536e8dfee7e4d8850072a"
+          "bytes": 1989741
         },
         {
           "name": "track-194.mp3",
-          "bytes": 870957,
+          "asset": "assets/bundled_library/files/92fe645747894f89e2835b6219c7efd35aae3693f1ea7184bda7c6760690327d",
           "sha256": "92fe645747894f89e2835b6219c7efd35aae3693f1ea7184bda7c6760690327d",
-          "asset": "assets/bundled_library/files/92fe645747894f89e2835b6219c7efd35aae3693f1ea7184bda7c6760690327d"
+          "bytes": 870957
         },
         {
           "name": "track-195.mp3",
-          "bytes": 1881837,
+          "asset": "assets/bundled_library/files/a2eb4ba8144ac6d417efb591ebf6dc820900242e5da95c8ac36dcd2ffd25d070",
           "sha256": "a2eb4ba8144ac6d417efb591ebf6dc820900242e5da95c8ac36dcd2ffd25d070",
-          "asset": "assets/bundled_library/files/a2eb4ba8144ac6d417efb591ebf6dc820900242e5da95c8ac36dcd2ffd25d070"
+          "bytes": 1881837
         },
         {
           "name": "track-196.mp3",
-          "bytes": 1937517,
+          "asset": "assets/bundled_library/files/66e4b2489b658a88ebbed7bc6059638bc31df65aafcbd69008dc02872f63eef9",
           "sha256": "66e4b2489b658a88ebbed7bc6059638bc31df65aafcbd69008dc02872f63eef9",
-          "asset": "assets/bundled_library/files/66e4b2489b658a88ebbed7bc6059638bc31df65aafcbd69008dc02872f63eef9"
+          "bytes": 1937517
         },
         {
           "name": "track-197.mp3",
-          "bytes": 5092845,
+          "asset": "assets/bundled_library/files/50b8b835f60ad4ad1e9f5d404f5bc8d677d2b7bf67e9e68061c0429ea3df8cad",
           "sha256": "50b8b835f60ad4ad1e9f5d404f5bc8d677d2b7bf67e9e68061c0429ea3df8cad",
-          "asset": "assets/bundled_library/files/50b8b835f60ad4ad1e9f5d404f5bc8d677d2b7bf67e9e68061c0429ea3df8cad"
+          "bytes": 5092845
         },
         {
           "name": "track-198.mp3",
-          "bytes": 1839213,
+          "asset": "assets/bundled_library/files/209c58621efe5fe25879e21221b0637fe391f2dc491fd1d92c2384af08bcebc9",
           "sha256": "209c58621efe5fe25879e21221b0637fe391f2dc491fd1d92c2384af08bcebc9",
-          "asset": "assets/bundled_library/files/209c58621efe5fe25879e21221b0637fe391f2dc491fd1d92c2384af08bcebc9"
+          "bytes": 1839213
         },
         {
           "name": "track-199.mp3",
-          "bytes": 5604333,
+          "asset": "assets/bundled_library/files/c3e5e6fdad979344b8077e7bcd92a9a41e3e7d53871e58189cab704d6133811a",
           "sha256": "c3e5e6fdad979344b8077e7bcd92a9a41e3e7d53871e58189cab704d6133811a",
-          "asset": "assets/bundled_library/files/c3e5e6fdad979344b8077e7bcd92a9a41e3e7d53871e58189cab704d6133811a"
+          "bytes": 5604333
         },
         {
           "name": "track-200.mp3",
-          "bytes": 3619629,
+          "asset": "assets/bundled_library/files/b35f6d6d410b76216b9fd3722792d06eb5f9082c444c7f75336a0935da5097d3",
           "sha256": "b35f6d6d410b76216b9fd3722792d06eb5f9082c444c7f75336a0935da5097d3",
-          "asset": "assets/bundled_library/files/b35f6d6d410b76216b9fd3722792d06eb5f9082c444c7f75336a0935da5097d3"
+          "bytes": 3619629
         },
         {
           "name": "track-201.mp3",
-          "bytes": 1879725,
+          "asset": "assets/bundled_library/files/cc3d1019d7dd70d9929953aa5da6cf43c3dab16d525cbda70452dccac8913a11",
           "sha256": "cc3d1019d7dd70d9929953aa5da6cf43c3dab16d525cbda70452dccac8913a11",
-          "asset": "assets/bundled_library/files/cc3d1019d7dd70d9929953aa5da6cf43c3dab16d525cbda70452dccac8913a11"
+          "bytes": 1879725
         },
         {
           "name": "track-202.mp3",
-          "bytes": 1873965,
+          "asset": "assets/bundled_library/files/30e76bde139e9e7d3614a874b18412df80c17f0ca1ff10c14ed6a2644f6259d4",
           "sha256": "30e76bde139e9e7d3614a874b18412df80c17f0ca1ff10c14ed6a2644f6259d4",
-          "asset": "assets/bundled_library/files/30e76bde139e9e7d3614a874b18412df80c17f0ca1ff10c14ed6a2644f6259d4"
+          "bytes": 1873965
         },
         {
           "name": "track-203.mp3",
-          "bytes": 2656749,
+          "asset": "assets/bundled_library/files/4bf60a8b775e27cfc58691ee0cde0d1eccd2c6bc3c8abd81726d2fbf5ec19c17",
           "sha256": "4bf60a8b775e27cfc58691ee0cde0d1eccd2c6bc3c8abd81726d2fbf5ec19c17",
-          "asset": "assets/bundled_library/files/4bf60a8b775e27cfc58691ee0cde0d1eccd2c6bc3c8abd81726d2fbf5ec19c17"
+          "bytes": 2656749
         }
-      ]
+      ],
+      "publisher_correction": "brhc1914-word-timing-20261103-v1"
     },
     {
       "id": "wor-historical",

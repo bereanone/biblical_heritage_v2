@@ -60,12 +60,14 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
     // the correct target for a per-frame-renewing frame-rate vote. See
     // setReaderAutoscrollFrameRateBoost for why this matters.
     private var flutterSurfaceView: FlutterSurfaceView? = null
+    private var offlineLibraryPack: OfflineLibraryPack? = null
     private var pendingDocumentPickerResult: MethodChannel.Result? = null
     private var pendingLibraryTreeResult: MethodChannel.Result? = null
     private var pendingLibraryTreeRequiresExisting = false
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private var narrationThermalBridge: NarrationThermalBridge? = null
     private var recordedAudioBridge: RecordedBibleAudioBridge? = null
+    private var narrationMediaBridge: NarrationMediaBridge? = null
     private var playPurchaseBridge: PlayPurchaseBridge? = null
 
     override fun onFlutterSurfaceViewCreated(flutterSurfaceView: FlutterSurfaceView) {
@@ -75,6 +77,63 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        offlineLibraryPack = OfflineLibraryPack(this, flutterEngine.dartExecutor.binaryMessenger, storageExecutor)
+        JournalPrintBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "studybible/app_info")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getReleaseBuildNumber") result.success(BuildConfig.RELEASE_BUILD_NUMBER)
+                else result.notImplemented()
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "studybible/publisher_assets")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "linkInstalledRecording") {
+                    val from = call.argument<String>("source")
+                    val to = call.argument<String>("destination")
+                    storageExecutor.execute {
+                        val linked = runCatching {
+                            requireNotNull(from)
+                            requireNotNull(to)
+                            val source = File(from).canonicalFile
+                            val target = File(to).canonicalFile
+                            val audio = File(applicationInfo.dataDir, "app_flutter/elibrary_audio").canonicalFile
+                            val store = File(filesDir, "PublisherContent-v1").canonicalFile
+                            val curatedShelf = File(filesDir, "PublisherTopShelf-v1").canonicalFile
+                            val temp = target.parentFile ?: return@runCatching false
+                            require(source.isFile && !target.exists())
+                            val intoStore = source.parentFile?.parentFile == audio &&
+                                temp.parentFile == store && temp.name.startsWith(".reuse-") && target.name == "object"
+                            val intoRecording =
+                                (source.parentFile == store || source.parentFile == curatedShelf) &&
+                                source.name.matches(Regex("[a-f0-9]{64}")) &&
+                                temp.parentFile == audio && temp.name.startsWith(".installing-") &&
+                                (target.name == "audio-manifest.json" || target.name.endsWith(".mp3") || target.name.endsWith(".wav"))
+                            require(intoStore || intoRecording)
+                            android.system.Os.link(source.path, target.path)
+                            true
+                        }.getOrDefault(false)
+                        runOnUiThread { result.success(linked) }
+                    }
+                    return@setMethodCallHandler
+                }
+                if (call.method != "stageLibraryCatalog") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                storageExecutor.execute {
+                    var staged: File? = null
+                    try {
+                        val file = File.createTempFile("studybible-catalog-", ".db", cacheDir)
+                        staged = file
+                        assets.open("flutter_assets/assets/bundled_library/catalog.db").use { source ->
+                            file.outputStream().buffered().use { output -> source.copyTo(output) }
+                        }
+                        runOnUiThread { result.success(file.path) }
+                    } catch (error: Exception) {
+                        staged?.delete()
+                        runOnUiThread { result.error("publisher_catalog", error.message, null) }
+                    }
+                }
+            }
         playPurchaseBridge = PlayPurchaseBridge(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "studybible/rich_clipboard")
             .setMethodCallHandler { call, result ->
@@ -112,6 +171,10 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
                         }
                         result.success(image)
                     } catch (error: Exception) { result.error("clipboard_failed", "Could not read image", null) }
+                } else if (call.method == "readHtml") {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val clip = clipboard.primaryClip
+                    result.success(if (clip != null && clip.itemCount > 0) clip.getItemAt(0).htmlText else null)
                 } else if (call.method != "write") {
                     result.notImplemented()
                 } else {
@@ -121,14 +184,36 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
                         result.error("invalid_arguments", "Missing clipboard text or HTML", null)
                     } else {
                         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newHtmlText("Study", text, html))
+                        val png = call.argument<ByteArray>("png")
+                        if (png == null) {
+                            clipboard.setPrimaryClip(android.content.ClipData.newHtmlText("Study", text, html))
+                        } else try {
+                            // A flattened picture group: the HTML stays first (Journal reads it),
+                            // and a second item carries the real picture for image readers.
+                            val folder = File(cacheDir, "note_clipboard").apply { mkdirs() }
+                            val file = File(folder, java.util.UUID.randomUUID().toString() + ".png")
+                            file.writeBytes(png)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(this, packageName + ".note_clipboard", file)
+                            val clip = android.content.ClipData(
+                                android.content.ClipDescription("Picture", arrayOf(android.content.ClipDescription.MIMETYPE_TEXT_HTML, "image/png")),
+                                android.content.ClipData.Item(text, html),
+                            )
+                            clip.addItem(android.content.ClipData.Item(uri))
+                            clipboard.setPrimaryClip(clip)
+                        } catch (error: Exception) {
+                            result.error("clipboard_failed", "Could not copy picture", null)
+                            return@setMethodCallHandler
+                        }
                         result.success(null)
                     }
                 }
             }
 
         narrationThermalBridge = NarrationThermalBridge(this, flutterEngine)
-        recordedAudioBridge = RecordedBibleAudioBridge(flutterEngine)
+        recordedAudioBridge = RecordedBibleAudioBridge(
+            flutterEngine, AndroidBibleBackgroundPlayback(applicationContext),
+        )
+        narrationMediaBridge = NarrationMediaBridge(flutterEngine, applicationContext)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         EventChannel(
@@ -308,6 +393,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
 
     @Deprecated("Uses the activity result API required by FlutterActivity integration.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (offlineLibraryPack?.accept(requestCode, resultCode, data) == true) return
         if (requestCode == libraryTreeRequestCode) {
             finishLibraryTreePicker(resultCode, data)
             return
@@ -909,6 +995,10 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        recordedAudioBridge?.close()
+        recordedAudioBridge = null
+        narrationMediaBridge?.close()
+        narrationMediaBridge = null
         playPurchaseBridge?.close()
         playPurchaseBridge = null
         narrationThermalBridge?.close()
@@ -922,6 +1012,8 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler, SensorEventL
         pendingDocumentPickerResult = null
         pendingLibraryTreeResult?.success(mapOf("cancelled" to true))
         pendingLibraryTreeResult = null
+        offlineLibraryPack?.close()
+        offlineLibraryPack = null
         storageExecutor.shutdown()
         super.cleanUpFlutterEngine(flutterEngine)
     }

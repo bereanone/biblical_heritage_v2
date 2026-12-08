@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../../../lib/features/reader/presentation/narration_pronunciation.dart';
+import 'package:studybible2/features/reader/presentation/narration_pronunciation.dart';
 
 void main() {
   test('verb live correction is limited to the reported phrases', () {
@@ -114,7 +114,7 @@ void main() {
       final rules = await loadDeferredNarrationPronunciations(
         rules: defaultNarrationPronunciations,
         load: (_) async => '{"old":"fallback"}',
-        save: (_, __) async {},
+        save: (_, _) async {},
       );
       expect(rules, {'old': 'fallback'});
     },

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'bundled_audio_installer.dart';
 import 'verified_audio_download.dart';
 import 'lessons_reading_edition.dart';
+import '../../../core/bootstrap/publisher_content.dart';
 
 /// Desktop counterpart to mobile provisioning; attach only to the exact source.
 class LessonsBundledAudio {
@@ -16,7 +17,7 @@ class LessonsBundledAudio {
     if (sourceHash != LessonsReadingEdition.sourceHash) return;
     final key = root.absolute.path;
     if (_pending.containsKey(key)) return _pending[key];
-    final future = _install(root, assets ?? rootBundle);
+    final future = _install(root, assets ?? PublisherContent.instance);
     _pending[key] = future;
     try {
       await future;

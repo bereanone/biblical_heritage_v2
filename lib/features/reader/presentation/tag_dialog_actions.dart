@@ -257,8 +257,8 @@ class TagDialogActions extends StatelessWidget {
             final tagField = TextField(
               controller: tagController,
               autocorrect: false,
-              enableSuggestions: false,
-              keyboardType: TextInputType.visiblePassword,
+              enableSuggestions: true,
+              keyboardType: TextInputType.text,
               textCapitalization: TextCapitalization.none,
               smartDashesType: SmartDashesType.disabled,
               smartQuotesType: SmartQuotesType.disabled,
@@ -341,8 +341,8 @@ class TagDialogActions extends StatelessWidget {
         TextField(
           controller: categoryController,
           autocorrect: false,
-          enableSuggestions: false,
-          keyboardType: TextInputType.visiblePassword,
+          enableSuggestions: true,
+          keyboardType: TextInputType.text,
           textCapitalization: TextCapitalization.none,
           smartDashesType: SmartDashesType.disabled,
           smartQuotesType: SmartQuotesType.disabled,

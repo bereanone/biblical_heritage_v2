@@ -13,6 +13,7 @@ final class BibleWatchSession: NSObject, ObservableObject, WCSessionDelegate {
   @Published var libraryTOC: [WatchAudioContents] = []
   @Published var libraryParagraphs: [WatchAudioContents] = []
   private var foreground = false
+  private var lastStateRevision = -1
   @Published var bookNumber = 1
   @Published var chapterNumber = 1
   @Published var verseNumber = 1
@@ -98,6 +99,12 @@ final class BibleWatchSession: NSObject, ObservableObject, WCSessionDelegate {
   }
 
   private func apply(_ state: [String: Any], fromReply: Bool = false) {
+    // Context delivery can follow a newer direct reply/message. Never roll back
+    // the screen or transport to an older phone snapshot.
+    if let revision = state["stateRevision"] as? Int {
+      guard revision >= lastStateRevision else { return }
+      lastStateRevision = revision
+    }
     confirmed = state["error"] == nil && (state["pending"] as? Bool != true)
     if let mode = state["mode"] as? String, ["bible","library"].contains(mode) {
       if self.mode != mode { hasLocalLoopSelection = false }
@@ -146,6 +153,11 @@ final class BibleWatchSession: NSObject, ObservableObject, WCSessionDelegate {
         if foreground { command("state") }
       }
     }
+  }
+
+  nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    guard let snapshot = message["snapshot"] as? [String:Any] else { return }
+    Task { @MainActor in apply(snapshot) }
   }
 
   nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {

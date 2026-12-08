@@ -2,6 +2,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart' as p;
 
 import 'library_document_models.dart';
+import 'library_navigation_companion.dart';
 import 'library_search_navigation_target.dart';
 import 'library_section_heuristics.dart';
 
@@ -50,6 +51,8 @@ class LibraryCanonicalNavigationDestination {
     required this.label,
     required this.depth,
     required this.block,
+    this.inReadingSequence = true,
+    this.isChapter = false,
   });
 
   final String id;
@@ -57,6 +60,8 @@ class LibraryCanonicalNavigationDestination {
   final String label;
   final int depth;
   final LibraryDocumentBlock block;
+  final bool inReadingSequence;
+  final bool isChapter;
 }
 
 class LibraryDocumentRepository {
@@ -130,8 +135,8 @@ class LibraryDocumentRepository {
   }) async {
     final values = <String, Object?>{
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-      if (title != null) 'title': title,
-      if (author != null) 'author': author,
+      'title': ?title,
+      'author': ?author,
     };
     await db.update(
       'library_items',
@@ -210,8 +215,56 @@ class LibraryDocumentRepository {
   /// Explicit file-only links open that file's first block (scanned page EPUBs
   /// often have no headings). A broken fragment never falls back to the file,
   /// a matching label, or an unrelated heading.
+  /// Earlier imports kept the EPUB's tree in the catalog but flattened
+  /// its canonical navigation. Reuse the tree only when every destination
+  /// has a unique match by its original file and fragment.
+  Future<Map<String, ({String? parent, int depth})>>
+  _loadLegacyAuthoredHierarchy(String libraryItemId, Set<String> ids) async {
+    final rows = await db.rawQuery(
+      '''
+      SELECT n.id, l.id AS legacy_id, l.parent_id AS legacy_parent, l.depth
+      FROM library_document_navigation n
+      JOIN library_navigation_items l
+        ON l.library_item_id = n.library_item_id
+        AND l.href = n.source_href
+        AND COALESCE(l.anchor_id, '') = COALESCE(n.source_anchor, '')
+        AND l.deleted_at IS NULL
+      WHERE n.library_item_id = ?
+    ''',
+      [libraryItemId],
+    );
+    if (rows.length != ids.length ||
+        rows.map((row) => row['id']).toSet().length != ids.length ||
+        rows.map((row) => row['legacy_id']).toSet().length != ids.length ||
+        rows.every((row) => row['legacy_parent'] == null)) {
+      return const {};
+    }
+    final canonicalIds = {
+      for (final row in rows) row['legacy_id']: row['id'].toString(),
+    };
+    if (rows.any(
+      (row) =>
+          row['legacy_parent'] != null &&
+          !canonicalIds.containsKey(row['legacy_parent']),
+    )) {
+      return const {};
+    }
+    final root = rows.where((row) => row['legacy_parent'] == null).firstOrNull;
+    if (root == null) return const {};
+    final rootDepth = root['depth'] as int;
+    return {
+      for (final row in rows)
+        row['id'].toString(): (
+          parent: canonicalIds[row['legacy_parent']],
+          depth: (row['depth'] as int) - rootDepth,
+        ),
+    };
+  }
+
   Future<List<LibraryCanonicalNavigationDestination>>
   loadCanonicalNavigationDestinations(String libraryItemId) async {
+    final companion = await _companionNavigation(libraryItemId);
+    if (companion.isNotEmpty) return companion;
     final authoredTable = await db.rawQuery(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'library_document_navigation'",
     );
@@ -232,10 +285,16 @@ class LibraryDocumentRepository {
           (authored.length > 1 ||
               (authored.single['nav_anchor']?.toString() ?? '').isNotEmpty)) {
         final ids = authored.map((row) => row['nav_id'].toString()).toSet();
+        final hierarchy = authored.every((row) => row['nav_parent_id'] == null)
+            ? await _loadLegacyAuthoredHierarchy(libraryItemId, ids)
+            : const <String, ({String? parent, int depth})>{};
         final authoredHeadings = await loadHeadings(libraryItemId);
         return authored
             .map((row) {
-              final parent = row['nav_parent_id']?.toString();
+              final id = row['nav_id'].toString();
+              final recovered = hierarchy[id];
+              final parent =
+                  recovered?.parent ?? row['nav_parent_id']?.toString();
               var target = LibraryDocumentBlock.fromRow(row);
               // A file-only authored destination may precede the chapter's
               // actual heading (for example, editorial epigraphs). Preserve
@@ -256,12 +315,12 @@ class LibraryDocumentRepository {
                 if (matching.length == 1) target = matching.single;
               }
               return LibraryCanonicalNavigationDestination(
-                id: row['nav_id'].toString(),
+                id: id,
                 parentId: ids.contains(parent) ? parent : null,
                 label: row['nav_label'].toString(),
                 depth: parent != null && !ids.contains(parent)
                     ? 0
-                    : (row['nav_depth'] as num).toInt(),
+                    : recovered?.depth ?? (row['nav_depth'] as num).toInt(),
                 block: target,
               );
             })
@@ -353,6 +412,76 @@ class LibraryDocumentRepository {
                 ),
         )
         .toList(growable: false);
+  }
+
+  Future<List<LibraryNavigationCompanionNode>> _navigationCompanion(
+    String id,
+  ) async {
+    final rows = await db.query(
+      'library_document_conversion',
+      columns: ['source_hash'],
+      where: 'library_item_id = ? AND status = ?',
+      whereArgs: [id, 'complete'],
+    );
+    return libraryNavigationCompanion(
+      rows.firstOrNull?['source_hash']?.toString(),
+    );
+  }
+
+  // Resolve every target before exposing the companion. An unknown edition,
+  // missing target or ambiguous anchor retains its original authored menu.
+  // No persistent rows are modified, including existing navigation identities.
+  Future<List<LibraryCanonicalNavigationDestination>> _companionNavigation(
+    String id,
+  ) async {
+    final nodes = await _navigationCompanion(id);
+    if (nodes.isEmpty) return const [];
+    final rows = await db.query(
+      'library_document_blocks',
+      where: 'library_item_id = ?',
+      whereArgs: [id],
+      orderBy: 'display_order',
+    );
+    final targets = <String, List<LibraryDocumentBlock>>{};
+    final texts = <String, List<LibraryDocumentBlock>>{};
+    for (final row in rows) {
+      final block = LibraryDocumentBlock.fromRow(row);
+      final path = _canonicalNavigationPath(block.sourceHref);
+      final aliases = block.formatted.metadata['source_anchor_aliases'];
+      for (final anchor in <String>{
+        if (block.sourceAnchor != null) block.sourceAnchor!,
+        if (aliases is List) ...aliases.map((a) => a.toString()),
+      }) {
+        (targets['$path#$anchor'] ??= []).add(block);
+      }
+      final text = block.plainText.replaceAll(RegExp(r'\s+'), ' ').trim();
+      (texts['$path#$text'] ??= []).add(block);
+    }
+    final result = <LibraryCanonicalNavigationDestination>[];
+    final depths = <String, int>{};
+    for (final node in nodes) {
+      final path = _canonicalNavigationPath(node.href);
+      final matches = node.anchor != null
+          ? targets['$path#${node.anchor}']
+          : texts['$path#${node.text}'];
+      if (matches == null || matches.length != 1) return const [];
+      final parentDepth = node.parentId == null ? -1 : depths[node.parentId];
+      if (parentDepth == null) return const [];
+      final depth = parentDepth + 1;
+      depths[node.id] = depth;
+      result.add(
+        LibraryCanonicalNavigationDestination(
+          id: 'companion:${node.id}',
+          parentId: node.parentId == null ? null : 'companion:${node.parentId}',
+          label: node.label,
+          depth: depth,
+          block: matches.single,
+          inReadingSequence: node.inReadingSequence,
+          isChapter: node.isChapter,
+        ),
+      );
+    }
+    return result;
   }
 
   Future<List<LibraryDocumentBlock>> searchCurrentBook(
@@ -678,7 +807,30 @@ class LibraryDocumentRepository {
         LibraryDocumentBlockType.heading.name,
       ],
     );
-    final selectedHeading = primaryRows.isNotEmpty
+    final companion = await _navigationCompanion(libraryItemId);
+    final chapterAnchors = companion
+        .where((n) => n.isChapter || n.id.startsWith('section-'))
+        .map((n) => n.anchor)
+        .whereType<String>()
+        .toList();
+    final companionHeading = chapterAnchors.isEmpty
+        ? <Map<String, Object?>>[]
+        : await db.query(
+            'library_document_blocks',
+            where:
+                'library_item_id = ? AND source_href = ? AND display_order <= ? AND source_anchor IN (${List.filled(chapterAnchors.length, '?').join(',')})',
+            whereArgs: [
+              libraryItemId,
+              block.sourceHref,
+              displayOrder,
+              ...chapterAnchors,
+            ],
+            orderBy: 'display_order DESC',
+            limit: 1,
+          );
+    final selectedHeading = companionHeading.isNotEmpty
+        ? LibraryDocumentBlock.fromRow(companionHeading.single)
+        : primaryRows.isNotEmpty
         ? LibraryDocumentBlock.fromRow(primaryRows.first)
         : headings.firstOrNull;
     final secondary = headings.where(
@@ -689,6 +841,14 @@ class LibraryDocumentRepository {
       block: block,
       sectionTitle: blocks.first['section_title']?.toString(),
       heading: selectedHeading,
+      navigationLabel: companion
+          .where(
+            (n) =>
+                n.id.startsWith('section-') &&
+                n.anchor == selectedHeading?.sourceAnchor,
+          )
+          .firstOrNull
+          ?.label,
       renderedHeading: headings.firstOrNull,
       secondaryHeading: secondary.firstOrNull,
     );

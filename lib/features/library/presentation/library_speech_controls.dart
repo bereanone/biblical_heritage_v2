@@ -1,7 +1,9 @@
+import '../data/bundled_audio_installer.dart';
 import 'reading_speed_button.dart';
 import '../../../core/audio/watch_playback_handoff.dart';
 import 'dart:async';
 import '../../../core/audio/local_narration_policy.dart';
+import '../../../core/audio/narration_media_session.dart';
 import 'package:flutter/material.dart';
 import '../../../core/audio/narration_diagnostics.dart';
 import '../../../core/theme/app_settings_service.dart';
@@ -13,6 +15,7 @@ import 'reader_narration_button.dart';
 import 'library_narration_media_controls.dart';
 import 'library_speech_queue.dart';
 import 'recorded_library_audio_controls.dart';
+import 'watch_library_catalog.dart';
 import '../data/bundled_audio_setup.dart';
 import 'speech_tilt_binding.dart';
 import 'reader_tilt_autoscroll_controller.dart';
@@ -74,7 +77,11 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
   int _navigationRevision = 0;
 
   /// Move the next Play destination without starting narration.
-  Future<void> selectForPlayback(String cursor, {String? endCursor}) async {
+  Future<void> selectForPlayback(
+    String cursor, {
+    String? endCursor,
+    bool exact = false,
+  }) async {
     final revision = ++_navigationRevision;
     _requestedParagraph = cursor;
     widget.controller.stopForManualInteraction();
@@ -84,6 +91,7 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     final navigation = recorded?.selectForPlayback(
       cursor,
       endCursor: endCursor,
+      exact: exact,
     );
     await _queue.stop();
     if (recorded != null) {
@@ -96,6 +104,7 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     await _recordedKey.currentState?.selectForPlayback(
       cursor,
       endCursor: endCursor,
+      exact: exact,
     );
   }
 
@@ -127,22 +136,14 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     );
   }
 
-  Future<void> playFromParagraph(
-    String cursor, {
-    int startOffset = 0,
-    String? paragraphCursor,
-  }) async {
+  Future<void> playFromParagraph(String cursor, {int startOffset = 0}) async {
     if (!widget.controller.audioEnabled) return;
     await _ready;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !widget.controller.audioEnabled) return;
     final recorded = _recordedKey.currentState;
     if (recorded != null) {
-      await recorded.playFromParagraph(
-        cursor,
-        startOffset: startOffset,
-        paragraphCursor: paragraphCursor,
-      );
+      await recorded.playFromParagraph(cursor, startOffset: startOffset);
       return;
     }
     if (!LocalNarrationPolicy.canGenerateBooks) {
@@ -172,6 +173,7 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     await _start();
   }
 
+  Completer<void>? _chapterAnnouncement;
   KokoroMacTestNarrator? _speechEngine;
   SpeechTiltBinding? _speechTilt;
   Map<String, String> _rules = {};
@@ -180,8 +182,21 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     final existing = _speechEngine;
     if (existing != null) return existing;
     final engine = KokoroMacTestNarrator(
-      onPlaybackComplete: () => unawaited(_queue.completed()),
-      onError: _failed,
+      onPlaybackComplete: () {
+        if (_chapterAnnouncement != null) {
+          _finishChapterAnnouncement();
+        } else {
+          unawaited(_queue.completed());
+        }
+      },
+      onError: (message) {
+        if (_chapterAnnouncement != null) {
+          NarrationDiagnostics.log('Chapter title could not play: $message');
+          _finishChapterAnnouncement();
+        } else {
+          _failed(message);
+        }
+      },
     );
     engine.pronunciationCorrections = Map.of(_rules);
     engine.deferredPronunciationCorrections = Map.of(_deferredRules);
@@ -196,6 +211,7 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
   late Future<void> _ready;
   bool _loadingRecording = true;
   String? _recordingError;
+  bool _canDownloadRecording = false;
   int _recordingRevision = 0;
   bool _editing = false;
   int _session = 0;
@@ -275,6 +291,9 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     );
     _ready = _initialize();
     BundledAudioSetup.instance.addListener(_recordingsChanged);
+    BundledAudioInstaller.localImportRevision.addListener(
+      _localRecordingImported,
+    );
     widget.controller.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _changed());
   }
@@ -302,12 +321,20 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
   }
 
   Future<void> _initialize() async {
-    // Saved recordings do not use synthesis pronunciation settings. Avoid
-    // loading or migrating those settings for a saved-audio-only session.
+    // Load speech rules on demand for titles and previews. Recorded narration
+    // continues to use the original audio.
     await _refreshRecordedPackage();
     if (_recordedPackage == null && LocalNarrationPolicy.canGenerateBooks) {
       await _loadRules();
     }
+  }
+
+  void _localRecordingImported() {
+    if (!mounted) return;
+    unawaited(() async {
+      await pauseForInteraction();
+      if (mounted) _ready = _refreshRecordedPackage();
+    }());
   }
 
   void _recordingsChanged() {
@@ -319,27 +346,36 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     }
   }
 
-  Future<void> _refreshRecordedPackage() async {
+  Future<void> _refreshRecordedPackage({bool download = false}) async {
     final revision = ++_recordingRevision;
     if (mounted)
       setState(() {
         _loadingRecording = true;
         _recordingError = null;
+        _canDownloadRecording = false;
       });
     try {
       final RecordedLibraryAudioPackage? package;
       if (widget.prepareRecording != null) {
         package = await widget.prepareRecording!();
       } else {
-        await BundledAudioSetup.instance.ensureForSource(widget.bookSourceHash);
-        package = await RecordedLibraryAudioPackage.find(
-          widget.title,
-          sourceHash: widget.bookSourceHash,
-        );
+        package =
+            await RecordedLibraryAudioPackage.find(
+              widget.title,
+              sourceHash: widget.bookSourceHash,
+            ) ??
+            await _prepareMissingRecording(download: download);
       }
+      final canDownload =
+          package == null &&
+          widget.prepareRecording == null &&
+          await BundledAudioSetup.instance.hasDownloadForSource(
+            widget.bookSourceHash,
+          );
       if (!mounted || revision != _recordingRevision) return;
       setState(() {
         _recordedPackage = package;
+        _canDownloadRecording = canDownload;
         _loadingRecording = false;
         _recordingError = BundledAudioSetup.instance.error;
       });
@@ -351,6 +387,19 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
         _recordingError = 'Recording preparation could not finish.';
       });
     }
+  }
+
+  Future<RecordedLibraryAudioPackage?> _prepareMissingRecording({
+    required bool download,
+  }) async {
+    await BundledAudioSetup.instance.ensureForSource(
+      widget.bookSourceHash,
+      download: download,
+    );
+    return RecordedLibraryAudioPackage.find(
+      widget.title,
+      sourceHash: widget.bookSourceHash,
+    );
   }
 
   Future<void> _loadRules() async {
@@ -437,11 +486,69 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
     ).showSnackBar(SnackBar(content: Text('Book narration stopped: $message')));
   }
 
+  void _finishChapterAnnouncement() {
+    final announcement = _chapterAnnouncement;
+    _chapterAnnouncement = null;
+    announcement?.complete();
+  }
+
+  Future<void> _cancelChapterAnnouncement() async {
+    if (_chapterAnnouncement == null) return;
+    try {
+      await _speechEngine?.stop();
+    } finally {
+      _finishChapterAnnouncement();
+    }
+  }
+
+  Future<void> _announceChapterTitle(String title, double speed) async {
+    final announcement = Completer<void>();
+    _chapterAnnouncement = announcement;
+    final releaseBackgroundTime = NarrationMediaSession.instance
+        .holdBackgroundTime();
+    try {
+      final saved = await AppSettingsService.instance.loadRawSetting(
+        'narration_pronunciations_v1',
+      );
+      if (!mounted || _chapterAnnouncement != announcement) return;
+      final narrator = _narrator;
+      narrator.pronunciationCorrections = decodeNarrationPronunciations(saved);
+      await narrator.setLiveRate(speed);
+      if (!mounted || _chapterAnnouncement != announcement) return;
+      unawaited(
+        narrator.speak(
+          verseKey: 'library-chapter-title-${++_session}',
+          text: title,
+          speed: speed,
+          preferDictionary: false,
+        ),
+      );
+      await announcement.future.timeout(const Duration(seconds: 25));
+    } catch (error) {
+      NarrationDiagnostics.log('Chapter title could not play: $error');
+      if (_chapterAnnouncement == announcement) {
+        await _cancelChapterAnnouncement();
+      }
+    } finally {
+      releaseBackgroundTime();
+      if (_chapterAnnouncement == announcement) _finishChapterAnnouncement();
+    }
+  }
+
   Future<void> _edit() async {
     _editing = true;
     widget.controller.stopForManualInteraction();
     await _queue.stop();
+    await _recordedKey.currentState?.pauseForInteraction();
     await _ready;
+    if (!mounted) return;
+    if (_recordedPackage != null) {
+      _narrator.pronunciationCorrections = decodeNarrationPronunciations(
+        await AppSettingsService.instance.loadRawSetting(
+          'narration_pronunciations_v1',
+        ),
+      );
+    }
     if (!mounted) return;
     final original = Map<String, String>.of(_narrator.pronunciationCorrections);
     var saved = false;
@@ -467,6 +574,7 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
             encodeNarrationPronunciations(rules),
           );
           _narrator.pronunciationCorrections = Map.of(rules);
+          unawaited(WatchLibraryCatalog.syncChapterPronunciations(rules));
           saved = true;
         },
       ),
@@ -493,11 +601,15 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
   void dispose() {
     WatchPlaybackHandoff.unregister(this);
     BundledAudioSetup.instance.removeListener(_recordingsChanged);
+    BundledAudioInstaller.localImportRevision.removeListener(
+      _localRecordingImported,
+    );
     _speechTilt?.dispose();
     _media.dispose();
     widget.controller.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_queue.stop());
+    _finishChapterAnnouncement();
     _speechEngine?.dispose();
     super.dispose();
   }
@@ -517,6 +629,9 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
           bookId: widget.bookId,
           playbackRate: c.speechRate,
           onPlaybackRateChanged: c.setSpeechRate,
+          announceChapterTitle: _announceChapterTitle,
+          cancelChapterAnnouncement: _cancelChapterAnnouncement,
+          editPronunciations: _edit,
           load: widget.load,
           reveal: widget.revealRecorded ?? widget.reveal,
           startCursor: widget.recordedStartCursor ?? widget.initialCursor(),
@@ -532,16 +647,37 @@ class LibrarySpeechControlsState extends State<LibrarySpeechControls>
       );
     }
     if (!c.audioEnabled) return const SizedBox.shrink();
+    if (_canDownloadRecording) {
+      return Row(
+        children: [
+          Flexible(
+            child: TextButton.icon(
+              onPressed: () {
+                _ready = _refreshRecordedPackage(download: true);
+              },
+              icon: const Icon(Icons.download_outlined),
+              label: Text(
+                _recordingError == null
+                    ? 'Download recording'
+                    : 'Retry recording download',
+              ),
+            ),
+          ),
+          if (LocalNarrationPolicy.canGenerateBooks)
+            ReaderNarrationButton(
+              controller: c,
+              playLabel: 'Voice',
+              pauseLabel: 'Voice',
+              onPause: c.stopForManualInteraction,
+            ),
+        ],
+      );
+    }
     if (_loadingRecording || !LocalNarrationPolicy.canGenerateBooks) {
       return SizedBox(
         height: 56,
         child: Row(
           children: [
-            TextButton.icon(
-              onPressed: null,
-              icon: Icon(Icons.play_arrow),
-              label: Text('Play'),
-            ),
             if (_loadingRecording) ...[
               const SizedBox(
                 width: 16,

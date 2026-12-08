@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studybible2/core/theme/reader_toolbar_badge.dart';
 import 'package:studybible2/features/reader/presentation/viewer_top_bar.dart';
 import 'package:studybible2/features/reader/presentation/highlight_render.dart';
 
@@ -14,6 +15,8 @@ void main() {
   }
 
   Widget toolbar({
+    bool roundedToolbar = false,
+    double fontScale = 1,
     String bookName = 'Genesis',
     int chapter = 1,
     int? verse = 1,
@@ -27,6 +30,8 @@ void main() {
     VoidCallback? onTopics,
     VoidCallback? onRapidTag,
     VoidCallback? onChoosePassage,
+    VoidCallback? onOpenJournal,
+    VoidCallback? onBibleVersions,
   }) {
     return MaterialApp(
       theme: theme,
@@ -34,10 +39,11 @@ void main() {
         body: Column(
           children: [
             ViewerTopBar(
+              roundedToolbar: roundedToolbar,
               bookName: bookName,
               chapter: chapter,
               verse: verse,
-              fontScale: 1,
+              fontScale: fontScale,
               baseBibleFontSize: 16,
               onSearch: onSearch ?? () {},
               onPaintSelection: onPaintSelection,
@@ -51,6 +57,8 @@ void main() {
               activeFamily: null,
               onTopics: onTopics ?? () {},
               onChoosePassage: onChoosePassage ?? () {},
+              onOpenJournal: onOpenJournal,
+              onBibleVersions: onBibleVersions,
             ),
             const Expanded(
               child: SizedBox(
@@ -63,6 +71,54 @@ void main() {
       ),
     );
   }
+
+  testWidgets('Mac top toolbar outlines preserve the existing icons', (
+    tester,
+  ) async {
+    await setViewport(tester, size: const Size(900, 732));
+    var searches = 0;
+    await tester.pumpWidget(
+      toolbar(
+        roundedToolbar: true,
+        onSearch: () => searches++,
+        onPaintSelection: () {},
+        onColorSetup: () {},
+      ),
+    );
+    for (final icon in [Icons.arrow_back, Icons.search, Icons.list_alt]) {
+      final badge = find.ancestor(
+        of: find.byIcon(icon),
+        matching: find.byType(ReaderToolbarBadge),
+      );
+      expect(tester.widget<ReaderToolbarBadge>(badge).outlineOnly, isTrue);
+    }
+    final toolbarContext = tester.element(find.byType(ViewerTopBar));
+    final outline = ReaderToolbarBadge.outline(toolbarContext);
+    final contrast =
+        (Theme.of(toolbarContext).colorScheme.surface.computeLuminance() +
+            .05) /
+        (outline.side.color.computeLuminance() + .05);
+    expect(contrast, greaterThan(4.5));
+    for (final button in [
+      find.byIcon(Icons.brush_outlined),
+      find.text('Colors'),
+      find.text('#'),
+      find.text('!'),
+    ]) {
+      expect(
+        find.ancestor(
+          of: button,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Material && widget.shape == outline,
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.byIcon(Icons.search));
+    expect(searches, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final width in [320.0, 430.0, 700.0, 1024.0]) {
     testWidgets('paint and color shortcuts fit at width $width', (
@@ -81,8 +137,8 @@ void main() {
         lessThanOrEqualTo(tester.getRect(color).left),
       );
       expect(tester.getRect(color).right, lessThanOrEqualTo(width));
-      expect(find.byTooltip('Color Setup: Sun'), findsOneWidget);
-      final sample = tester.widget<Text>(find.text('Color Setup'));
+      expect(find.byTooltip('Colors: Sun'), findsOneWidget);
+      final sample = tester.widget<Text>(find.text('Colors'));
       expect(
         sample.style?.color,
         resolveHighlightRender(Colors.amber, false).textColor,
@@ -100,6 +156,7 @@ void main() {
       'phone highlight controls stay on row two and long reference centers at $width',
       (tester) async {
         await setViewport(tester, size: Size(width, 932));
+        var journalOpens = 0;
         await tester.pumpWidget(
           toolbar(
             bookName: 'Song of Solomon',
@@ -107,6 +164,7 @@ void main() {
             verse: 14,
             onPaintSelection: () {},
             onColorSetup: () {},
+            onOpenJournal: () => journalOpens++,
           ),
         );
         final reference = find.byKey(
@@ -115,6 +173,15 @@ void main() {
         final row2 = tester.getRect(
           find.byKey(const ValueKey('viewer-phone-toolbar-row-2')),
         );
+        final journal = find.byTooltip('Journal');
+        final journalBounds = tester.getRect(journal);
+        expect(
+          journalBounds.left,
+          greaterThan(tester.getRect(reference).right),
+        );
+        expect(journalBounds.bottom, lessThanOrEqualTo(row2.top));
+        await tester.tap(journal);
+        expect(journalOpens, 1);
         for (final key in [
           'viewer-paint-selection',
           'viewer-highlight-color',
@@ -135,6 +202,55 @@ void main() {
     );
   }
 
+  for (final width in [320.0, 850.0, 900.0]) {
+    testWidgets(
+      'Bible Versions leaves Journal and Rapid Tag reachable at $width',
+      (tester) async {
+        await setViewport(tester, size: Size(width, 900));
+        var versions = 0;
+        var journals = 0;
+        var rapidTags = 0;
+        await tester.pumpWidget(
+          toolbar(
+            theme: ThemeData.dark(),
+            roundedToolbar: true,
+            fontScale: 2.4,
+            bookName: 'Song of Solomon',
+            chapter: 8,
+            verse: 14,
+            onColorSetup: () {},
+            onBibleVersions: () => versions++,
+            onOpenJournal: () => journals++,
+            onRapidTag: () => rapidTags++,
+          ),
+        );
+        final translation = find.byTooltip('Bible Versions');
+        final journal = find.byTooltip('Journal');
+        final reference = find.byKey(
+          const ValueKey('viewer-reference-control'),
+        );
+        final rapidTag = find.text('!');
+        expect(
+          tester.getRect(translation).overlaps(tester.getRect(journal)),
+          false,
+        );
+        expect(
+          tester.getRect(translation).overlaps(tester.getRect(reference)),
+          false,
+        );
+        expect(
+          tester.getCenter(rapidTag).dx,
+          greaterThan(tester.getCenter(find.byTooltip('Topics')).dx),
+        );
+        await tester.tap(translation);
+        await tester.tap(journal);
+        await tester.tap(rapidTag);
+        expect((versions, journals, rapidTags), (1, 1, 1));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('sample preview follows the active theme', (tester) async {
     await setViewport(tester, size: const Size(1024, 900));
     for (final dark in [false, true]) {
@@ -145,15 +261,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final text = tester.widget<Text>(find.text('Color Setup'));
+      final text = tester.widget<Text>(find.text('Colors'));
       final spec = resolveHighlightRender(Colors.amber, dark);
       expect(text.style?.color, spec.textColor);
       final preview = tester.widget<Container>(
         find
-            .ancestor(
-              of: find.text('Color Setup'),
-              matching: find.byType(Container),
-            )
+            .ancestor(of: find.text('Colors'), matching: find.byType(Container))
             .first,
       );
       expect((preview.decoration as BoxDecoration).color, spec.backgroundColor);
@@ -353,8 +466,9 @@ void main() {
   testWidgets('iPad keeps the existing single-row wide toolbar', (
     tester,
   ) async {
-    await setViewport(tester, size: const Size(1024, 1366));
-    await tester.pumpWidget(toolbar());
+    await setViewport(tester, size: const Size(768, 1024));
+    var journalOpens = 0;
+    await tester.pumpWidget(toolbar(onOpenJournal: () => journalOpens++));
 
     expect(
       find.byKey(const ValueKey('viewer-phone-two-row-toolbar')),
@@ -364,6 +478,22 @@ void main() {
     expect(find.byIcon(Icons.folder_open_outlined), findsNothing);
     expect(find.byIcon(Icons.connected_tv), findsNothing);
     expect(find.byTooltip('Presentation Setup'), findsNothing);
+    final journal = find.byTooltip('Journal');
+    final topics = find.byTooltip('Topics');
+    final rapidTag = find.byTooltip('! Rapid tag');
+    final centers = [
+      find.byTooltip('# Tags'),
+      journal,
+      topics,
+      rapidTag,
+    ].map((button) => tester.getCenter(button).dx).toList();
+    final spacing = centers[1] - centers[0];
+    expect(spacing, greaterThanOrEqualTo(48));
+    for (var index = 2; index < centers.length; index++) {
+      expect(centers[index] - centers[index - 1], closeTo(spacing, .01));
+    }
+    await tester.tap(journal);
+    expect(journalOpens, 1);
     expect(tester.getSize(find.byType(ViewerTopBar)).height, kToolbarHeight);
     expect(tester.takeException(), isNull);
   });

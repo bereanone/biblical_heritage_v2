@@ -506,5 +506,493 @@
       "position_ms": 1800,
       "include_margin_notes": false
     }
+  },
+  {
+    "name": "before restored reference remains exact",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 230000,
+      "include_margin_notes": false
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 237233,
+              "old_end_ms": 238170,
+              "new_start_ms": 237233,
+              "new_end_ms": 240403
+            }
+          ]
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 230000,
+      "include_margin_notes": false,
+      "timeline_version": "restored"
+    }
+  },
+  {
+    "name": "old silent gap starts restored reference",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 237800,
+      "include_margin_notes": false
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 237233,
+              "old_end_ms": 238170,
+              "new_start_ms": 237233,
+              "new_end_ms": 240403
+            }
+          ]
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 237233,
+      "include_margin_notes": false,
+      "timeline_version": "restored"
+    }
+  },
+  {
+    "name": "following prose stays at the same word",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 238170,
+      "include_margin_notes": false
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 237233,
+              "old_end_ms": 238170,
+              "new_start_ms": 237233,
+              "new_end_ms": 240403
+            }
+          ]
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 240403,
+      "include_margin_notes": false,
+      "timeline_version": "restored"
+    }
+  },
+  {
+    "name": "later prose gets exact insertion shift",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 800000,
+      "include_margin_notes": false
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 237233,
+              "old_end_ms": 238170,
+              "new_start_ms": 237233,
+              "new_end_ms": 240403
+            }
+          ]
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 802233,
+      "include_margin_notes": false,
+      "timeline_version": "restored"
+    }
+  },
+  {
+    "name": "untouched chapter keeps exact saved time",
+    "saved": {
+      "chapter": 1,
+      "position_ms": 50000
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 1,
+          "exact_time_edits": []
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 1,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 1,
+      "position_ms": 50000,
+      "timeline_version": "restored"
+    }
+  },
+  {
+    "name": "malformed insertion map cannot move saved time",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 800000,
+      "include_margin_notes": false
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 237233,
+              "old_end_ms": 238170,
+              "new_start_ms": 0,
+              "new_end_ms": 240403
+            }
+          ]
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 800000,
+      "include_margin_notes": false
+    }
+  },
+  {
+    "name": "missing legacy cursor cannot jump to final paragraph",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 5000
+    },
+    "migration": {
+      "to": "restored",
+      "from_versions": [
+        ""
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "cues": [
+            {
+              "start_ms": 0
+            }
+          ]
+        }
+      ]
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": [
+          {
+            "start_ms": 4000
+          },
+          {
+            "start_ms": 9000
+          }
+        ]
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 5000
+    }
+  },
+  {
+    "name": "pacing update preserves original recording positions",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 3500,
+      "timeline_version": "",
+      "reading_rate": 0.9
+    },
+    "migration": {
+      "to": "shorter-gaps",
+      "from_versions": [
+        "",
+        "reference-fixed"
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 1000,
+              "old_end_ms": 1250,
+              "new_start_ms": 1000,
+              "new_end_ms": 2000
+            }
+          ]
+        }
+      ],
+      "tracks_by_from_version": {
+        "reference-fixed": [
+          {
+            "chapter": 3,
+            "exact_time_edits": [
+              {
+                "old_start_ms": 3000,
+                "old_end_ms": 3250,
+                "new_start_ms": 3000,
+                "new_end_ms": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 4250,
+      "timeline_version": "shorter-gaps",
+      "reading_rate": 0.9
+    }
+  },
+  {
+    "name": "pacing update uses corrected recording timeline",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 3500,
+      "timeline_version": "reference-fixed",
+      "reading_rate": 0.9
+    },
+    "migration": {
+      "to": "shorter-gaps",
+      "from_versions": [
+        "",
+        "reference-fixed"
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 1000,
+              "old_end_ms": 1250,
+              "new_start_ms": 1000,
+              "new_end_ms": 2000
+            }
+          ]
+        }
+      ],
+      "tracks_by_from_version": {
+        "reference-fixed": [
+          {
+            "chapter": 3,
+            "exact_time_edits": [
+              {
+                "old_start_ms": 3000,
+                "old_end_ms": 3250,
+                "new_start_ms": 3000,
+                "new_end_ms": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 3250,
+      "timeline_version": "shorter-gaps",
+      "reading_rate": 0.9
+    }
+  },
+  {
+    "name": "pacing update maps removed silence safely",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 3125,
+      "timeline_version": "reference-fixed",
+      "reading_rate": 0.9
+    },
+    "migration": {
+      "to": "shorter-gaps",
+      "from_versions": [
+        "",
+        "reference-fixed"
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 1000,
+              "old_end_ms": 1250,
+              "new_start_ms": 1000,
+              "new_end_ms": 2000
+            }
+          ]
+        }
+      ],
+      "tracks_by_from_version": {
+        "reference-fixed": [
+          {
+            "chapter": 3,
+            "exact_time_edits": [
+              {
+                "old_start_ms": 3000,
+                "old_end_ms": 3250,
+                "new_start_ms": 3000,
+                "new_end_ms": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 3000,
+      "timeline_version": "shorter-gaps",
+      "reading_rate": 0.9
+    }
+  },
+  {
+    "name": "pacing update leaves already migrated positions intact",
+    "saved": {
+      "chapter": 3,
+      "position_ms": 3250,
+      "timeline_version": "shorter-gaps",
+      "reading_rate": 0.9
+    },
+    "migration": {
+      "to": "shorter-gaps",
+      "from_versions": [
+        "",
+        "reference-fixed"
+      ],
+      "tracks": [
+        {
+          "chapter": 3,
+          "exact_time_edits": [
+            {
+              "old_start_ms": 1000,
+              "old_end_ms": 1250,
+              "new_start_ms": 1000,
+              "new_end_ms": 2000
+            }
+          ]
+        }
+      ],
+      "tracks_by_from_version": {
+        "reference-fixed": [
+          {
+            "chapter": 3,
+            "exact_time_edits": [
+              {
+                "old_start_ms": 3000,
+                "old_end_ms": 3250,
+                "new_start_ms": 3000,
+                "new_end_ms": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tracks": [
+      {
+        "chapter": 3,
+        "cues": []
+      }
+    ],
+    "expected": {
+      "chapter": 3,
+      "position_ms": 3250,
+      "timeline_version": "shorter-gaps",
+      "reading_rate": 0.9
+    }
   }
 ]

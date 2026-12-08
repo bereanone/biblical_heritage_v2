@@ -44,3 +44,67 @@ positions separately. Do not repeatedly copy a complete unchanged library.
 After a verified upload, build payloads may be kept only in Google Drive. Restore
 them before running builds or tests that read the shipped data. Installed apps
 have their own bundled data and do not read payloads from the source checkout.
+
+
+## Rebuild the Scrivener 1894 Greek Bible asset
+
+The November 2 archive contains Bible reference version `20261005`. The app
+now expects version `2026111503`, which adds the Hebrew source and dictionaries after Greek. After restoring and verifying the checkpoint,
+build the derived asset from the pinned open Scrivener 1894 data revision.
+
+```sh
+git clone https://github.com/honza/textus-receptus /tmp/studybible-scrivener
+git -C /tmp/studybible-scrivener checkout 2bac2dae4a0961c84d6d544a40cbef8b8d8c4e32
+python3 tool/source_text_verification/build_scrivener_bible.py \
+  /tmp/studybible-scrivener/data/gnt.flat.json \
+  assets/databases/bible_base.db assets/databases/bible_base.next.db
+mv assets/databases/bible_base.next.db assets/databases/bible_base.db
+```
+
+The importer checks the source digest and verse coverage, writes to a separate
+database, and validates its integrity before it can replace the asset. The
+Bible database records the source and revision in `greek_source`. The dataset
+maintainer releases the data without limits on use. The checkout provides the
+source, including accents and morphology. Bible verse IDs and KJV text remain
+the same.
+
+
+## Add the pointed Hebrew and Aramaic source
+
+Starting with the Greek asset at version `20261115`, run the next importer to
+generate version `2026111502`.
+
+```sh
+git clone https://github.com/openscriptures/morphhb /tmp/studybible-morphhb
+git -C /tmp/studybible-morphhb checkout db6c5c9b46b8f39346f10915ddb1a70dcd429901
+python3 tool/source_text_verification/build_pointed_hebrew_bible.py \
+  /tmp/studybible-morphhb assets/databases/bible_base.db \
+  assets/databases/bible_base.next.db && \
+  mv assets/databases/bible_base.next.db assets/databases/bible_base.db
+```
+
+The text is the public-domain Westminster Leningrad Codex. Original work of
+the Open Scriptures Hebrew Bible available at
+https://github.com/openscriptures/morphhb. Source morphology and annotations
+are licensed under https://creativecommons.org/licenses/by/4.0/. The
+importer removes morpheme separators, preserves cantillation in the verse
+text, records the written form and its traditional reading, and aligns
+verified word forms to KJV phrases. Partial verse mappings and uncertain
+word matches retain the existing word lookup.
+
+
+## Enrich Strong’s Hebrew and Brown–Driver–Briggs entries
+
+Starting with the pointed Hebrew asset at version `2026111502`, download the
+two pinned public-source editions and build version `2026111503`.
+
+```sh
+git clone https://github.com/openscriptures/HebrewLexicon /tmp/studybible-hebrew-lexicon
+git -C /tmp/studybible-hebrew-lexicon checkout 21c9add13bc727d3a951361778e97e3ff7afd1ce
+git clone https://github.com/BibleAquifer/BDBHebrewLexicon /tmp/studybible-bdb
+git -C /tmp/studybible-bdb checkout 09fbdf34f82c2e020f772cb578a2bcc0383f5a32
+python3 tool/lexicon/enrich_hebrew_entries.py assets/databases/bible_base.db \
+  /tmp/studybible-hebrew-lexicon/HebrewStrong.xml /tmp/studybible-bdb/eng/json \
+  assets/databases/bible_base.next.db && \
+  mv assets/databases/bible_base.next.db assets/databases/bible_base.db
+```

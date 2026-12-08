@@ -367,7 +367,7 @@ class KokoroMacTestNarrator {
     required double speed,
     int? blockId,
     bool preferDictionary = true,
-    bool allowGeneration = true,
+    bool allowGeneration = false,
   }) async {
     final generation = _generation;
     final spoken = await _spokenText(
@@ -446,7 +446,7 @@ class KokoroMacTestNarrator {
     String text,
     double speed, {
     bool trackLead = true,
-    bool allowGeneration = true,
+    bool allowGeneration = false,
     int? cancellationGeneration,
   }) async {
     final generation = cancellationGeneration ?? _generation;

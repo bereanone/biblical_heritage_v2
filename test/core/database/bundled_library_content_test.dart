@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +108,16 @@ void main() {
         (await db.query('library_items')).single['title'],
         'Included book',
       );
+      final unchanged = assets(corruptResource: true);
+      expect(
+        await BundledLibraryContent.ensure(
+          destination: db,
+          libraryRoot: root,
+          assets: unchanged,
+        ),
+        0,
+      );
+      expect(unchanged.loads, isNot(contains('resource')));
       await file.delete();
       final repeat = assets();
       expect(

@@ -7,6 +7,7 @@ void main() {
     'Bible retains range tools including Extend Range from the reference menu',
     (tester) async {
       ViewerRangeAction? chosen;
+      var audioEnabled = false;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -22,6 +23,8 @@ void main() {
                       endLabel: '2 Corinthians 4:10',
                     ),
                     fontScale: 1,
+                    allowPromises: true,
+                    allowPlayback: audioEnabled,
                   );
                 },
                 child: const Text('Open'),
@@ -30,7 +33,15 @@ void main() {
           ),
         ),
       );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Play from here'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      audioEnabled = true;
       final actions = {
+        'Play from here': ViewerRangeAction.playFromHere,
+        'Add to promise lists': ViewerRangeAction.addToPromises,
         'Copy No Citation': ViewerRangeAction.copyNoCitation,
         'Copy With Citation': ViewerRangeAction.copyWithCitation,
         'Highlight': ViewerRangeAction.highlight,

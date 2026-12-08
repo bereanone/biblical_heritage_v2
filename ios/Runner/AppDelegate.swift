@@ -4,12 +4,15 @@ import Security
 import CoreMotion
 import UIKit
 import UniformTypeIdentifiers
+import QuickLook
+import CryptoKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var purchaseBridge: AnyObject?
   private var richClipboardChannel: FlutterMethodChannel?
   private var libraryRootBridge: LibraryRootFolderBridge?
+  private var journalFilesBridge: JournalFilesBridge?
   private var readerTiltMotionBridge: ReaderTiltMotionBridge?
   private var narrationThermalBridge: NarrationThermalBridge?
   private var narrationMediaBridge: NarrationMediaBridge?
@@ -30,6 +33,26 @@ import UniformTypeIdentifiers
       purchaseBridge = purchases
       if WatchRemoteBridge.requiresPurchaseAccess { purchases.startAccessChecks() }
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PublisherContent") {
+      let channel = FlutterMethodChannel(name: "studybible/publisher_content", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "paths" else { result(FlutterMethodNotImplemented); return }
+        do {
+          let files = FileManager.default
+          var store = try files.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                    appropriateFor: nil, create: true).appendingPathComponent("PublisherContent-v1")
+          try files.createDirectory(at: store, withIntermediateDirectories: true)
+          var values = URLResourceValues()
+          values.isExcludedFromBackup = true
+          try store.setResourceValues(values)
+          let key = FlutterDartProject.lookupKey(forAsset: "assets/publisher_delivery.json")
+          guard let index = Bundle.main.url(forResource: key, withExtension: nil) else {
+            result(FlutterError(code: "publisher_index", message: "Missing offline library index", details: nil)); return
+          }
+          result(["store": store.path, "assets": index.deletingLastPathComponent().deletingLastPathComponent().path])
+        } catch { result(FlutterError(code: "publisher_store", message: error.localizedDescription, details: nil)) }
+      }
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RichClipboardBridge") {
       let clipboard = FlutterMethodChannel(name: "studybible/rich_clipboard", binaryMessenger: registrar.messenger())
       clipboard.setMethodCallHandler { call, result in
@@ -43,11 +66,21 @@ import UniformTypeIdentifiers
           if let png = UIPasteboard.general.image?.pngData() {result(FlutterStandardTypedData(bytes:png))} else {result(nil)}
           return
         }
+        if call.method == "readHtml" {
+          let data = UIPasteboard.general.data(forPasteboardType: UTType.html.identifier)
+          result(data.flatMap { String(data: $0, encoding: .utf8) })
+          return
+        }
         guard call.method == "write" else { result(FlutterMethodNotImplemented); return }
-        guard let args = call.arguments as? [String: String], let text = args["text"], let html = args["html"] else {
+        guard let args = call.arguments as? [String: Any], let text = args["text"] as? String,
+          let html = args["html"] as? String else {
           result(FlutterError(code: "invalid_arguments", message: "Missing clipboard text or HTML", details: nil)); return
         }
-        UIPasteboard.general.items = [[UTType.utf8PlainText.identifier: text, UTType.html.identifier: Data(html.utf8)]]
+        var item: [String: Any] = [UTType.html.identifier: Data(html.utf8)]
+        // A flattened picture group carries a real PNG and no placeholder text.
+        if let png = (args["png"] as? FlutterStandardTypedData)?.data { item[UTType.png.identifier] = png }
+        if !text.isEmpty { item[UTType.utf8PlainText.identifier] = text }
+        UIPasteboard.general.items = [item]
         result(nil)
       }
       richClipboardChannel = clipboard
@@ -60,6 +93,11 @@ import UniformTypeIdentifiers
       forPlugin: "LibraryRootFolderBridge"
     ) {
       libraryRootBridge = LibraryRootFolderBridge(registrar: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "JournalFilesBridge") {
+      let files = JournalFilesBridge(registrar: registrar)
+      registrar.addSceneDelegate(files)
+      journalFilesBridge = files
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReaderTiltMotionBridge") {
       readerTiltMotionBridge = ReaderTiltMotionBridge(registrar: registrar)
@@ -687,7 +725,7 @@ final class LibraryRootFolderBridge: NSObject, UIDocumentPickerDelegate {
     result?(value)
   }
 
-  private static func topViewController() -> UIViewController? {
+  fileprivate static func topViewController() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let keyWindow = scenes
       .flatMap { $0.windows }
@@ -697,6 +735,626 @@ final class LibraryRootFolderBridge: NSObject, UIDocumentPickerDelegate {
       topViewController = presented
     }
     return topViewController
+  }
+}
+
+private final class JournalManagedDocument: UIDocument {
+  var bytes = Data()
+  override func load(fromContents contents: Any, ofType typeName: String?) throws {
+    guard let data = contents as? Data, data.count <= 100 * 1024 * 1024 else {
+      throw CocoaError(.fileReadTooLarge)
+    }
+    bytes = data
+  }
+  override func contents(forType typeName: String) throws -> Any { bytes }
+}
+
+final class JournalFilesBridge: NSObject, UIDocumentPickerDelegate,
+  UIAdaptivePresentationControllerDelegate, QLPreviewControllerDataSource,
+  FlutterSceneLifeCycleDelegate, FlutterStreamHandler {
+  private let channel: FlutterMethodChannel
+  private let wordImportQueue = DispatchQueue(label: "studybible.journal.word-import", qos: .userInitiated)
+  private var wordImportSink: FlutterEventSink?
+  private var pendingWordImports: [[String: Any]] = []
+  private let openingLocationKey = "journal.files.openingLocation"
+  private var choosingOpeningFolder = false
+  private var choosingWordOriginal = false
+  private static let maxWordBytes = 20 * 1024 * 1024
+  private static let maxPdfBytes = 100 * 1024 * 1024
+  private var pickerLocationScope: URL?
+  private var importCopyDirectory: URL?
+  private var pickerResult: FlutterResult?
+  private weak var activePicker: UIDocumentPickerViewController?
+  private var backupExportSource: URL?
+  private var exportFile: URL?
+  private var exportDocumentBytes: Data?
+  private var savedDocumentScope: URL?
+  private var savedDocument: JournalManagedDocument?
+  private var previewURL: URL?
+
+  init(registrar: FlutterPluginRegistrar) {
+    channel = FlutterMethodChannel(name: "studybible/journal_files", binaryMessenger: registrar.messenger())
+    super.init()
+    FlutterEventChannel(
+      name: "studybible/journal_word_import",
+      binaryMessenger: registrar.messenger()
+    ).setStreamHandler(self)
+    channel.setMethodCallHandler { [weak self] call, result in
+      DispatchQueue.main.async {
+        guard let self = self else {
+          result(FlutterError(code: "journal_files_unavailable", message: "Could not open Files.", details: nil))
+          return
+        }
+        self.handle(call, result: result)
+      }
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard let presenter = LibraryRootFolderBridge.topViewController(),
+          presenter.viewIfLoaded?.window != nil else {
+      result(FlutterError(code: "journal_files_unavailable", message: "Could not open Files. Try again.", details: nil))
+      return
+    }
+    if presenter.isBeingDismissed, let transition = presenter.transitionCoordinator {
+      if transition.animate(alongsideTransition: nil, completion: { [self] _ in
+        handle(call, result: result)
+      }) { return }
+    }
+    guard pickerResult == nil else {
+      result(FlutterError(code: "journal_files_busy", message: "Finish the open Files dialog first.", details: nil))
+      return
+    }
+    switch call.method {
+    case "printPdf":
+      // A Journal document already rendered as PDF goes to the iOS print sheet.
+      guard let bytes = (call.arguments as? [String: Any])?["bytes"] as? FlutterStandardTypedData,
+            !bytes.data.isEmpty else {
+        result(FlutterError(code: "journal_print_empty", message: "There was nothing to print.", details: nil))
+        return
+      }
+      let printer = UIPrintInteractionController.shared
+      let info = UIPrintInfo.printInfo()
+      info.outputType = .general
+      info.jobName = ((call.arguments as? [String: Any])?["title"] as? String) ?? "Journal"
+      printer.printInfo = info
+      printer.printingItem = bytes.data
+      if UIDevice.current.userInterfaceIdiom == .pad, let view = presenter.view {
+        printer.present(from: CGRect(x: view.bounds.midX, y: view.bounds.minY + 60, width: 1, height: 1),
+                        in: view, animated: true, completionHandler: nil)
+      } else {
+        printer.present(animated: true, completionHandler: nil)
+      }
+      result(nil)
+    case "open":
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
+      present(picker, from: presenter, result: result)
+    case "chooseOpeningFolder":
+      choosingOpeningFolder = true
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+      present(picker, from: presenter, result: result)
+    case "openWordOrPdf", "chooseWordOriginal", "chooseOriginalDocument":
+      guard let word = UTType("org.openxmlformats.wordprocessingml.document") else {
+        result(FlutterError(code: "journal_word_type_unavailable", message: "Could not open the Word and PDF picker.", details: nil))
+        return
+      }
+      choosingWordOriginal = call.method != "openWordOrPdf"
+      let ext = (call.arguments as? [String: Any])?["extension"] as? String
+      let types: [UTType]
+      if call.method == "chooseWordOriginal" || ext == "docx" {
+        types = [word]
+      } else if ext == "pdf" {
+        types = [.pdf]
+      } else if ext == "html" || ext == "htm" {
+        types = [.html]
+      } else if ext == "rtf" {
+        types = [.rtf]
+      } else if ext == "txt" {
+        types = [.plainText]
+      } else {
+        types = [word, .pdf, .html, .rtf, .plainText]
+      }
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: false)
+      present(picker, from: presenter, result: result)
+    case "replaceOriginalDocument":
+      replaceOriginalDocument(call.arguments, result: result)
+    case "saveBackupArchive":
+      guard let file = validatedBackupExportSource(call.arguments) else {
+        result(FlutterError(code: "backup_invalid_export", message: "Could not prepare the backup ZIP.", details: nil))
+        return
+      }
+      backupExportSource = file
+      let picker = UIDocumentPickerViewController(url: file, in: .moveToService)
+      present(picker, from: presenter, result: result, useJournalLocation: false)
+    case "save", "saveDocument":
+      guard let args = call.arguments as? [String: Any],
+            let name = args["name"] as? String,
+            let bytes = args["bytes"] as? FlutterStandardTypedData,
+            !name.isEmpty, name == (name as NSString).lastPathComponent,
+            name != ".", name != ".." else {
+        result(FlutterError(code: "journal_invalid_export", message: "Could not prepare the document copy.", details: nil))
+        return
+      }
+      let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+      let file = directory.appendingPathComponent(name)
+      do {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        try bytes.data.write(to: file, options: .atomic)
+      } catch {
+        try? FileManager.default.removeItem(at: directory)
+        result(FlutterError(code: "journal_export_failed", message: "Could not prepare the document copy.", details: nil))
+        return
+      }
+      exportFile = file
+      exportDocumentBytes = call.method == "saveDocument" ? bytes.data : nil
+      // Only the explicitly chosen Create action uses a staged transfer.
+      // Replacing a file uses an open-in-place picker and a coordinated write.
+      let picker: UIDocumentPickerViewController
+      if call.method == "saveDocument" {
+        // Explicit move mode also supports older third-party provider extensions.
+        picker = UIDocumentPickerViewController(url: file, in: .moveToService)
+      } else {
+        picker = UIDocumentPickerViewController(forExporting: [file], asCopy: false)
+      }
+      present(picker, from: presenter, result: result)
+    case "preview":
+      guard let path = call.arguments as? String else {
+        result(FlutterError(code: "journal_invalid_file", message: "Could not read the selected file.", details: nil))
+        return
+      }
+      let file = URL(fileURLWithPath: path)
+      guard QLPreviewController.canPreview(file as NSURL) else {
+        result(FlutterError(code: "journal_preview_unavailable", message: "iOS cannot preview this file type.", details: nil))
+        return
+      }
+      previewURL = file
+      let preview = QLPreviewController()
+      preview.dataSource = self
+      presenter.present(preview, animated: true) { result(nil) }
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func validatedBackupExportSource(_ argument: Any?) -> URL? {
+    guard let path = argument as? String, path.hasPrefix("/") else { return nil }
+    let manager = FileManager.default
+    let privateRoots = [manager.temporaryDirectory] +
+      manager.urls(for: .cachesDirectory, in: .userDomainMask)
+    let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+    let directory = file.deletingLastPathComponent()
+    let parent = directory.deletingLastPathComponent().path
+    guard privateRoots.contains(where: { $0.resolvingSymlinksInPath().path == parent }),
+          directory.lastPathComponent.hasPrefix("studybible_backup_export_"),
+          file.lastPathComponent.hasPrefix("BiblicalHeritage_Backup_"),
+          file.pathExtension == "zip",
+          let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+          values.isRegularFile == true, (values.fileSize ?? 0) > 0 else {
+      return nil
+    }
+    return file
+  }
+
+  private func present(_ picker: UIDocumentPickerViewController, from presenter: UIViewController,
+                       result: @escaping FlutterResult, useJournalLocation: Bool = true) {
+    pickerResult = result
+    activePicker = picker
+    if useJournalLocation { restoreOpeningLocation(for: picker) }
+    picker.shouldShowFileExtensions = true
+    picker.delegate = self
+    picker.presentationController?.delegate = self
+    presenter.present(picker, animated: true)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard controller === activePicker else { return }
+    activePicker = nil
+    if let source = backupExportSource {
+      guard let destination = urls.first, destination.isFileURL,
+            !destination.resolvingSymlinksInPath().path.hasPrefix(
+              source.deletingLastPathComponent().path + "/"
+            ) else {
+        finishPicker(FlutterError(
+          code: "backup_export_failed", message: "Files did not return a backup destination.", details: nil
+        ))
+        return
+      }
+      // The picker provides a receipt even for destinations the app cannot read.
+      finishPicker(destination.path)
+      return
+    }
+    guard exportFile != nil else {
+      guard let selection = urls.first else {
+        finishPicker(nil)
+        return
+      }
+      if choosingOpeningFolder {
+        let scoped = selection.startAccessingSecurityScopedResource()
+        defer { if scoped { selection.stopAccessingSecurityScopedResource() } }
+        do {
+          try rememberOpeningLocation(selection, isFolder: true)
+          finishPicker(selection.lastPathComponent)
+        } catch {
+          finishPicker(FlutterError(code: "journal_folder_unavailable",
+                                    message: "Files could not remember this folder. Try selecting it again.",
+                                    details: nil))
+        }
+      } else {
+        copyJournalImport(selection)
+      }
+      return
+    }
+    guard let destination = urls.first else {
+      finishPicker(FlutterError(
+        code: "journal_export_failed",
+        message: "Files did not return a saved document. Your edits are still in Journal.",
+        details: nil
+      ))
+      return
+    }
+    let scoped = destination.startAccessingSecurityScopedResource()
+    defer { if scoped { destination.stopAccessingSecurityScopedResource() } }
+    // Some providers return only a transfer URL. Preserve our previous browsing
+    // location until an actual document has been opened and verified.
+    if exportDocumentBytes == nil { try? rememberOpeningLocation(destination, isFolder: false) }
+    // The delegate reports a completed Files operation. Providers can grant
+    // export-only access, so attempting to read the copy back can falsely
+    // report failure even after OneDrive has accepted and synced the file.
+    if let bytes = exportDocumentBytes {
+      // Keep the grant alive until UIDocument has opened and registered as a
+      // file presenter. Some providers finish materializing the moved file
+      // after the picker delegate returns.
+      let retained = destination.startAccessingSecurityScopedResource()
+      if retained { savedDocumentScope = destination }
+      NSLog("Journal move receipt: mode=%ld scoped=%d", controller.documentPickerMode.rawValue, retained)
+      let openMovedDocument = { [self] in
+        finishMovedDocument(destination, expectedBytes: bytes)
+      }
+      if controller.isBeingDismissed, let transition = controller.transitionCoordinator,
+         transition.animate(alongsideTransition: nil, completion: { _ in openMovedDocument() }) {
+        return
+      }
+      if controller.presentingViewController != nil {
+        controller.dismiss(animated: true, completion: openMovedDocument)
+      } else {
+        openMovedDocument()
+      }
+    } else {
+      finishPicker(true)
+    }
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    guard controller === activePicker else { return }
+    finishPicker(nil)
+  }
+
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    guard presentationController.presentedViewController === activePicker else { return }
+    finishPicker(nil)
+  }
+
+  private func rememberOpeningLocation(_ url: URL, isFolder: Bool) throws {
+    // Preserve the folder grant when the user opens another file in that folder.
+    if !isFolder, let previous = openingLocation(), previous.isFolder,
+       previous.url.standardizedFileURL.path == url.deletingLastPathComponent().standardizedFileURL.path {
+      return
+    }
+    let bookmark = try url.bookmarkData(options: .minimalBookmark,
+                                       includingResourceValuesForKeys: nil, relativeTo: nil)
+    UserDefaults.standard.set(["bookmark": bookmark, "isFolder": isFolder], forKey: openingLocationKey)
+  }
+
+  private func openingLocation() -> (url: URL, isFolder: Bool)? {
+    guard let location = UserDefaults.standard.dictionary(forKey: openingLocationKey),
+          let bookmark = location["bookmark"] as? Data else { return nil }
+    var stale = false
+    guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI],
+                            relativeTo: nil, bookmarkDataIsStale: &stale), !stale else { return nil }
+    return (url, location["isFolder"] as? Bool == true)
+  }
+
+  private func restoreOpeningLocation(for picker: UIDocumentPickerViewController) {
+    guard let location = openingLocation() else { return }
+    if location.url.startAccessingSecurityScopedResource() {
+      pickerLocationScope = location.url
+    }
+    picker.directoryURL = location.isFolder ? location.url : location.url.deletingLastPathComponent()
+  }
+
+  private func copyJournalImport(_ selection: URL) {
+    let scoped = selection.startAccessingSecurityScopedResource()
+    let originalOnly = choosingWordOriginal
+    DispatchQueue.global(qos: .userInitiated).async {
+      defer { if scoped { selection.stopAccessingSecurityScopedResource() } }
+      let manager = FileManager.default
+      let directory = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+      let destination = directory.appendingPathComponent(selection.lastPathComponent)
+      var coordinationError: NSError?
+      var copied = false
+      var original: [String: String]?
+      NSFileCoordinator().coordinate(readingItemAt: selection, options: [], error: &coordinationError) { source in
+        do {
+          if (["docx", "html", "htm", "rtf", "txt"].contains(selection.pathExtension.lowercased()) ||
+              (originalOnly && selection.pathExtension.lowercased() == "pdf")),
+             let bytes = try? Self.readOriginalBytes(source) {
+            original = Self.documentReference(selection, bytes: bytes)
+          }
+          if !originalOnly {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: false)
+            try manager.copyItem(at: source, to: destination)
+          }
+          copied = !originalOnly || original != nil
+        } catch {
+          try? manager.removeItem(at: directory)
+        }
+      }
+      guard copied, coordinationError == nil else {
+        try? manager.removeItem(at: directory)
+        DispatchQueue.main.async {
+          self.finishPicker(FlutterError(code: "journal_open_failed",
+                                         message: "Files could not open this document. Try selecting it again.",
+                                         details: nil))
+        }
+        return
+      }
+      try? self.rememberOpeningLocation(selection, isFolder: false)
+      DispatchQueue.main.async {
+        if originalOnly {
+          self.finishPicker(original)
+        } else {
+          if let oldCopy = self.importCopyDirectory { try? manager.removeItem(at: oldCopy) }
+          self.importCopyDirectory = directory
+          var payload: [String: Any] = ["path": destination.path]
+          if let original = original { payload["original"] = original }
+          self.finishPicker(payload)
+        }
+      }
+    }
+  }
+
+  private static func readOriginalBytes(_ url: URL) throws -> Data {
+    let limit = url.pathExtension.lowercased() == "pdf" ? maxPdfBytes : maxWordBytes
+    let metadata = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+    guard metadata.isRegularFile == true, (metadata.fileSize ?? 0) <= limit else {
+      throw CocoaError(.fileReadUnknown)
+    }
+    let input = try FileHandle(forReadingFrom: url)
+    defer { try? input.close() }
+    let bytes = try input.read(upToCount: limit + 1) ?? Data()
+    guard !bytes.isEmpty, bytes.count <= limit else { throw CocoaError(.fileReadUnknown) }
+    return bytes
+  }
+
+  private static func wordFingerprint(_ bytes: Data) -> String {
+    Data(SHA256.hash(data: bytes)).base64EncodedString()
+  }
+
+  private static func documentReference(_ url: URL, bytes: Data) -> [String: String]? {
+    // iOS includes the picker grant implicitly; the macOS-only
+    // .withSecurityScope option is unavailable here.
+    let bookmarkOptions: [URL.BookmarkCreationOptions] = [[], .minimalBookmark]
+    for options in bookmarkOptions {
+      do {
+        let bookmark = try url.bookmarkData(options: options,
+          includingResourceValuesForKeys: nil, relativeTo: nil)
+        return ["bookmark": bookmark.base64EncodedString(), "name": url.lastPathComponent,
+          "fingerprint": wordFingerprint(bytes)]
+      } catch {
+        let error = error as NSError
+        NSLog("Journal file bookmark failed: %@ %ld", error.domain, error.code)
+      }
+    }
+    return nil
+  }
+
+  private func finishMovedDocument(_ destination: URL, expectedBytes: Data) {
+    // The provider acknowledged the transfer. If it supplied no reusable
+    // grant, return a receipt that lets Journal reconnect without uploading again.
+    let receipt: [String: Any] = ["saved": true, "pending": [
+      "name": exportFile?.lastPathComponent ?? destination.lastPathComponent,
+      "fingerprint": Self.wordFingerprint(expectedBytes),
+      "needsSelection": true
+    ]]
+    let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
+    if destination.resolvingSymlinksInPath().path.hasPrefix(temp + "/") ||
+       destination.pathExtension.lowercased() != exportFile?.pathExtension.lowercased() {
+      finishPicker(receipt)
+      return
+    }
+    let document = JournalManagedDocument(fileURL: destination)
+    savedDocument = document
+    document.open { [self] opened in
+      NSLog("Journal moved document opened=%d bytesMatch=%d", opened, document.bytes == expectedBytes)
+      guard opened else {
+        NSLog("Journal moved document was not opened")
+        savedDocument = nil
+        finishPicker(receipt)
+        return
+      }
+      var saved = receipt
+      if opened, document.bytes == expectedBytes,
+         let original = Self.documentReference(document.fileURL, bytes: document.bytes) {
+        saved["original"] = original
+        try? rememberOpeningLocation(document.fileURL, isFolder: false)
+      }
+      document.close { [self] _ in
+        savedDocument = nil
+        finishPicker(saved)
+      }
+    }
+  }
+
+  private func replaceOriginalDocument(_ arguments: Any?, result: @escaping FlutterResult) {
+    let unavailable = FlutterError(
+      code: "journal_original_unavailable",
+      message: "Files could not update the original. Your edits are still in Journal. Use Save As or select the original again.",
+      details: nil
+    )
+    guard let args = arguments as? [String: Any],
+          let original = args["original"] as? [String: String],
+          let encoded = original["bookmark"], let bookmark = Data(base64Encoded: encoded),
+          let fingerprint = original["fingerprint"], let name = original["name"],
+          let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
+          !bytes.isEmpty,
+          bytes.count <= ((name as NSString).pathExtension.lowercased() == "pdf"
+            ? Self.maxPdfBytes : Self.maxWordBytes) else {
+      result(unavailable)
+      return
+    }
+    pickerResult = result
+    wordImportQueue.async {
+      var stale = false
+      guard let url = try? URL(resolvingBookmarkData: bookmark,
+                               options: [.withoutUI, .withoutImplicitStartAccessing],
+                               relativeTo: nil, bookmarkDataIsStale: &stale),
+            ["docx", "pdf", "html", "htm", "rtf", "txt"].contains(url.pathExtension.lowercased()),
+            url.lastPathComponent == name else {
+        DispatchQueue.main.async { self.finishPicker(unavailable) }
+        return
+      }
+      let scoped = url.startAccessingSecurityScopedResource()
+      defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+      var error: NSError?
+      var updated: [String: String]?
+      var conflict = false
+      // Check and write in one coordinated access so a newer edit is not
+      // silently overwritten. Use the same selected document, never a new file.
+      NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &error) { target in
+        do {
+          let current = try Self.readOriginalBytes(target)
+          guard Self.wordFingerprint(current) == fingerprint else {
+            conflict = true
+            return
+          }
+          // Resolve a refreshed bookmark before writing, if the provider can supply one.
+          var next = Self.documentReference(url, bytes: bytes) ?? original
+          next["fingerprint"] = Self.wordFingerprint(bytes)
+          if current != bytes {
+            try bytes.write(to: target, options: .atomic)
+          }
+          updated = next
+        } catch {
+          // The Journal draft remains available if the provider denies the update.
+        }
+      }
+      let value: Any
+      if let updated = updated, error == nil {
+        value = updated
+      } else if conflict {
+        value = FlutterError(code: "journal_original_changed",
+                             message: "The original changed since you opened or saved it. Open the latest file or save your edits as a separate copy.",
+                             details: nil)
+      } else {
+        value = unavailable
+      }
+      DispatchQueue.main.async { self.finishPicker(value) }
+    }
+  }
+
+  private func finishPicker(_ value: Any?) {
+    let result = pickerResult
+    pickerResult = nil
+    activePicker = nil
+    choosingOpeningFolder = false
+    choosingWordOriginal = false
+    backupExportSource = nil
+    exportDocumentBytes = nil
+    savedDocumentScope?.stopAccessingSecurityScopedResource()
+    savedDocumentScope = nil
+    pickerLocationScope?.stopAccessingSecurityScopedResource()
+    pickerLocationScope = nil
+    if let file = exportFile {
+      exportFile = nil
+      try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+    result?(value)
+  }
+
+  func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+             options connectionOptions: UIScene.ConnectionOptions?) -> Bool {
+    return openWordDocuments(connectionOptions?.urlContexts ?? [])
+  }
+
+  func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) -> Bool {
+    return openWordDocuments(contexts)
+  }
+
+  private func openWordDocuments(_ contexts: Set<UIOpenURLContext>) -> Bool {
+    let documents = contexts.filter {
+      $0.url.isFileURL && ["docx", "html", "htm"].contains($0.url.pathExtension.lowercased())
+    }
+    for context in documents {
+      let document = context.url
+      let inPlace = context.options.openInPlace
+      let scoped = document.startAccessingSecurityScopedResource()
+      wordImportQueue.async {
+        defer { if scoped { document.stopAccessingSecurityScopedResource() } }
+        let event = self.readWordDocument(document, inPlace: inPlace)
+        DispatchQueue.main.async {
+          if let sink = self.wordImportSink {
+            sink(event)
+          } else {
+            self.pendingWordImports.append(event)
+          }
+        }
+      }
+    }
+    return !documents.isEmpty
+  }
+
+  private func readWordDocument(_ document: URL, inPlace: Bool) -> [String: Any] {
+    // Keep this bound consistent with JournalWordFile.maxBytes in Dart.
+    let maxBytes = 20 * 1024 * 1024
+    var coordinationError: NSError?
+    var event: [String: Any] = ["error": "Could not read the document. Try opening it again."]
+    NSFileCoordinator().coordinate(readingItemAt: document, options: [], error: &coordinationError) { url in
+      do {
+        let metadata = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard metadata.isRegularFile == true else { return }
+        if let size = metadata.fileSize, size > maxBytes {
+          event = ["error": "This document is too large to open."]
+          return
+        }
+        let input = try FileHandle(forReadingFrom: url)
+        defer { try? input.close() }
+        let bytes = try input.read(upToCount: maxBytes + 1) ?? Data()
+        if bytes.count > maxBytes {
+          event = ["error": "This document is too large to open."]
+        } else if !bytes.isEmpty {
+          event = ["title": document.deletingPathExtension().lastPathComponent,
+                   "extension": document.pathExtension.lowercased(),
+                   "bytes": FlutterStandardTypedData(bytes: bytes)]
+          if inPlace, let original = Self.documentReference(document, bytes: bytes) {
+            event["original"] = original
+          }
+        }
+      } catch {
+        // Keep the read error above if the provider cannot supply the file.
+      }
+    }
+    return event
+  }
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    wordImportSink = events
+    let queued = pendingWordImports
+    pendingWordImports.removeAll()
+    for event in queued { events(event) }
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    wordImportSink = nil
+    return nil
+  }
+
+  func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+    return previewURL == nil ? 0 : 1
+  }
+
+  func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+    return (previewURL ?? FileManager.default.temporaryDirectory) as NSURL
   }
 }
 

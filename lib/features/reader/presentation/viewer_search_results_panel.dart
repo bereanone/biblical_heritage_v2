@@ -25,6 +25,7 @@ class ViewerSearchResultsPanel extends StatefulWidget {
     this.scrollRequestToken,
     required this.onSelectResult,
     this.onQuickApplyResult,
+    this.resultActions,
     required this.onLoadMore,
   });
 
@@ -43,6 +44,7 @@ class ViewerSearchResultsPanel extends StatefulWidget {
   final int? scrollRequestToken;
   final void Function(PassageSearchResult result, int index) onSelectResult;
   final Future<void> Function(PassageSearchResult result)? onQuickApplyResult;
+  final Widget Function(PassageSearchResult result)? resultActions;
   final VoidCallback onLoadMore;
 
   @override
@@ -255,6 +257,7 @@ class _ViewerSearchResultsPanelState extends State<ViewerSearchResultsPanel> {
                     ? 'Add to ${widget.currentTag}'
                     : 'Choose a #tag';
                 final isSelected = widget.selectedIndex == index;
+                final actions = widget.resultActions?.call(result);
                 return ListTile(
                   dense: true,
                   minLeadingWidth: 40,
@@ -279,10 +282,16 @@ class _ViewerSearchResultsPanelState extends State<ViewerSearchResultsPanel> {
                     '${result.bookName} ${result.chapter}:${result.verse}',
                     style: widget.titleStyle,
                   ),
-                  subtitle: _HighlightedResultText(
-                    text: result.text,
-                    baseStyle: widget.bodyStyle,
-                    highlightTerms: widget.highlightTerms,
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _HighlightedResultText(
+                        text: result.text,
+                        baseStyle: widget.bodyStyle,
+                        highlightTerms: widget.highlightTerms,
+                      ),
+                      ?actions,
+                    ],
                   ),
                   onTap: () => widget.onSelectResult(result, index),
                 );

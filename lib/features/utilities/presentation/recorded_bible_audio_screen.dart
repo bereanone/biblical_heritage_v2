@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/audio/narration_media_session.dart';
 import '../../../core/database/study_bible_database.dart';
+import '../../../core/bootstrap/publisher_content.dart';
 
 class RecordedBibleAudioScreen extends StatefulWidget {
   const RecordedBibleAudioScreen({
@@ -353,7 +354,7 @@ class _RecordedBibleAudioScreenState extends State<RecordedBibleAudioScreen> {
     for (final assetPath in _testChapterAssets) {
       final destination = File('${dir.path}/${assetPath.split('/').last}');
       if (await destination.exists()) continue;
-      final bytes = await rootBundle.load(assetPath);
+      final bytes = await PublisherContent.instance.load(assetPath);
       final temporary = File('${destination.path}.importing');
       await temporary.writeAsBytes(
         bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),

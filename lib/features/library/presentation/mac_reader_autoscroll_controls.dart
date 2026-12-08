@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/theme/reader_toolbar_badge.dart';
 import 'mac_reader_autoscroll_controller.dart';
 import 'reader_tilt_preferences.dart';
 
@@ -99,22 +100,25 @@ class MacReaderAutoScrollButton extends StatelessWidget {
     required this.onPressed,
     required this.onLongPress,
     this.enabled = true,
+    this.roundedBadge = false,
   });
 
   final MacReaderAutoScrollController controller;
   final VoidCallback onPressed;
   final VoidCallback onLongPress;
   final bool enabled;
+  final bool roundedBadge;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
       final colors = Theme.of(context).colorScheme;
+      final active = controller.isSilentAutoscrollActive;
       return Semantics(
         button: true,
-        selected: controller.isActive,
-        label: controller.statusLabel,
+        selected: active,
+        label: active ? controller.statusLabel : 'Autoscroll stopped',
         hint: 'Click to start or stop. Long press for Autoscroll settings.',
         child: Tooltip(
           message: 'Autoscroll',
@@ -124,10 +128,18 @@ class MacReaderAutoScrollButton extends StatelessWidget {
               key: const ValueKey('mac-autoscroll-button'),
               onPressed: enabled ? onPressed : null,
               style: IconButton.styleFrom(
-                backgroundColor: controller.isActive ? colors.primary : null,
-                foregroundColor: controller.isActive ? colors.onPrimary : null,
+                backgroundColor: active && !roundedBadge
+                    ? colors.primary
+                    : null,
+                foregroundColor: active ? colors.onPrimary : null,
               ),
-              icon: const Icon(Icons.swap_vert),
+              icon: roundedBadge
+                  ? ReaderToolbarBadge(
+                      active: active,
+                      enabled: enabled,
+                      child: const Icon(Icons.swap_vert),
+                    )
+                  : const Icon(Icons.swap_vert),
             ),
           ),
         ),

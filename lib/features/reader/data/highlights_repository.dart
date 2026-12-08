@@ -56,7 +56,8 @@ class HighlightsRepository {
     for (final verseRef in verseRefs) {
       batch.delete(
         'highlights',
-        where: 'verse_ref = ? AND start_token IS NULL AND end_token IS NULL',
+        where:
+            'verse_ref = ? AND deleted_at IS NULL AND start_token IS NULL AND end_token IS NULL',
         whereArgs: [verseRef],
       );
       batch.insert('highlights', {
@@ -80,7 +81,8 @@ class HighlightsRepository {
       if (item.startToken == null || item.endToken == null) {
         batch.delete(
           'highlights',
-          where: 'verse_ref = ? AND start_token IS NULL AND end_token IS NULL',
+          where:
+              'verse_ref = ? AND deleted_at IS NULL AND start_token IS NULL AND end_token IS NULL',
           whereArgs: [item.verseRef],
         );
         continue;
@@ -88,7 +90,7 @@ class HighlightsRepository {
       batch.delete(
         'highlights',
         where:
-            'verse_ref = ? AND start_token IS NOT NULL AND end_token IS NOT NULL AND ((? IS NOT NULL AND start_word IS NOT NULL AND start_word <= ? AND end_word >= ?) OR ((? IS NULL OR start_word IS NULL) AND start_token <= ? AND end_token >= ?))',
+            'verse_ref = ? AND deleted_at IS NULL AND start_token IS NOT NULL AND end_token IS NOT NULL AND ((? IS NOT NULL AND start_word IS NOT NULL AND start_word <= ? AND end_word >= ?) OR ((? IS NULL OR start_word IS NULL) AND start_token <= ? AND end_token >= ?))',
         whereArgs: [
           item.verseRef,
           item.startWord,
@@ -111,6 +113,38 @@ class HighlightsRepository {
     await batch.commit(noResult: true);
   }
 
+  Future<int> moveReviewHighlights({
+    required String verseRef,
+    required int fromGroup,
+    required int toGroup,
+  }) async {
+    final db = await UserDatabase.instance.database;
+    return db.update(
+      'highlights',
+      {'group_id': toGroup},
+      where:
+          'verse_ref = ? COLLATE NOCASE AND group_id = ? AND deleted_at IS NULL',
+      whereArgs: [verseRef, fromGroup],
+    );
+  }
+
+  Future<int> setReviewHighlightsTrash({
+    required String verseRef,
+    required int groupId,
+    required String stamp,
+    bool restore = false,
+  }) async {
+    final db = await UserDatabase.instance.database;
+    return db.update(
+      'highlights',
+      {'deleted_at': restore ? null : stamp},
+      where:
+          'verse_ref = ? COLLATE NOCASE AND group_id = ? AND '
+          'deleted_at ${restore ? '= ?' : 'IS NULL'}',
+      whereArgs: [verseRef, groupId, if (restore) stamp],
+    );
+  }
+
   Future<void> removeHighlight(String verseRef) async {
     await removeHighlightsForVerseRefs([verseRef]);
   }
@@ -122,7 +156,8 @@ class HighlightsRepository {
     for (final verseRef in verseRefs) {
       batch.delete(
         'highlights',
-        where: 'verse_ref = ? AND start_token IS NULL AND end_token IS NULL',
+        where:
+            'verse_ref = ? AND deleted_at IS NULL AND start_token IS NULL AND end_token IS NULL',
         whereArgs: [verseRef],
       );
     }
@@ -140,6 +175,7 @@ class HighlightsRepository {
       FROM highlights h
       JOIN highlight_groups g ON g.id = h.group_id
       WHERE h.verse_ref IN ($placeholders)
+        AND h.deleted_at IS NULL
         AND h.start_token IS NULL
         AND h.end_token IS NULL
       ORDER BY h.id ASC
@@ -171,6 +207,7 @@ class HighlightsRepository {
       FROM highlights h
       JOIN highlight_groups g ON g.id = h.group_id
       WHERE h.verse_ref IN ($placeholders)
+        AND h.deleted_at IS NULL
         AND h.start_token IS NOT NULL
         AND h.end_token IS NOT NULL
       ORDER BY h.id ASC
@@ -210,7 +247,8 @@ class HighlightsRepository {
       if (item.startToken == null || item.endToken == null) {
         batch.delete(
           'highlights',
-          where: 'verse_ref = ? AND start_token IS NULL AND end_token IS NULL',
+          where:
+              'verse_ref = ? AND deleted_at IS NULL AND start_token IS NULL AND end_token IS NULL',
           whereArgs: [item.verseRef],
         );
         continue;
@@ -218,7 +256,7 @@ class HighlightsRepository {
       batch.delete(
         'highlights',
         where:
-            'verse_ref = ? AND start_token IS NOT NULL AND end_token IS NOT NULL AND ((? IS NOT NULL AND start_word IS NOT NULL AND start_word <= ? AND end_word >= ?) OR ((? IS NULL OR start_word IS NULL) AND start_token <= ? AND end_token >= ?))',
+            'verse_ref = ? AND deleted_at IS NULL AND start_token IS NOT NULL AND end_token IS NOT NULL AND ((? IS NOT NULL AND start_word IS NOT NULL AND start_word <= ? AND end_word >= ?) OR ((? IS NULL OR start_word IS NULL) AND start_token <= ? AND end_token >= ?))',
         whereArgs: [
           item.verseRef,
           item.startWord,

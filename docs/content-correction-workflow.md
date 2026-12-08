@@ -109,3 +109,81 @@ Play and Speed, including prerecorded playback. Text selection, chapter changes,
 stale callbacks, repeat actions, and Watch commands must not turn Audio back on.
 Turning Audio On restores paused controls without starting speech. Silent
 autoscrolling remains available independently of the audio preference.
+
+## Default book timing and saved narration
+
+Every shipped recorded book must include acoustic word anchors for its exact
+recording and source paragraphs. Word timings are enabled automatically; there
+is no opt-in setting. Play from here uses the selected word when verified,
+otherwise the nearest reliable earlier word, then the paragraph or chapter
+opening. Never estimate a word seek from paragraph percentage or jump forward.
+Preserve narration bytes, pace, loudness, text, reference codes and user data.
+Map source words across equivalent whitespace, poetry and printed page markers.
+Only apply supplements after exact recording and cue-fingerprint validation;
+an incomplete or unrelated supplement must leave existing playback usable.
+
+The app plays saved audio on every platform. Whole-book synthesis is disabled,
+including cache-miss, scrolling and remote-command fallbacks. Only a user note
+save may request speech creation. Cache note chunks durably and reuse them for
+normal playback, speed changes and loops; opening a presentation or encountering
+a missing note recording must never start a synthesis job. Old notes without a
+saved recording need save-time preparation, not on-demand playback synthesis.
+
+## EGW narration voice
+
+Ellen G. White books use the approved SC3 voice for all audible text, including
+Bible quotations, Bible references, headings, and source dates. Never switch these
+passages to the Bible narrator. A voice label alone does not prove perceptual
+consistency: retain the actual conditioning-recording digest and generation
+provenance, and treat any listener-reported voice drift as a rejected take.
+Preserve printed text and clickable citation links when changing speech input.
+
+
+## Acceptance for every recorded book
+
+Apply the established corrections to every Top Shelf title through the shared
+reader and narration preparation paths. Validate the actual saved recording;
+changing speech preparation does not repair an existing audio file.
+
+- Expand source dates into full month names and natural day/year wording.
+  October and November must never be spoken as phonetic abbreviations.
+- Expand every Bible citation, including subsequent chapters, verse lists and
+  ranges, with full book names and the words chapter, verse/verses and through.
+  Preserve the printed text, clickable links and verified paginated ref codes.
+- Keep each approved narrator throughout that author's text, Bible quotations,
+  headings and references. Preserve the two approved author voices in Lessons
+  on Faith; use SC3 throughout EGW books and Baritone1 throughout Cross.
+- Align word anchors to the final encoded recording. Play from here starts at
+  the reliable selected word or nearest reliable earlier word/sentence, with
+  the paragraph or chapter opening as the final fallback. Never skip forward.
+- Preserve natural delivery, complete word boundaries and matched volume at
+  every repair join. Keep the approved question/answer rhythm where applicable.
+- Clear stale playback errors after successful playback or navigation; titles
+  and author blocks fall back to their recorded chapter opening.
+- Cover the installed Mac, iPhone, iPad and Android paths and the applicable
+  Watch/phone controls. Preserve personal data and update corrected packages
+  in place. Recheck publication gates after any audio replacement.
+
+Automated recognition differences are review leads, not confirmed speech errors.
+Resolve them against the exact source and audio; do not silently waive flags or
+rewrite historical text to match an inaccurate recording. Keep installed human
+acceptance separate from source, build, package and automated-check evidence.
+
+
+## Published references and verified continuations
+
+Keep every established published reference code unchanged. When a scan-verified
+continuation is typeset as a separate heading or text block without its own
+published paragraph number, attach a StudyBible continuation locator to its
+published parent: for example, `WOR 101.1.1` extends `WOR 101.1`. Record
+`reference_origin: studybible_continuation`, the published parent, and the
+continuation index separately; never present the extension as publisher-assigned.
+Use the existing Show/Hide Ref Codes setting and omit these locators from speech.
+Do not increment later paragraph numbers, merge source blocks, change stable
+identities, alter selection offsets, or shift existing audio timing.
+
+Only apply continuation metadata and restored typography to verified source
+editions and passages. Preserve centered continuation headings and bold run-in
+headings as printed; a run-in heading remains part of its original paragraph.
+The verified Chapter 6 continuation “Union with Christ” is distinct from the
+Chapter 7 article with the same title.

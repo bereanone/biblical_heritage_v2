@@ -20,8 +20,16 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.pow
 
+internal interface BibleBackgroundPlayback {
+    fun start()
+    fun stop()
+}
+
 /** Plays the same saved Qwen chapters and announcement cues used by the iPhone reader. */
-class RecordedBibleAudioBridge(engine: FlutterEngine) {
+internal class RecordedBibleAudioBridge(
+    engine: FlutterEngine,
+    private val backgroundPlayback: BibleBackgroundPlayback? = null,
+) {
     private data class CueEvent(val milliseconds: Int, val paths: List<String>)
 
     private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "studybible/recorded_audio")
@@ -76,6 +84,14 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
     }
     private var loopStartMs: Int? = null
     private var loopEndMs: Int? = null
+    private val stopIdleBackgroundPlayback = Runnable { backgroundPlayback?.stop() }
+
+    private fun keepBackgroundDuringChapterChange() {
+        // The next chapter is resolved on the Flutter side while the screen
+        // may be locked. Keep the current foreground service until it is ready.
+        handler.removeCallbacks(stopIdleBackgroundPlayback)
+        handler.postDelayed(stopIdleBackgroundPlayback, 30_000L)
+    }
 
     // A device must acknowledge a seek before we can safely resume Scripture.
     // Never guess the verse position if that callback is lost or stalls.
@@ -211,7 +227,7 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
     }
 
     private fun load(path: String) {
-        stop()
+        stop(endBackgroundPlayback = false)
         val player = playerFor(path)
         loadedRecordingName = File(path).name
         loadedRecordingBytes = File(path).length()
@@ -228,6 +244,7 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
                 } else {
                     reading = false
                     handler.removeCallbacks(tick)
+                    keepBackgroundDuringChapterChange()
                     channel.invokeMethod("complete", null)
                 }
             }
@@ -271,6 +288,8 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
     private fun play(announceAtStart: Boolean) {
         val player = chapterPlayer ?: error("No recording loaded")
         if (reading) return
+        backgroundPlayback?.start()
+        handler.removeCallbacks(stopIdleBackgroundPlayback)
         reading = true
         trace("play announce=$announceAtStart pendingSeek=$pendingSeekMs")
         val position = pendingSeekMs ?: player.currentPosition
@@ -310,18 +329,27 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
         }
     }
 
-    private fun pause() {
+    private fun pause(endBackgroundPlayback: Boolean = true) {
         trace("pause")
         reading = false
         ++generation
         handler.removeCallbacks(seekTimeout)
         handler.removeCallbacks(tick)
-        releaseCue()
-        chapterPlayer?.let { if (it.isPlaying) it.pause() }
+        try {
+            releaseCue()
+            chapterPlayer?.let { if (it.isPlaying) it.pause() }
+        } finally {
+            if (endBackgroundPlayback) {
+                handler.removeCallbacks(stopIdleBackgroundPlayback)
+                backgroundPlayback?.stop()
+            } else {
+                keepBackgroundDuringChapterChange()
+            }
+        }
     }
 
-    private fun stop() {
-        pause()
+    private fun stop(endBackgroundPlayback: Boolean = true) {
+        pause(endBackgroundPlayback)
         chapterPlayer?.release()
         chapterPlayer = null
         pendingSeekMs = null
@@ -330,6 +358,11 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
         nextEvent = 0
         loopStartMs = null
         loopEndMs = null
+    }
+
+    fun close() {
+        channel.setMethodCallHandler(null)
+        stop()
     }
 
     private fun seek(milliseconds: Double) {
@@ -450,6 +483,8 @@ class RecordedBibleAudioBridge(engine: FlutterEngine) {
         ++generation
         handler.removeCallbacks(seekTimeout)
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(stopIdleBackgroundPlayback)
+        backgroundPlayback?.stop()
         // A decoder error can also make cleanup throw. Invalidate callbacks
         // first, attempt each cleanup independently, and retain the real error.
         val cue = cuePlayer

@@ -8,11 +8,39 @@ func remapLibraryAudioPosition(_ saved: [String: Any], manifest: [String: Any]?)
   guard let manifest, let migration = manifest["timeline_migration"] as? [String: Any],
         let target = migration["to"] as? String else { return saved }
   let version = saved["timeline_version"] as? String ?? ""
+  let variants = migration["tracks_by_from_version"] as? [String: Any]
+  let selectedTracks = variants?[version] ?? migration["tracks"]
   guard version != target, (migration["from_versions"] as? [String] ?? []).contains(version),
         let chapter = saved["chapter"] as? Int, let position = saved["position_ms"] as? NSNumber,
-        let old = (migration["tracks"] as? [[String: Any]])?.first(where: { $0["chapter"] as? Int == chapter }),
+        let old = (selectedTracks as? [[String: Any]])?.first(where: { $0["chapter"] as? Int == chapter }),
         let current = (manifest["tracks"] as? [[String: Any]])?.first(where: { $0["chapter"] as? Int == chapter }) else { return saved }
   let milliseconds = position.doubleValue
+  if let rawEdits = old["exact_time_edits"] {
+    guard let edits = rawEdits as? [[String: Any]], milliseconds >= 0 else { return saved }
+    var shift = 0.0; var previousEnd = -1.0; var intervals: [[Double]] = []
+    for edit in edits {
+      guard let oldStart = edit["old_start_ms"] as? NSNumber,
+            let oldEnd = edit["old_end_ms"] as? NSNumber,
+            let newStart = edit["new_start_ms"] as? NSNumber,
+            let newEnd = edit["new_end_ms"] as? NSNumber else { return saved }
+      let a = oldStart.doubleValue, z = oldEnd.doubleValue
+      let b = newStart.doubleValue, y = newEnd.doubleValue
+      guard a.isFinite, z.isFinite, b.isFinite, y.isFinite,
+            a >= 0, z >= a, a >= previousEnd, b >= 0, y >= b, b == a + shift else { return saved }
+      intervals.append([a,z,b,y]); previousEnd = z; shift = y-z
+    }
+    shift = 0
+    for edit in intervals {
+      if milliseconds < edit[0] { break }
+      if milliseconds < edit[1] {
+        var result = saved; result["position_ms"] = Int(edit[2].rounded()); result["timeline_version"] = target
+        return result
+      }
+      shift = edit[3]-edit[1]
+    }
+    var result = saved; result["position_ms"] = Int((milliseconds+shift).rounded()); result["timeline_version"] = target
+    return result
+  }
   let previous = (old["cues"] as? [[String: Any]] ?? []).last(where: { (($0["start_ms"] as? NSNumber)?.doubleValue ?? .infinity) <= milliseconds })
   var mapped = 0.0
   if let previous {
@@ -42,9 +70,12 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
   private var channel: FlutterMethodChannel?
   private var libraryChannel: FlutterMethodChannel?
   private var libraryMode = false
+  private var libraryReadersReady = false
+  private var readerNavigationRequested = false
   private var bibleState: [String: Any] = [:]
   private var lastStoredBible: [String: Any]?
   private var lastPublishedWatch: [String: Any]?
+  private var watchStateRevision = UserDefaults.standard.integer(forKey: "studybible.watchRemote.revision.v1")
   private lazy var library: WatchLibraryPlayback = {
     let library = WatchLibraryPlayback()
     library.changed = { [weak self] in self?.publishLibraryState() }
@@ -110,20 +141,29 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
       "book": 0, "chapter": 0, "verse": 0, "loop": "off", "lastLoop": "chapter",
       "playing": false, "title": "Open a Bible passage on iPhone",
     ]
-    // Bible is the default on every launch; library positions are kept separately.
-    if state["mode"] as? String == "library" {
-      state = UserDefaults.standard.dictionary(forKey: "studybible.watchRemote.bible.v1") ?? [
+    // Retain the selected mode across a background launch. A process restart
+    // only clears playback ownership, never the user's selected reader.
+    libraryMode = state["mode"] as? String == "library"
+    bibleState = libraryMode
+      ? (UserDefaults.standard.dictionary(forKey: "studybible.watchRemote.bible.v1") ?? [
         "book":0,"chapter":0,"verse":0,"loop":"off","lastLoop":"chapter",
-        "title":"Open a Bible passage on iPhone"]
-    }
-    state["mode"] = "bible"
+        "title":"Open a Bible passage on iPhone"])
+      : state
+    bibleState["mode"] = "bible"
+    bibleState["playing"] = false
+    bibleState["pending"] = false
+    state["mode"] = libraryMode ? "library" : "bible"
     state["playing"] = false // A terminated process cannot still own playback.
     state["pending"] = false
     state["accessAllowed"] = purchaseAccessAllowed
     if purchaseAccessAllowed { state.removeValue(forKey: "error") }
     else { state["error"] = "Open StudyBible on iPhone to unlock access." }
-    bibleState = state
+    if !libraryMode { bibleState = state }
     super.init()
+    if libraryMode {
+      do { try library.refresh(); publishLibraryState() }
+      catch { state["error"] = error.localizedDescription }
+    }
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
@@ -142,7 +182,35 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
         do { try self.library.refresh(); self.publishLibraryState(); result(nil) }
         catch { result(FlutterError(code:"audio_shelf",message:error.localizedDescription,details:nil)) }
       case "readerState":
+        // Flutter installs its pause handler before requesting this snapshot.
+        self.libraryReadersReady = true
         result(self.libraryReaderState())
+      case "readerVisible":
+        guard let args = call.arguments as? [String:Any],
+              let mode = args["mode"] as? String, ["bible","library"].contains(mode) else {
+          result(FlutterError(code:"reader_mode", message:"Unknown reader.", details:nil)); return
+        }
+        // The first visible route during cold startup must not overwrite a
+        // pending Watch destination before the coordinator can display it.
+        if self.readerNavigationRequested && mode != (self.libraryMode ? "library" : "bible") {
+          result(self.libraryReaderState()); return
+        }
+        do {
+          if mode == "library" {
+            try self.library.refresh()
+            if let id = args["bookId"] as? String, !id.isEmpty, id != self.library.bookID {
+              try self.library.perform("libraryBook:" + id)
+            }
+            self.stopNativePlayer(); self.libraryMode = true
+          } else {
+            self.library.pause(); self.library.stopPlayer(); self.libraryMode = false
+            self.state = self.bibleState
+          }
+          self.readerNavigationRequested = false
+          if self.libraryMode { self.publishLibraryState() }
+          else { self.store(self.bibleState); self.publishLibraryReaderState(); self.publishToWatch() }
+          result(self.libraryReaderState())
+        } catch { result(FlutterError(code:"reader_mode", message:error.localizedDescription, details:nil)) }
       case "readerCommand":
         guard self.purchaseAccessAllowed, self.libraryMode,
               let args = call.arguments as? [String: Any],
@@ -159,6 +227,9 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
           } else { try self.library.perform(command) }
           self.publishLibraryState(); result(self.libraryReaderState())
         } catch { result(FlutterError(code:"library_command", message:error.localizedDescription, details:nil)) }
+      case "chapterPronunciations":
+        self.library.setChapterPronunciations(call.arguments as? [String: String] ?? [:])
+        result(nil)
       case "pauseNative":
         if self.library.hasPlayer { self.library.pause(); self.library.stopPlayer() }
         if self.player != nil { self.stopNativePlayer(); self.state["playing"] = false; self.store(self.state) }
@@ -172,7 +243,7 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
       switch call.method {
       case "readerAttached":
         self.readerAttached = true
-        result(self.bibleState.merging(["nativePlayback": !self.libraryMode && self.player != nil]) { _, new in new })
+        result(self.bibleState.merging(["nativePlayback": !self.libraryMode && self.player != nil, "remoteSelection": !self.libraryMode && self.readerNavigationRequested]) { _, new in new })
       case "readerDetached":
         self.readerAttached = false
         result(nil)
@@ -193,11 +264,11 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
         // A cold-started native recording keeps playing until Flutter actually
         // takes over. Merely opening the reader must not cut off the audio.
         let flutterPlaying = incoming["playing"] as? Bool ?? false
-        if self.player != nil && !flutterPlaying {
+        if self.player != nil && (!flutterPlaying || incoming["readerVisible"] as? Bool == false) {
           result(nil)
           return
         }
-        if flutterPlaying {
+        if flutterPlaying && incoming["readerVisible"] as? Bool != false {
           self.libraryMode = false
           if self.library.hasPlayer { self.library.pause(); self.library.stopPlayer() }
           self.stopNativePlayer()
@@ -226,6 +297,8 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
     DispatchQueue.main.async {
       let command = message["command"] as? String ?? ""
       if command == "state" {
+        self.readerNavigationRequested = true
+        self.publishLibraryReaderState()
         replyHandler(self.state)
         return
       }
@@ -245,19 +318,23 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
         return
       }
       if self.readerAttached && self.player == nil, let channel = self.channel {
+        self.readerNavigationRequested = true
         channel.invokeMethod("command", arguments: command) { response in
           if let error = response as? FlutterError {
             replyHandler(self.state.merging(["error": error.message ?? "The iPhone could not complete that command."]) { _, new in new })
           } else if response != nil {
             replyHandler(self.state.merging(["error": "The iPhone reader is unavailable."]) { _, new in new })
           } else {
+            self.publishLibraryReaderState()
             replyHandler(self.state)
           }
         }
         return
       }
       do {
+        self.readerNavigationRequested = true
         try self.performNative(command)
+        self.publishLibraryReaderState()
         replyHandler(self.state)
       } catch {
         replyHandler(self.state.merging(["error": error.localizedDescription]) { _, new in new })
@@ -295,7 +372,7 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
     if lastStoredBible == nil || !NSDictionary(dictionary:lastStoredBible!).isEqual(to:next) {
       lastStoredBible = next
       UserDefaults.standard.set(next, forKey:"studybible.watchRemote.bible.v1")
-      UserDefaults.standard.set(next, forKey:Self.savedStateKey)
+      if !libraryMode { UserDefaults.standard.set(next, forKey:Self.savedStateKey) }
     }
     guard !libraryMode else { return }
     state = next
@@ -308,14 +385,29 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
     let session = WCSession.default
     guard session.activationState == .activated,
           session.isPaired, session.isWatchAppInstalled else { return }
-    if let lastPublishedWatch, NSDictionary(dictionary:lastPublishedWatch).isEqual(to:state) { return }
-    do { try session.updateApplicationContext(state); lastPublishedWatch = state }
-    catch { /* Keep the last successful state so a later meaningful update retries. */ }
+    var contents = state
+    contents.removeValue(forKey: "stateRevision")
+    state["stateRevision"] = watchStateRevision
+    if let lastPublishedWatch, NSDictionary(dictionary:lastPublishedWatch).isEqual(to:contents) { return }
+    watchStateRevision += 1
+    UserDefaults.standard.set(watchStateRevision, forKey:"studybible.watchRemote.revision.v1")
+    state["stateRevision"] = watchStateRevision
+    do {
+      // Keep a durable latest snapshot for the next Watch activation.
+      try session.updateApplicationContext(state)
+      lastPublishedWatch = contents
+      // An active Watch should update now, without waiting for background transfer.
+      if session.isReachable {
+        session.sendMessage(["snapshot":state], replyHandler:nil, errorHandler:{ _ in })
+      }
+    } catch { /* Retry after the next meaningful state or connection change. */ }
   }
 
   private func libraryReaderState() -> [String: Any] {
     var snapshot = library.readerSnapshot()
     snapshot["nativePlayback"] = libraryMode && purchaseAccessAllowed
+    snapshot["mode"] = libraryMode ? "library" : "bible"
+    snapshot["navigate"] = readerNavigationRequested
     return snapshot
   }
 
@@ -327,6 +419,7 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
     publishLibraryReaderState()
     guard libraryMode else { return }
     state = library.snapshot()
+    UserDefaults.standard.set(state, forKey:Self.savedStateKey)
     state["accessAllowed"] = purchaseAccessAllowed
     if !purchaseAccessAllowed { state["error"] = "Open StudyBible on iPhone to unlock access." }
     publishToWatch(); updateNowPlaying()
@@ -339,12 +432,14 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
         if command == "mode:bible" {
           self.library.pause(); self.library.stopPlayer(); self.libraryMode = false
           self.bibleState["playing"] = false; self.bibleState["pending"] = false
+          self.readerNavigationRequested = true
           self.state = self.bibleState; self.store(self.bibleState); self.publishLibraryReaderState(); reply(self.state); return
         }
         if command == "mode:library" {
           try self.library.refresh()
           self.stopNativePlayer(); self.libraryMode = true
         } else { try self.library.perform(command) }
+        self.readerNavigationRequested = true
         self.publishLibraryState(); reply(self.state)
       } catch { reply(self.state.merging(["error":error.localizedDescription]) { _,new in new }) }
     }
@@ -352,7 +447,9 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
     if command.hasPrefix("loop:") || (libraryMode && library.hasPlayer && !command.hasPrefix("mode:")) {
       perform(); return
     }
-    guard let libraryChannel else { reply(state.merging(["error":"Open eLibrary on iPhone once to prepare audio controls."]) { _,new in new }); return }
+    // With no Dart readers listening, no Flutter player can own playback.
+    // Cached native recordings can serve a cold Watch launch directly.
+    guard libraryReadersReady, let libraryChannel else { perform(); return }
     var completed = false
     DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
       guard !completed else { return }
@@ -380,9 +477,22 @@ final class WatchRemoteBridge: NSObject, WCSessionDelegate {
     return catalog.chapters
   }
 
+  private lazy var publisherAudio: [String: String] = {
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/publisher_delivery.json")
+    guard let url = Bundle.main.url(forResource: key, withExtension: nil),
+          let data = try? Data(contentsOf: url),
+          let index = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let files = index["files"] as? [String: [Any]] else { return [:] }
+    return files.compactMapValues { $0.first as? String }
+  }()
+
   private func assetPath(_ asset: String) -> String? {
     let key = FlutterDartProject.lookupKey(forAsset: asset)
-    return Bundle.main.path(forResource: key, ofType: nil)
+    if let path = Bundle.main.path(forResource: key, ofType: nil) { return path }
+    guard asset.hasSuffix(".m4a"), let hash = publisherAudio[asset],
+          let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+    let path = support.appendingPathComponent("PublisherContent-v1").appendingPathComponent(hash + ".m4a").path
+    return FileManager.default.fileExists(atPath: path) ? path : nil
   }
 
   private func currentChapter() throws -> WatchChapter {
@@ -816,6 +926,27 @@ private struct WatchChapter: Decodable {
 private struct WatchVerseStart: Decodable { let verse: Int; let seconds: Double }
 
 // Local Top Shelf audio only. No audio or full book text is transferred to Watch.
+private final class LibraryChapterVoiceDelegate: NSObject, AVSpeechSynthesizerDelegate {
+  let finished: @MainActor @Sendable (ObjectIdentifier) -> Void
+
+  init(finished: @escaping @MainActor @Sendable (ObjectIdentifier) -> Void) {
+    self.finished = finished
+  }
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    deliverCompletion(utterance)
+  }
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+    deliverCompletion(utterance)
+  }
+
+  private func deliverCompletion(_ utterance: AVSpeechUtterance) {
+    let id = ObjectIdentifier(utterance)
+    DispatchQueue.main.async { self.finished(id) }
+  }
+}
+
 private final class WatchLibraryPlayback {
   struct Cue {
     let start: Double
@@ -825,6 +956,7 @@ private final class WatchLibraryPlayback {
   struct Track {
     let chapter: Int
     let title: String
+    let opensWithTitle: Bool
     let url: URL
     let cues: [Cue]
   }
@@ -856,6 +988,21 @@ private final class WatchLibraryPlayback {
   private var generation = 0
   private var pending = false
   private var playing = false
+  private lazy var chapterVoiceDelegate = LibraryChapterVoiceDelegate { [weak self] id in
+    self?.chapterAnnouncementFinished(id)
+  }
+  private lazy var chapterVoice: AVSpeechSynthesizer = {
+    let voice = AVSpeechSynthesizer()
+    voice.delegate = chapterVoiceDelegate
+    return voice
+  }()
+  private var chapterUtterance: AVSpeechUtterance?
+  private var chapterPronunciations: [String: String] {
+    defaults.dictionary(forKey: "studybible.libraryChapterPronunciations") as? [String: String] ?? [:]
+  }
+  func setChapterPronunciations(_ rules: [String: String]) {
+    defaults.set(rules, forKey: "studybible.libraryChapterPronunciations")
+  }
   var hasPlayer: Bool { player != nil }
 
   init(root: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0], defaults: UserDefaults = .standard) {
@@ -951,7 +1098,18 @@ private final class WatchLibraryPlayback {
       for i in cues.indices where cues[i].end == nil {
         cues[i].end = i + 1 < cues.count ? cues[i + 1].start : row["duration_seconds"] as? Double
       }
-      parsed.append(Track(chapter:number, title:row["title"] as? String ?? "Chapter \(number)", url:url, cues:cues))
+      let label = (row["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+      let title = label.flatMap { $0.isEmpty ? nil : $0 } ?? "Chapter \(number)"
+      let opening = raw.first {
+        guard let start = $0["start_ms"] as? NSNumber, let first = cues.first else { return false }
+        return abs(start.doubleValue / 1000 - first.start) < 0.0005
+      }
+      let openingText = [opening?["text"] as? String] +
+        (opening?["opening_sources"] as? [[String: Any]] ?? []).map { $0["text"] as? String }
+      let normalizedTitle = Self.normalizedTitle(title)
+      let opensWithTitle = !normalizedTitle.isEmpty && (cues.first?.start ?? .infinity) <= 2 &&
+        openingText.compactMap { $0 }.contains { Self.normalizedTitle($0) == normalizedTitle }
+      parsed.append(Track(chapter:number, title:title, opensWithTitle:opensWithTitle, url:url, cues:cues))
     }
     guard !parsed.isEmpty else { throw LibraryError.unavailable }
     tracks = parsed.sorted { $0.chapter < $1.chapter }; loadedID = selectedID; loadedManifest = file.path; loadedSourceHash = sourceHash
@@ -1037,7 +1195,7 @@ private final class WatchLibraryPlayback {
     if command.hasPrefix("rate:") {
       guard let rate = Float(command.dropFirst(5)), rate.isFinite, (0.75...1.5).contains(rate) else { throw LibraryError.location }
       readingRate = rate
-      if playing { player?.rate = rate }
+      if playing && (player?.rate ?? 0) > 0 { player?.rate = rate }
       save(); changed?(); return
     }
     if command.hasPrefix("loop:") {
@@ -1117,14 +1275,80 @@ private final class WatchLibraryPlayback {
     guard let i = tracks.firstIndex(where: { $0.chapter == chapter }) else { pause(); return }
     do {
       if loop == "verse" { try select(chapter:chapter,paragraph:paragraph,play:true) }
-      else if loop == "chapter" { try select(chapter:chapter,paragraph:1,play:true) }
+      else if loop == "chapter" { repeatChapter(tracks[i]) }
       else if i + 1 < tracks.count { try select(chapter:tracks[i+1].chapter,paragraph:1,play:true) }
       else if loop == "book" { try select(chapter:tracks[0].chapter,paragraph:1,play:true) }
       else { pause() }
     } catch { pause() }
   }
 
+  private static func normalizedTitle(_ value: String) -> String {
+    value.lowercased()
+      .replacingOccurrences(of: #"^\s*chapter\s+\d+\s*[:.—–-]?\s*"#, with: "", options: .regularExpression)
+      .replacingOccurrences(of: #"[^\p{L}\p{N}]"#, with: "", options: .regularExpression)
+  }
+
+  private func repeatChapter(_ track: Track) {
+    guard let player else { return }
+    let token = generation
+    player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak player] finished in
+      DispatchQueue.main.async {
+        guard let self, let player, self.player === player,
+              self.generation == token, self.playing else { return }
+        guard finished else { self.pause(); return }
+        self.position = 0
+        self.paragraph = 1
+        self.save()
+        self.changed?()
+        if track.opensWithTitle {
+          player.playImmediately(atRate: self.readingRate)
+        } else {
+          let utterance = AVSpeechUtterance(string: self.pronouncedTitle(track.title))
+          utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+          utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate,
+                               AVSpeechUtteranceDefaultSpeechRate * self.readingRate)
+          self.chapterUtterance = utterance
+          self.chapterVoice.speak(utterance)
+        }
+      }
+    }
+  }
+
+  private func pronouncedTitle(_ title: String) -> String {
+    let rules = chapterPronunciations
+    let keys = rules.keys.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+    guard !keys.isEmpty else { return title }
+    let terms = keys.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+    guard let regex = try? NSRegularExpression(
+      pattern: "(?<![\\p{L}\\p{N}_])(?:\(terms))(?![\\p{L}\\p{N}_])",
+      options: .caseInsensitive
+    ) else { return title }
+    let spoken = NSMutableString(string: title)
+    let range = NSRange(title.startIndex..<title.endIndex, in: title)
+    for match in regex.matches(in: title, range: range).reversed() {
+      let word = (title as NSString).substring(with: match.range)
+      if let key = keys.first(where: { $0.caseInsensitiveCompare(word) == .orderedSame }),
+         let correction = rules[key] {
+        spoken.replaceCharacters(in: match.range, with: correction)
+      }
+    }
+    return spoken as String
+  }
+
+  private func chapterAnnouncementFinished(_ id: ObjectIdentifier) {
+    guard let utterance = chapterUtterance, ObjectIdentifier(utterance) == id else { return }
+    chapterUtterance = nil
+    if playing { player?.playImmediately(atRate: readingRate) }
+  }
+
+  private func stopChapterAnnouncement() {
+    guard chapterUtterance != nil else { return }
+    chapterUtterance = nil
+    chapterVoice.stopSpeaking(at: .immediate)
+  }
+
   func pause() {
+    stopChapterAnnouncement()
     if pending { stopPlayer(); save(); changed?(); return }
     generation += 1
     if let time = player?.currentTime().seconds, time.isFinite, !pending { position = time }
@@ -1135,6 +1359,7 @@ private final class WatchLibraryPlayback {
   }
 
   func stopPlayer() {
+    stopChapterAnnouncement()
     generation += 1
     if let timeObserver { player?.removeTimeObserver(timeObserver) }
     if let boundaryObserver { player?.removeTimeObserver(boundaryObserver) }

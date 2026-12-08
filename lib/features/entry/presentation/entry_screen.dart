@@ -1,3 +1,5 @@
+import '../../journal/presentation/journal_screen.dart';
+import '../../library/presentation/optional_content_actions.dart';
 import 'package:flutter/material.dart';
 
 import 'study_bible_about_dialog.dart';
@@ -8,6 +10,7 @@ import '../../partners/data/ministry_profile.dart';
 import '../../partners/presentation/ministry_welcome_screen.dart';
 import '../../reader/presentation/bible_explorer_screen.dart';
 import '../../utilities/presentation/utilities_screen.dart';
+import '../../utilities/presentation/elibrary_download_indicator.dart';
 
 class EntryScreen extends StatefulWidget {
   const EntryScreen({
@@ -76,7 +79,8 @@ class _EntryScreenState extends State<EntryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final partner = MinistryEnrollmentService.instance.state.value?.displayProfile;
+    final partner =
+        MinistryEnrollmentService.instance.state.value?.displayProfile;
     if (partner != null && partner.id != MinistryProfile.biblicalHeritage.id) {
       return MinistryWelcomeScreen(
         profile: partner,
@@ -111,6 +115,8 @@ class _EntryScreenState extends State<EntryScreen> {
                   children: [
                     Column(
                       children: [
+                        const ELibraryDownloadIndicator(),
+                        const OptionalContentActions(),
                         Align(
                           alignment: Alignment.topRight,
                           child: Column(
@@ -247,16 +253,34 @@ class _EntryScreenState extends State<EntryScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 40,
-                                      vertical: 20,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 18,
+                                          ),
+                                        ),
+                                        onPressed: _enterApp,
+                                        child: const Text('Bible Explorer'),
+                                      ),
                                     ),
-                                    textStyle: const TextStyle(fontSize: 20),
-                                  ),
-                                  onPressed: _enterApp,
-                                  child: const Text('Bible Explorer'),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 18,
+                                          ),
+                                        ),
+                                        onPressed: () =>
+                                            JournalScreen.open(context),
+                                        icon: const Icon(Icons.edit_note),
+                                        label: const Text('Journal'),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 12),
                                 OutlinedButton(

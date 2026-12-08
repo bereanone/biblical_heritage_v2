@@ -1,17 +1,21 @@
 import '../../../core/audio/watch_playback_handoff.dart';
 import '../../library/presentation/watch_library_catalog.dart';
+import '../../library/presentation/watch_library_reader_coordinator.dart';
+import '../../../core/navigation/app_route_observer.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/foundation.dart' show kReleaseMode, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../utilities/presentation/elibrary_download_indicator.dart';
 import '../../../core/audio/narration_diagnostics.dart';
 import '../../../core/audio/narration_media_session.dart';
 import '../../../core/database/study_bible_database.dart';
 import '../../../core/theme/app_settings_service.dart';
 import '../../../core/theme/app_theme_mode.dart';
+import '../../../core/theme/theme_preferences.dart';
 import '../../library/presentation/library_screen.dart';
 import '../../library/presentation/mac_reader_autoscroll_controller.dart';
 import '../../library/presentation/mac_reader_autoscroll_controls.dart';
@@ -38,13 +42,19 @@ import 'bible_playback_skip.dart';
 import 'bible_watch_remote.dart';
 import 'bundled_bible_audio_narrator.dart';
 import 'bible_visible_location_controller.dart';
+import 'bible_translation_screen.dart';
 import 'kokoro_mac_test_narrator.dart';
 import 'pronunciation_editor.dart';
 import 'narration_pronunciation.dart';
 import 'highlight_popup.dart';
 import 'viewer_body.dart';
 import 'viewer_bottom_bar.dart';
+import '../../promises/presentation/promises_dialog.dart';
+import '../../promises/presentation/add_promise_dialog.dart';
 import 'commentary_research_screen.dart';
+import '../../journal/presentation/journal_screen.dart';
+import '../../journal/data/journal_repository.dart';
+import '../../journal/presentation/study_location_notes.dart';
 import 'cross_reference_panel.dart';
 import 'viewer_data_controller.dart';
 import 'viewer_history_sheet.dart';
@@ -56,6 +66,7 @@ import 'bible_explorer_range_interaction.dart';
 import 'viewer_mode_popup.dart';
 import 'viewer_presentation_settings.dart';
 import 'viewer_reference_picker.dart';
+import 'viewer_return_bar.dart';
 import 'viewer_range_actions_sheet.dart';
 import 'viewer_range_selection.dart';
 import 'viewer_selection_clipboard.dart';
@@ -80,6 +91,7 @@ import 'tag_screen_launcher.dart';
 part 'bible_explorer_navigation.dart';
 part 'bible_explorer_range_actions.dart';
 
+const double _defaultFontScale = 1.3;
 const double _minFontScale = 0.8;
 const double _maxFontScale = 2.4;
 const double _fontStep = 0.1;
@@ -156,6 +168,11 @@ class _LexicalSourceContext {
       );
 }
 
+bool get _usePhoneReaderToolbar => Platform.isIOS || Platform.isAndroid;
+
+bool get _readerShortcutsAvailable =>
+    Platform.isMacOS || _usePhoneReaderToolbar;
+
 bool get _usesBundledBibleAudio =>
     Platform.isIOS || Platform.isAndroid || Platform.isMacOS;
 
@@ -164,24 +181,50 @@ class BibleExplorerScreen extends StatefulWidget {
     super.key,
     required this.themeMode,
     required this.onThemeChanged,
+    this.showJournalShortcut = true,
+    this.initialLocation,
+    this.sourceReturnLabel,
   });
 
   final AppThemeMode themeMode;
   final ValueChanged<AppThemeMode> onThemeChanged;
+  final bool showJournalShortcut;
+  final BibleVisibleLocation? initialLocation;
+  final String? sourceReturnLabel;
+
+  static Future<void> openCitedVerse(
+    BuildContext context,
+    BibleVisibleLocation location, {
+    required String returnLabel,
+  }) => Navigator.of(context, rootNavigator: true).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => ValueListenableBuilder<AppThemeMode>(
+        valueListenable: ThemePreferences.themeModeListenable,
+        builder: (_, mode, _) => BibleExplorerScreen(
+          themeMode: mode,
+          onThemeChanged: ThemePreferences.instance.saveThemeMode,
+          initialLocation: location,
+          sourceReturnLabel: returnLabel,
+          showJournalShortcut: false,
+        ),
+      ),
+    ),
+  );
 
   @override
   State<BibleExplorerScreen> createState() => _BibleExplorerScreenState();
 }
 
 class _BibleExplorerScreenState extends State<BibleExplorerScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
+  PageRoute<dynamic>? _watchReaderRoute;
   String _viewerStatus = 'Loading Bible Explorer...';
   String? _viewerLoadError;
   String? _feedbackMessage;
   int _bookNumber = 1;
   int _chapter = 1;
   int _verse = 1;
-  double _fontScale = 1.3;
+  double _fontScale = _defaultFontScale;
   final ValueNotifier<double> _referencePickerFontScale = ValueNotifier(1.3);
   bool _interlinearEnabled = false;
   ViewerInterlinearSettings _interlinearSettings =
@@ -191,6 +234,35 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   int? _selectedMappedBlockId;
   int? _selectedMappedTokenIndex;
   _LexicalSourceContext? _lexicalReturnContext;
+  PromiseReturnPosition? _promiseReturnPosition;
+  bool _openingPromises = false;
+  bool _hideSourceReturn = false;
+  Future<void> _openPromises({PromiseReturnPosition? returnPosition}) async {
+    if (_openingPromises) return;
+    _openingPromises = true;
+    try {
+      _stopReaderAutoscroll();
+      await _bundledNarrator?.pause();
+      await _kokoroNarrator.stop();
+      if (!mounted) return;
+      PromiseReturnPosition? pending;
+      final block = await showPromisesDialog(
+        context,
+        returnPosition: returnPosition,
+        onOpenPassage: (position) => pending = position,
+      );
+      if (!mounted) return;
+      if (block != null) {
+        setState(() => _promiseReturnPosition = pending);
+        await _navigateToBlockId(block, recordHistory: true);
+        await _locationPersistence.flush();
+      }
+      if (mounted) _readerFocusNode.requestFocus();
+    } finally {
+      _openingPromises = false;
+    }
+  }
+
   bool get _fullInterlinear =>
       _interlinearEnabled &&
       _interlinearSettings.displayStyle ==
@@ -202,6 +274,8 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   bool _isBibleSearchNavigationActive = false;
   ViewerRangeSelection _rangeSelection = const ViewerRangeSelection();
   int _highlightRefreshTick = 0;
+  Set<String> _studyNoteLocations = const {};
+  int _studyNoteRequest = 0;
   int _navigationTick = 0;
   int? _defaultHighlightGroupId;
   HighlightGroupRecord? _defaultHighlightGroup;
@@ -260,6 +334,10 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   @override
   void initState() {
     super.initState();
+    JournalRepository.instance.studyLocationsChanged.addListener(
+      _reloadStudyNotes,
+    );
+    unawaited(_reloadStudyNotes());
     _loopAnnouncementsReady = _loopAnnouncementStore.load().then((settings) {
       if (mounted) setState(() => _loopAnnouncements = settings);
     });
@@ -360,7 +438,8 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
       unawaited(
         _watchRemote.attach(_handleWatchCommand).then((state) {
           if (!mounted) return;
-          if (state?['nativePlayback'] == true) {
+          if (state?['nativePlayback'] == true ||
+              state?['remoteSelection'] == true) {
             _nativeWatchPlayback = state;
             unawaited(_adoptNativeWatchPlayback());
           } else {
@@ -482,7 +561,14 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
         body: Stack(
           children: <Widget>[
             SafeArea(
-              child: Column(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Embedded in the Journal split view, this screen can be squeezed
+                  // far shorter than a full-screen reader (e.g. an unfolded Duo with
+                  // the keyboard up). Drop the optional playback row first so the
+                  // fixed chrome doesn't overflow the available height.
+                  final tightVerticalSpace = constraints.maxHeight < 420;
+                  return Column(
                 children: [
                   if (_feedbackMessage != null)
                     Semantics(
@@ -501,10 +587,8 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                     valueListenable: _liveVisibleLocation,
                     builder: (context, liveLocation, _) {
                       final displayLocation = resolveBibleReaderLocation(
-                        visibleLocation:
-                            _narrationRunning && _usesBundledBibleAudio
-                            ? (_spokenBundledLocation ?? liveLocation)
-                            : liveLocation,
+                        visibleLocation: liveLocation,
+                        playbackLocation: _activePlaybackLocation,
                         fallbackLocation: BibleVisibleLocation(
                           blockId: _anchorBlockId!,
                           bookNumber: _bookNumber,
@@ -514,6 +598,15 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                         bookNamesByNumber: _bookNames,
                       );
                       return ViewerTopBar(
+                        roundedToolbar: Platform.isMacOS || _usePhoneReaderToolbar,
+                        onBibleVersions: () =>
+                            _openBibleVersions(displayLocation),
+                        onOpenJournal: widget.showJournalShortcut
+                            ? () {
+                                _stopReaderAutoscroll();
+                                unawaited(JournalScreen.open(context));
+                              }
+                            : null,
                         bookName: displayLocation.bookName,
                         chapter: displayLocation.chapter,
                         verse: displayLocation.verse,
@@ -531,10 +624,6 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                         onColorSetup: _openMarkupSettings,
                         highlightColor: _defaultHighlightGroup?.color,
                         highlightName: _defaultHighlightGroup?.name,
-                        bibleSearchSession: _activeBibleSearchSession,
-                        onPreviousBibleSearchHit: () =>
-                            _navigateBibleSearchHit(-1),
-                        onNextBibleSearchHit: () => _navigateBibleSearchHit(1),
                         onSavedPresentations: () {
                           _stopReaderAutoscroll();
                           _openSavedPresentations();
@@ -558,11 +647,12 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                         },
                         onChoosePassage: () {
                           _stopReaderAutoscroll();
-                          _openReferencePicker(context);
+                          _openReferencePicker(context, displayLocation);
                         },
                       );
                     },
                   ),
+                  const ELibraryDownloadIndicator(),
                   if (!Platform.isAndroid)
                     ReaderTiltAutoScrollActiveIndicator(
                       controller: _tiltAutoScroll,
@@ -580,23 +670,35 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                         }
                       },
                       child: _fullInterlinear
-                          ? ViewerInterlinearBody(
-                              key: ValueKey(
-                                'interlinear-reader-$_navigationTick',
-                              ),
-                              passage: passage,
-                              selectedBookNumber: _bookNumber,
-                              selectedChapter: _chapter,
-                              selectedVerse: _verse,
-                              fontScale: _fontScale,
-                              settings: _interlinearSettings,
-                              onSelectVerse: _selectLine,
-                              onOpenCrossReferences: _openCrossReferences,
-                              onSelectBlockId: _openBlockId,
-                              onTapSelectedRange: _openRangeActions,
-                              rangeSelection: _rangeSelection,
-                              highlightRefreshTick: _highlightRefreshTick,
-                              navigationTick: _navigationTick,
+                          ? ValueListenableBuilder<BibleVisibleLocation?>(
+                              valueListenable: _liveVisibleLocation,
+                              builder: (context, visible, _) {
+                                final active = resolveBibleActiveLocation(
+                                  visibleLocation: visible,
+                                  playbackLocation: _activePlaybackLocation,
+                                );
+                                return ViewerInterlinearBody(
+                                  key: ValueKey(
+                                    'interlinear-reader-$_navigationTick',
+                                  ),
+                                  passage: passage,
+                                  selectedBookNumber:
+                                      active?.bookNumber ?? _bookNumber,
+                                  selectedChapter: active?.chapter ?? _chapter,
+                                  selectedVerse: active?.verse ?? _verse,
+                                  fontScale: _fontScale,
+                                  settings: _interlinearSettings,
+                                  onSelectVerse: _selectLine,
+                                  onOpenCrossReferences: _openCrossReferences,
+                                  onOpenStudyNotes: _openVerseStudyNotes,
+                                  studyNoteLocations: _studyNoteLocations,
+                                  onSelectBlockId: _openBlockId,
+                                  onTapSelectedRange: _openRangeActions,
+                                  rangeSelection: _rangeSelection,
+                                  highlightRefreshTick: _highlightRefreshTick,
+                                  navigationTick: _navigationTick,
+                                );
+                              },
                             )
                           : ViewerBody(
                               key: ValueKey('standard-reader-$_navigationTick'),
@@ -604,12 +706,16 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                               data: _viewerData,
                               bookNamesByNumber: _bookNames,
                               selectedBlockId: _selectedBlockId,
+                              liveLocation: _liveVisibleLocation,
+                              playbackLocation: _activePlaybackLocation,
                               fontScale: _fontScale,
                               onVisibleIdChanged: _handleVisibleBlockChanged,
                               onSelectionVisibilityChanged:
                                   _handleSelectedVisibilityChanged,
                               onSelectVerse: _selectLine,
                               onOpenCrossReferences: _openCrossReferences,
+                              onOpenStudyNotes: _openVerseStudyNotes,
+                              studyNoteLocations: _studyNoteLocations,
                               onSelectVerseNumber: _selectMarkupAnchor,
                               onSelectVerseNumberLongPressMove:
                                   _dragVerseAnchor,
@@ -656,32 +762,33 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                             ),
                     ),
                   ),
-                  if (_lexicalReturnContext != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextButton.icon(
-                              onPressed: _returnToLexicalSource,
-                              icon: const Icon(Icons.arrow_back),
-                              label: Text(
-                                'Back to ${_lexicalReturnContext!.reference}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Dismiss return to word',
-                            onPressed: () =>
-                                setState(() => _lexicalReturnContext = null),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
+                  if (_promiseReturnPosition != null)
+                    PromiseReturnBar(
+                      position: _promiseReturnPosition!,
+                      onReturn: (position) =>
+                          _openPromises(returnPosition: position),
+                      onDismiss: () =>
+                          setState(() => _promiseReturnPosition = null),
                     ),
-                  if (!_fullInterlinear && _macAutoScroll != null)
+                  if (_lexicalReturnContext case final source?)
+                    ViewerReturnBar(
+                      label: 'Back to ${source.reference}',
+                      dismissLabel: 'Dismiss return to word',
+                      onReturn: _returnToLexicalSource,
+                      onDismiss: () =>
+                          setState(() => _lexicalReturnContext = null),
+                    ),
+                  if (widget.sourceReturnLabel case final label?
+                      when !_hideSourceReturn)
+                    ViewerReturnBar(
+                      label: label,
+                      dismissLabel: 'Dismiss return to source',
+                      onReturn: () => Navigator.of(context).pop(),
+                      onDismiss: () => setState(() => _hideSourceReturn = true),
+                    ),
+                  if (!_fullInterlinear &&
+                      _macAutoScroll != null &&
+                      !tightVerticalSpace)
                     _speechControls(),
                   ViewerBottomBar(
                     themeMode: widget.themeMode,
@@ -698,6 +805,13 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                       _stopReaderAutoscroll();
                       _openLibrary();
                     },
+                    onPromises: _readerShortcutsAvailable
+                        ? _openPromises
+                        : null,
+                    onAdultLesson: _readerShortcutsAvailable
+                        ? _openAdultLesson
+                        : null,
+                    usePhoneShortcutLayout: _usePhoneReaderToolbar,
                     onDecreaseFont: _decreaseFont,
                     onIncreaseFont: _increaseFont,
                     tiltAutoScrollController: _tiltAutoScroll,
@@ -725,6 +839,8 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
                         Theme.of(context).colorScheme.surface,
                   ),
                 ],
+                  );
+                },
               ),
             ),
             if (!kReleaseMode && _showAutoScrollDiagnosticPanel)
@@ -806,7 +922,70 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _watchReaderRoute) {
+      appRouteObserver.unsubscribe(this);
+      _watchReaderRoute = route;
+      appRouteObserver.subscribe(this, route);
+      WatchLibraryReaderNavigation.registerBible(this, _showWatchBible);
+    }
+  }
+
+  Future<bool> _showWatchBible() async {
+    if (!mounted || !(_watchReaderRoute?.isActive ?? false)) return false;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route == _watchReaderRoute);
+    _watchBibleVisible();
+    return true;
+  }
+
+  void _watchBibleVisible() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (_watchReaderRoute?.isCurrent ?? false)) {
+        unawaited(
+          WatchLibraryCatalog.visibleReader(
+            'bible',
+          ).then((_) => _publishWatchState()),
+        );
+      }
+    });
+  }
+
+  @override
+  void didPush() => _watchBibleVisible();
+  @override
+  void didPopNext() {
+    _watchBibleVisible();
+    if (mounted) setState(() => _highlightRefreshTick++);
+  }
+
+  Future<void> _reloadStudyNotes() async {
+    final request = ++_studyNoteRequest;
+    try {
+      final saved = await JournalRepository.instance.activeStudyLocations(
+        'verse:',
+      );
+      if (mounted &&
+          request == _studyNoteRequest &&
+          !setEquals(saved, _studyNoteLocations)) {
+        setState(() => _studyNoteLocations = saved);
+      }
+    } catch (error) {
+      debugPrint('Could not load Journal verse links: $error');
+    }
+  }
+
+  @override
   void dispose() {
+    JournalRepository.instance.studyLocationsChanged.removeListener(
+      _reloadStudyNotes,
+    );
+    appRouteObserver.unsubscribe(this);
+    WatchLibraryReaderNavigation.unregisterBible(this);
     WatchPlaybackHandoff.unregister(this);
     unawaited(_watchRemote.detach());
     WidgetsBinding.instance.removeObserver(this);
@@ -845,7 +1024,7 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   void _onMacAutoscrollChanged() {
     final controller = _macAutoScroll;
     if (!mounted || controller == null) return;
-    if (!controller.isScrolling) _watchPlaybackReady = false;
+    if (!controller.isNarrationPlaying) _watchPlaybackReady = false;
     _publishWatchState();
     if (_lastAudioEnabled != controller.audioEnabled) {
       setState(() => _lastAudioEnabled = controller.audioEnabled);
@@ -911,8 +1090,8 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
       _watchPlaybackReady = false;
       _publishWatchState();
       if (_narrationRunning) {
-        _narrationRunning = false;
         ++_narrationSession;
+        setState(() => _narrationRunning = false);
         await narrator.pause();
       }
       return;
@@ -937,9 +1116,11 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
       debugPrint('Qwen reader has no visible verse; playback not started');
       return;
     }
-    _narrationRunning = true;
     final session = ++_narrationSession;
-    _spokenBundledLocation = location;
+    setState(() {
+      _narrationRunning = true;
+      _spokenBundledLocation = location;
+    });
     try {
       await WatchLibraryCatalog.pauseNative();
       await _loopAnnouncementsReady;
@@ -1404,10 +1585,14 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
     },
   );
 
+  BibleVisibleLocation? get _activePlaybackLocation =>
+      _narrationRunning && _usesBundledBibleAudio ? _spokenBundledLocation : null;
+
   BibleVisibleLocation? _bundledHeaderLocation() {
-    final visible = _narrationRunning && _usesBundledBibleAudio
-        ? (_spokenBundledLocation ?? _liveVisibleLocation.value)
-        : _liveVisibleLocation.value;
+    final visible = resolveBibleActiveLocation(
+      visibleLocation: _liveVisibleLocation.value,
+      playbackLocation: _activePlaybackLocation,
+    );
     if (visible != null) return visible;
     final blockId = _anchorBlockId;
     if (blockId == null) return null;
@@ -1426,14 +1611,17 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
     final book =
         _bookNames[location.bookNumber] ?? 'Book ${location.bookNumber}';
     await _watchRemote.publish(
+      readerVisible: _watchReaderRoute?.isCurrent ?? false,
       book: location.bookNumber,
       chapter: location.chapter,
       verse: location.verse,
       title: '$book ${location.chapter}:${location.verse}',
       loop: _bibleLoopMode.name,
       lastLoop: _lastBibleLoopMode.name,
-      playing: (_macAutoScroll?.isScrolling ?? false) && _watchPlaybackReady,
-      pending: (_macAutoScroll?.isScrolling ?? false) && !_watchPlaybackReady,
+      playing:
+          (_macAutoScroll?.isNarrationPlaying ?? false) && _watchPlaybackReady,
+      pending:
+          (_macAutoScroll?.isNarrationPlaying ?? false) && !_watchPlaybackReady,
       loopTargetBook: (_bibleLoopTarget ?? location).bookNumber,
       loopTargetChapter: (_bibleLoopTarget ?? location).chapter,
       loopTargetVerse: (_bibleLoopTarget ?? location).verse,
@@ -1598,14 +1786,14 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
             ),
           );
         }
-        controller.setSignedStep(1);
+        controller.startNarration();
       case 'stop':
       case 'pause':
         controller.setSignedStep(
           0,
         ); // Keep the current verse and audio position.
       case 'toggle':
-        if (controller.isScrolling) {
+        if (controller.isNarrationPlaying) {
           controller.setSignedStep(0);
         } else {
           await _handleWatchCommand('start');
@@ -1789,7 +1977,7 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
     _BibleLoopMode? navigationScope,
   }) async {
     // Idle navigation must not pause, seek, or require an audio player.
-    if (!(_macAutoScroll?.isScrolling ?? false)) {
+    if (!(_macAutoScroll?.isNarrationPlaying ?? false)) {
       await _skipReaderChapter(forward);
       return;
     }
@@ -1803,7 +1991,7 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
         ? _bundledHeaderLocation()
         : (_bibleLoopTarget ?? _bundledHeaderLocation());
     if (current == null) return;
-    final wasPlaying = controller.isScrolling;
+    final wasPlaying = controller.isNarrationPlaying;
     setState(() => _bundledSkipInProgress = true);
     try {
       final target = await loadBiblePlaybackSkipTarget(
@@ -1841,7 +2029,7 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
 
   String _bundledSkipLabel(bool forward) {
     final unit = bibleNavigationUnit(
-      audioPlaying: _macAutoScroll?.isScrolling ?? false,
+      audioPlaying: _macAutoScroll?.isNarrationPlaying ?? false,
       loop: switch (_bibleLoopMode) {
         _BibleLoopMode.book => BibleLoopUnit.book,
         _BibleLoopMode.chapter => BibleLoopUnit.chapter,
@@ -1927,10 +2115,12 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   }
 
   void _toggleMacAutoscroll() {
-    if (!_macAutoScroll!.isActive) {
+    final controller = _macAutoScroll!;
+    if (!controller.isSilentAutoscrollActive) {
       _tiltAutoScroll.stop(notify: false);
+      controller.stopForManualInteraction();
     }
-    _macAutoScroll!.toggle();
+    controller.toggle(silent: true);
     _readerFocusNode.requestFocus();
   }
 
@@ -2009,8 +2199,11 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
-      // iOS keeps narrating behind a locked screen; stopping here would end it.
-      if (!(_narrationMedia?.keepsSpeakingInBackground ?? false)) {
+      final androidBibleNarration =
+          Platform.isAndroid && _bundledNarrator != null && _narrationRunning;
+      if (androidBibleNarration) {
+        _tiltAutoScroll.stop();
+      } else if (!(_narrationMedia?.keepsSpeakingInBackground ?? false)) {
         _stopReaderAutoscroll();
       }
       unawaited(_locationPersistence.resumeAndFlush());
@@ -2033,6 +2226,125 @@ class _BibleExplorerScreenState extends State<BibleExplorerScreen>
     super.activate();
     _tiltAutoScroll.addListener(_onTiltAutoScrollChanged);
   }
+
+  bool _openingAdultLesson = false;
+
+  Future<void> _openAdultLesson() async {
+    if (_openingAdultLesson) return;
+    _openingAdultLesson = true;
+    try {
+      _stopReaderAutoscroll();
+      await JournalScreen.open(
+        context,
+        quarterly: true,
+        lessonTextScale: _fontScale / _defaultFontScale,
+      );
+      if (mounted) _readerFocusNode.requestFocus();
+    } finally {
+      _openingAdultLesson = false;
+    }
+  }
+
+  Future<void> _openBibleVersions(BibleReaderLocation location) async {
+    _stopReaderAutoscroll();
+    final openNote = StudyNoteEditorScope.editorOf(context);
+    final target = await Navigator.of(context).push<BibleTranslationTarget>(
+      MaterialPageRoute(
+        builder: (_) => ValueListenableBuilder<double>(
+          valueListenable: _referencePickerFontScale,
+          builder: (context, fontScale, _) => BibleTranslationScreen(
+            location: location,
+            fontScale: fontScale,
+            allowPromises: _readerShortcutsAvailable,
+            allowPlayback: _macAutoScroll?.audioEnabled ?? false,
+            onEditNote: openNote,
+            bottomBarBuilder: _buildTranslationBottomBar,
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _highlightRefreshTick += 1);
+    if (target == null) return;
+    if (target.play) {
+      await _playRangeFromVerse(target.blockId);
+      return;
+    }
+    if (target.blockId != location.blockId || target.tool != null) {
+      await _navigateToBlockId(target.blockId, recordHistory: true);
+    }
+    if (!mounted) return;
+    switch (target.tool) {
+      case null:
+        break;
+      case BibleTranslationTool.interlinear:
+        // Word alignment belongs to KJV, never to substituted ASV words.
+        setState(() => _interlinearEnabled = true);
+        _readerFocusNode.requestFocus();
+      case BibleTranslationTool.history:
+        await _openHistory();
+      case BibleTranslationTool.library:
+        await _openLibrary();
+      case BibleTranslationTool.promises:
+        await _openPromises();
+      case BibleTranslationTool.adultLesson:
+        await _openAdultLesson();
+      case BibleTranslationTool.commentary:
+        await _openCommentary();
+      case BibleTranslationTool.memory:
+        await _openBibleMemory();
+      case BibleTranslationTool.mode:
+        await _openMode();
+      case BibleTranslationTool.tiltScroll:
+        _toggleTiltAutoScroll();
+      case BibleTranslationTool.tiltSettings:
+        await _openTiltSettings();
+      case BibleTranslationTool.autoScroll:
+        _toggleMacAutoscroll();
+      case BibleTranslationTool.autoScrollSettings:
+        await _openMacAutoscrollSettings();
+    }
+  }
+
+  Widget _buildTranslationBottomBar(
+    BuildContext context,
+    int bookNumber,
+    ValueChanged<BibleTranslationTool> openTool,
+  ) => ViewerBottomBar(
+    themeMode: widget.themeMode,
+    onToggleThemeMode: _toggleThemeMode,
+    bookNumber: bookNumber,
+    interlinearEnabled: false,
+    interlinearLabel: 'Open KJV Interlinear at this verse',
+    onToggleInterlinear: () => openTool(BibleTranslationTool.interlinear),
+    onHistory: () => openTool(BibleTranslationTool.history),
+    onLibrary: () => openTool(BibleTranslationTool.library),
+    onPromises: _readerShortcutsAvailable
+        ? () => openTool(BibleTranslationTool.promises)
+        : null,
+    onAdultLesson: _readerShortcutsAvailable
+        ? () => openTool(BibleTranslationTool.adultLesson)
+        : null,
+    usePhoneShortcutLayout: _usePhoneReaderToolbar,
+    onDecreaseFont: _decreaseFont,
+    onIncreaseFont: _increaseFont,
+    tiltAutoScrollController: _tiltAutoScroll,
+    onToggleTiltAutoScroll: () => openTool(BibleTranslationTool.tiltScroll),
+    onOpenTiltAutoScrollSettings: () =>
+        openTool(BibleTranslationTool.tiltSettings),
+    macAutoScrollController: _macAutoScroll,
+    onToggleMacAutoScroll: () => openTool(BibleTranslationTool.autoScroll),
+    onOpenMacAutoScrollSettings: () =>
+        openTool(BibleTranslationTool.autoScrollSettings),
+    onCommentary: () => openTool(BibleTranslationTool.commentary),
+    onMemory: () => openTool(BibleTranslationTool.memory),
+    onMode: () => openTool(BibleTranslationTool.mode),
+    canDecreaseFont: _fontScale > _minFontScale,
+    canIncreaseFont: _fontScale < _maxFontScale,
+    backgroundColor:
+        Theme.of(context).bottomAppBarTheme.color ??
+        Theme.of(context).colorScheme.surface,
+  );
 
   Future<void> _openCommentary() async {
     if (!mounted) return;

@@ -74,6 +74,8 @@ android {
             providers.gradleProperty("usbTestVersionCode").orNull?.toInt() ?: flutter.versionCode
         } else flutter.versionCode
         versionName = flutter.versionName
+        // Standalone ABI APKs receive an installer offset; About uses the shared release number.
+        buildConfigField("int", "RELEASE_BUILD_NUMBER", flutter.versionCode.toString())
         // Set these only for the validated Play production candidate.
         buildConfigField("String", "PLAY_LICENSE_PUBLIC_KEY", "\"${playLicensePublicKey}\"")
         buildConfigField("long", "PLAY_LEGACY_CUTOFF_MS", "${playLegacyCutoffMs}L")

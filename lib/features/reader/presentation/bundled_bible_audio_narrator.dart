@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../../../core/bootstrap/publisher_content.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -91,6 +92,43 @@ class BundledChapter {
   (double, double)? rangeForVerse(int verse) {
     final index = verseStarts.indexWhere((start) => start.verse == verse);
     if (index < 0) return null;
+    // Exact-recording correction: the old isolated Psalm 22:26 clip included
+    // the opening of "All" in verse 27. These extraction edges sit inside the
+    // measured pauses; original chapter bytes, seek cues and later verses stay
+    // unchanged. See docs/promises-audio-correction-20261105.md.
+    if (book == 19 &&
+        chapter == 22 &&
+        verse == 26 &&
+        audioSha256 ==
+            '93888ae76ba20f4fe3832a8ae9fa4f963bff7653ab8a6670f7056c99fefc99ad') {
+      return (146.43, 153.425);
+    }
+    // Psalm 34:4: retain the complete opening "I" and stop before verse 5.
+    // Both extraction edges are in measured silence in this exact recording.
+    if (book == 19 &&
+        chapter == 34 &&
+        verse == 4 &&
+        audioSha256 ==
+            '99ba73f4452533524247c1ac2e3253d7939046659dbf1f4ecf29ccc1c5b23f49') {
+      return (21.406, 25.901);
+    }
+    // Proverbs 18:24: estimated seek began inside the opening "A".
+    // Use the preceding measured pause, retaining the complete chapter ending.
+    if (book == 20 &&
+        chapter == 18 &&
+        verse == 24 &&
+        audioSha256 ==
+            'd20ac5b66e2244cb3df5002c7b9f3ce6bf849a03e7df7d6361f4669d8501c367') {
+      return (119.951, 125.44);
+    }
+    // Matthew 28:18: stop in the pause before the next verse's "Go".
+    if (book == 40 &&
+        chapter == 28 &&
+        verse == 18 &&
+        audioSha256 ==
+            '1f24890c7811e045972a5e7b99f962fae75bfdad63e4f87f97b423b5d9d76c61') {
+      return (111.127, 116.508);
+    }
     final start = verseStarts[index].seconds;
     final end = index + 1 < verseStarts.length
         ? verseStarts[index + 1].seconds
@@ -373,7 +411,7 @@ class BundledBibleAudioNarrator extends ChangeNotifier {
       loadBytes: () async {
         final ByteData bytes;
         try {
-          bytes = await rootBundle.load(chapter.asset);
+          bytes = await PublisherContent.instance.load(chapter.asset);
         } catch (_) {
           throw StateError(
             'This chapter recording is not installed. '
@@ -424,7 +462,7 @@ class BundledBibleAudioNarrator extends ChangeNotifier {
       final actual = await sha256.bind(destination.openRead()).first;
       if (actual.toString() == expectedHash) return destination.path;
     }
-    final bytes = await rootBundle.load(asset);
+    final bytes = await PublisherContent.instance.load(asset);
     final content = bytes.buffer.asUint8List(
       bytes.offsetInBytes,
       bytes.lengthInBytes,

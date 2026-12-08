@@ -1,3 +1,5 @@
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' show Transaction;
+
 import '../../../core/database/elibrary_database.dart';
 import '../../../core/database/elibrary_read_resolver.dart';
 
@@ -21,6 +23,7 @@ class ElibraryMarkupRecord {
     this.refEnd,
     this.compactRef,
     this.noteText,
+    this.libraryTitle,
     this.deletedAt,
   });
 
@@ -40,6 +43,7 @@ class ElibraryMarkupRecord {
   final String markupType;
   final String color;
   final String? noteText;
+  final String? libraryTitle;
   final String createdAt;
   final String updatedAt;
   final String? deletedAt;
@@ -59,7 +63,7 @@ class ElibraryMarkupRepository {
         .readWithFallback<List<Map<String, Object?>>>(
           read: (db) => db.query(
             'elibrary_markups',
-            where: 'library_item_id = ? AND deleted_at IS NULL',
+            where: 'library_item_id = ?',
             whereArgs: [libraryItemId],
             orderBy: 'created_at ASC, id ASC',
           ),
@@ -69,7 +73,7 @@ class ElibraryMarkupRepository {
     final result = <String, List<ElibraryMarkupRecord>>{};
     for (final row in rows) {
       final record = _recordFromRow(row);
-      if (record == null) continue;
+      if (record == null || record.deletedAt != null) continue;
       result
           .putIfAbsent(record.epubHref, () => <ElibraryMarkupRecord>[])
           .add(record);
@@ -87,6 +91,49 @@ class ElibraryMarkupRepository {
               .where((record) => record.isHighlight)
               .toList(growable: false),
     };
+  }
+
+  Future<List<ElibraryMarkupRecord>> loadHighlightsByColor(String color) async {
+    final normalized = _rgbKey(color);
+    const table = 'elibrary_markups';
+    final resolver = ELibraryReadResolver.instance;
+    final primary = await resolver.primaryDatabase();
+    final fallback = await resolver.fallbackDatabase();
+    const matches = """
+      SELECT m.*, COALESCE(NULLIF(li.title, ''), li.file_name) AS library_title
+      FROM elibrary_markups m
+      LEFT JOIN library_items li ON li.id = m.library_item_id AND li.deleted_at IS NULL
+      WHERE m.markup_type = ? AND m.deleted_at IS NULL
+        AND substr(upper(ltrim(trim(m.color), '#')), -6) = ?
+      """;
+    final args = [highlightType, normalized];
+    final rows = await primary.rawQuery(matches, args);
+    final records = rows
+        .map(_recordFromRow)
+        .whereType<ElibraryMarkupRecord>()
+        .toList();
+    if (await resolver.tableExists(fallback, table)) {
+      // The primary store owns any work it has migrated, including deletions.
+      final migrated = (await primary.query(
+        table,
+        distinct: true,
+        columns: ['library_item_id'],
+      )).map((row) => row['library_item_id']).toSet();
+      final older = await fallback.rawQuery(matches, args);
+      records.addAll(
+        older
+            .where((row) => !migrated.contains(row['library_item_id']))
+            .map(_recordFromRow)
+            .whereType<ElibraryMarkupRecord>(),
+      );
+    }
+    records.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return records;
+  }
+
+  static String _rgbKey(String color) {
+    final value = color.trim().replaceFirst('#', '').toUpperCase();
+    return value.length == 8 ? value.substring(2) : value;
   }
 
   Future<ElibraryMarkupRecord?> saveHighlight({
@@ -108,9 +155,8 @@ class ElibraryMarkupRepository {
     if (markupType != highlightType && markupType != underlineType) {
       throw ArgumentError.value(markupType, 'markupType');
     }
-    final db = await ELibraryDatabase.instance.database;
     final now = _utcNow();
-    return db.transaction((txn) async {
+    return _writeMarkups(libraryItemId, (txn) async {
       const identity =
           'library_item_id = ? AND epub_href = ? AND markup_type = ? '
           'AND start_block_index = ? AND start_char_offset = ? '
@@ -184,31 +230,140 @@ class ElibraryMarkupRepository {
     required int endCharOffset,
     bool includeUnderlines = false,
   }) async {
-    final db = await ELibraryDatabase.instance.database;
     final now = _utcNow();
-    return db.update(
-      'elibrary_markups',
-      {'updated_at': now, 'deleted_at': now},
-      where:
-          'library_item_id = ? AND epub_href = ? AND markup_type IN (?, ?) AND deleted_at IS NULL AND NOT ('
-          'end_block_index < ? OR '
-          '(end_block_index = ? AND end_char_offset <= ?) OR '
-          'start_block_index > ? OR '
-          '(start_block_index = ? AND start_char_offset >= ?)'
-          ')',
-      whereArgs: [
-        libraryItemId,
-        epubHref,
-        highlightType,
-        includeUnderlines ? underlineType : highlightType,
-        startBlockIndex,
-        startBlockIndex,
-        startCharOffset,
-        endBlockIndex,
-        endBlockIndex,
-        endCharOffset,
-      ],
+    return _writeMarkups(
+      libraryItemId,
+      (txn) => txn.update(
+        'elibrary_markups',
+        {'updated_at': now, 'deleted_at': now},
+        where:
+            'library_item_id = ? AND epub_href = ? AND markup_type IN (?, ?) AND deleted_at IS NULL AND NOT ('
+            'end_block_index < ? OR '
+            '(end_block_index = ? AND end_char_offset <= ?) OR '
+            'start_block_index > ? OR '
+            '(start_block_index = ? AND start_char_offset >= ?)'
+            ')',
+        whereArgs: [
+          libraryItemId,
+          epubHref,
+          highlightType,
+          includeUnderlines ? underlineType : highlightType,
+          startBlockIndex,
+          startBlockIndex,
+          startCharOffset,
+          endBlockIndex,
+          endBlockIndex,
+          endCharOffset,
+        ],
+      ),
     );
+  }
+
+  Future<ElibraryMarkupRecord?> moveHighlightToColor(
+    ElibraryMarkupRecord markup,
+    String color,
+  ) => _editHighlight(markup, {'color': color});
+
+  Future<ElibraryMarkupRecord?> moveHighlightToTrash(
+    ElibraryMarkupRecord markup,
+  ) => _editHighlight(markup, {'deleted_at': _utcNow()});
+
+  Future<ElibraryMarkupRecord?> restoreHighlight(ElibraryMarkupRecord markup) =>
+      _editHighlight(markup, {'deleted_at': null});
+
+  Future<ElibraryMarkupRecord?> _editHighlight(
+    ElibraryMarkupRecord markup,
+    Map<String, Object?> change,
+  ) {
+    return _writeMarkups(markup.libraryItemId, (txn) async {
+      // Legacy migration assigns fresh IDs. Match the saved range and
+      // revision so a stale result cannot edit a different mark.
+      const table = 'elibrary_markups';
+      final deletedAt = markup.deletedAt;
+      final matches = await txn.query(
+        table,
+        where:
+            'library_item_id = ? AND epub_href = ? AND markup_type = ? '
+            'AND start_block_index = ? AND start_char_offset = ? '
+            'AND end_block_index = ? AND end_char_offset = ? '
+            'AND selected_text_snapshot = ? AND color = ? '
+            "AND COALESCE(created_at, '') = ? AND COALESCE(updated_at, '') = ? "
+            'AND deleted_at ${deletedAt == null ? 'IS NULL' : '= ?'}',
+        whereArgs: [
+          markup.libraryItemId,
+          markup.epubHref,
+          highlightType,
+          markup.startBlockIndex,
+          markup.startCharOffset,
+          markup.endBlockIndex,
+          markup.endCharOffset,
+          markup.selectedTextSnapshot,
+          markup.color,
+          markup.createdAt,
+          markup.updatedAt,
+          ?deletedAt,
+        ],
+        limit: 2,
+      );
+      if (matches.length != 1) return null;
+      final original = matches.single;
+      final updated = {
+        ...change,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      await txn.update(
+        table,
+        updated,
+        where: 'id = ?',
+        whereArgs: [original['id']],
+      );
+      return _recordFromRow({...original, ...updated});
+    });
+  }
+
+  Future<T> _writeMarkups<T>(
+    String itemId,
+    Future<T> Function(Transaction) write,
+  ) async {
+    const table = 'elibrary_markups';
+    const where = 'library_item_id = ?';
+    final resolver = ELibraryReadResolver.instance;
+    final db = await ELibraryDatabase.instance.database;
+    final args = [itemId];
+    List<Map<String, Object?>> older = const [];
+    if (!await resolver.tableHasRows(
+      db,
+      table,
+      where: where,
+      whereArgs: args,
+    )) {
+      final fallback = await resolver.fallbackDatabase();
+      if (await resolver.tableExists(fallback, table)) {
+        older = await fallback.query(
+          table,
+          where: where,
+          whereArgs: args,
+          orderBy: 'id',
+        );
+      }
+    }
+    return db.transaction((txn) async {
+      if (older.isNotEmpty &&
+          (await txn.query(
+            table,
+            columns: ['id'],
+            where: where,
+            whereArgs: args,
+            limit: 1,
+          )).isEmpty) {
+        // The first edit makes this store authoritative for the work.
+        // Copy the older ranges and notes before saving or removing a mark.
+        for (final row in older) {
+          await txn.insert(table, Map.of(row)..remove('id'));
+        }
+      }
+      return write(txn);
+    });
   }
 
   ElibraryMarkupRecord? _recordFromRow(Map<String, Object?> row) {
@@ -244,6 +399,7 @@ class ElibraryMarkupRepository {
       markupType: markupType,
       color: color,
       noteText: row['note_text']?.toString(),
+      libraryTitle: row['library_title']?.toString(),
       createdAt: row['created_at']?.toString() ?? '',
       updatedAt: row['updated_at']?.toString() ?? '',
       deletedAt: row['deleted_at']?.toString(),

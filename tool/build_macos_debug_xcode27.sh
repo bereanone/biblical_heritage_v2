@@ -9,6 +9,8 @@ app_path="$derived_data/Build/Products/Debug/Biblical Heritage.app"
 
 cd "$project_root"
 
+"$project_root/tool/check_code_health.sh" --quiet
+
 # Xcode 27 no longer accepts the project's declared macOS 10.15 floor. Keep
 # that product policy intact and raise the floor only for this local build.
 # Passing the setting to xcodebuild (rather than exporting it around

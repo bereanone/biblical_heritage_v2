@@ -226,6 +226,36 @@ void main() {
   Future<int> refresh() => LibraryCatalogService.instance
       .refreshManagedItemsFromDisk(rootPathOverride: libraryRootDir.path);
 
+  test('an official re-download cannot overwrite a curated edition', () async {
+    final officialPath = currentRelativePath('en_SC.epub');
+    _writePlaceholderEpub(File(p.join(libraryRootDir.path, officialPath)));
+    final itemId = await seedRow(
+      relativePath: officialPath,
+      sourceWorkId: 'SC',
+    );
+    final db = await ELibraryDatabase.instance.database;
+    const curated =
+        'Research/ManagedBundles/top-shelf/steps-to-christ/book.epub';
+    await db.update(
+      'library_items',
+      {
+        'relative_path': curated,
+        'title': 'Steps to Christ',
+        'file_hash': 'approved-edition',
+        'cover_path':
+            'Research/ManagedBundles/top-shelf/steps-to-christ/cover.png',
+      },
+      where: 'id = ?',
+      whereArgs: [itemId],
+    );
+    final before = await fetchRow(itemId);
+
+    await refresh();
+
+    expect(await fetchRow(itemId), before);
+    expect(await fetchRowsByRelativePath(officialPath), isEmpty);
+  });
+
   test(
     'refresh does not clear deleted_at on a soft-retired duplicate',
     () async {

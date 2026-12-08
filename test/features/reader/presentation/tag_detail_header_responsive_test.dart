@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:studybible2/core/database/user_database.dart';
 import 'package:studybible2/core/database/study_bible_database.dart';
+import 'package:studybible2/features/journal/data/journal_repository.dart';
+import 'package:studybible2/features/journal/presentation/study_location_notes.dart';
 import 'package:studybible2/features/reader/presentation/tag_detail_screen.dart';
 import 'package:studybible2/features/reader/presentation/tag_quick_apply_helper.dart';
 
@@ -26,7 +29,11 @@ Future<void> _clearUserDatabase(Directory root) async {
   }
 }
 
-Widget _screen({required Size size, required HashTagRepository repository}) {
+Widget _screen({
+  required Size size,
+  required HashTagRepository repository,
+  Future<void> Function(String)? onInsertIntoJournal,
+}) {
   return MaterialApp(
     theme: ThemeData(fontFamily: 'Roboto'),
     home: MediaQuery(
@@ -40,6 +47,7 @@ Widget _screen({required Size size, required HashTagRepository repository}) {
                 '#A-very-long-tag-name-that-must-truncate-without-moving-actions',
             category: 'Long Category Name',
             fontScale: 1,
+            onInsertIntoJournal: onInsertIntoJournal,
           ),
         ),
       ),
@@ -78,6 +86,212 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
     await root.delete(recursive: true);
+  });
+
+  testWidgets('a study tag opens its editor and returns to the same popup', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final journal = await tester.runAsync(
+      () => JournalRepository.instance.database,
+    );
+    addTearDown(() => journal!.close());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showStudyLocationNotes(
+                context,
+                JournalContext.verse(2, 20, 8, 'Exodus 20:8'),
+                tags: const ['SabbathStudy', 'OtherTag'],
+                reloadTags: () async => ['OtherTag'],
+              ),
+              child: const Text('Open study notes'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Open study notes'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Exodus 20:8'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, '#SabbathStudy'), findsOneWidget);
+    await tester.runAsync(() async {
+      await StudyBibleDatabase.instance.loadBooks();
+      await tester.tap(find.widgetWithText(ActionChip, '#SabbathStudy'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Back to notes and tags').hitTestable(), findsOneWidget);
+    expect(find.text('#SabbathStudy').hitTestable(), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Back to notes and tags'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Exodus 20:8').hitTestable(), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, '#OtherTag'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, '#SabbathStudy'), findsNothing);
+  });
+
+  testWidgets('Journal insertion keeps the passages and omits sharing text', (
+    tester,
+  ) async {
+    const size = Size(1024, 900);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? received;
+    MethodCall? clipboard;
+    const richClipboard = MethodChannel('studybible/rich_clipboard');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(richClipboard, (call) async {
+      clipboard = call;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(richClipboard, null));
+    await tester.runAsync(() async {
+      await StudyBibleDatabase.instance.loadBooks();
+      await repository.addBibleRangeToTag(
+        tag: '#A-very-long-tag-name-that-must-truncate-without-moving-actions',
+        category: 'Long Category Name',
+        bookNumber: 1,
+        chapter: 1,
+        verseStart: 8,
+        verseEnd: 8,
+      );
+      await tester.pumpWidget(
+        _screen(
+          size: size,
+          repository: repository,
+          onInsertIntoJournal: (html) async => received = html,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Export list'));
+    await tester.pumpAndSettle();
+    expect(find.text('List copied to the clipboard.'), findsOneWidget);
+    expect((clipboard?.arguments as Map)['text'], contains('Shared from'));
+    await tester.tap(find.byTooltip('Insert tag list into Journal'));
+    await tester.pumpAndSettle();
+    expect(received, contains('Genesis 1:8'));
+    expect(received, contains('God called the firmament Heaven'));
+    expect(received, isNot(contains('Shared from')));
+    expect(received, isNot(contains('BiblicalHeritage.net')));
+  });
+
+  testWidgets('Add entry follows the selected verse and numbers move entries', (
+    tester,
+  ) async {
+    const size = Size(1024, 1366);
+    const tag =
+        '#A-very-long-tag-name-that-must-truncate-without-moving-actions';
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const audioGlobal = MethodChannel('xyz.luan/audioplayers.global');
+    const audioEvents = MethodChannel('xyz.luan/audioplayers.global/events');
+    const audioPlayers = MethodChannel('xyz.luan/audioplayers');
+    final playerEvents = <MethodChannel>[];
+    final audioDisposed = Completer<void>();
+    var disposedPlayers = 0;
+    messenger.setMockMethodCallHandler(audioGlobal, (_) async => null);
+    messenger.setMockMethodCallHandler(audioEvents, (_) async => null);
+    messenger.setMockMethodCallHandler(audioPlayers, (call) async {
+      if (call.method == 'create') {
+        final id = (call.arguments as Map)['playerId'];
+        final channel = MethodChannel('xyz.luan/audioplayers/events/$id');
+        messenger.setMockMethodCallHandler(channel, (_) async => null);
+        playerEvents.add(channel);
+      }
+      if (call.method == 'dispose' &&
+          ++disposedPlayers == playerEvents.length) {
+        audioDisposed.complete();
+      }
+      return null;
+    });
+    addTearDown(() {
+      for (final channel in [
+        audioGlobal,
+        audioEvents,
+        audioPlayers,
+        ...playerEvents,
+      ]) {
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+    });
+
+    await tester.runAsync(() async {
+      await StudyBibleDatabase.instance.loadBooks();
+      for (final verse in [8, 9, 10]) {
+        await repository.addBibleRangeToTag(
+          tag: tag,
+          bookNumber: 1,
+          chapter: 1,
+          verseStart: verse,
+          verseEnd: verse,
+        );
+      }
+      await tester.pumpWidget(_screen(size: size, repository: repository));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.chevron_right).first);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => tester.tap(find.byTooltip('Add entry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add note after entry 2'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'An inserted note');
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+
+    final inserted = await tester.runAsync(() => repository.loadEntries(tag));
+    expect(inserted!.map((entry) => entry.verse), [8, 9, 0, 10]);
+    expect(inserted[2].noteText, 'An inserted note');
+    expect(find.byTooltip('Move entry 4 to another position'), findsOneWidget);
+
+    await tester.runAsync(
+      () => tester.tap(find.byTooltip('Move entry 3 to another position')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Move entry 3'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '1');
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Move entry 3'), findsNothing);
+    expect(find.textContaining('Could not move the entry'), findsNothing);
+    final reordered = await tester.runAsync(() => repository.loadEntries(tag));
+    expect(reordered!.map((entry) => entry.verse), [0, 8, 9, 10]);
+    expect(reordered.first.id, inserted[2].id);
+    await tester.runAsync(
+      () => audioDisposed.future.timeout(const Duration(seconds: 10)),
+    );
   });
 
   for (final size in [const Size(430, 932), const Size(1024, 1366)]) {

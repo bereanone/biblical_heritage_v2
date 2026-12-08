@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
 """Stage install-time packs without changing Flutter asset paths or originals."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 
+from stage_publisher_content import audio_packages, check_top_shelf_audio, digest
+
 PACKS = ('bible_audio_1', 'bible_audio_2', 'reader_voices', 'library_audio_1', 'library_audio_2')
 LIMIT = 1400 * 1000 * 1000  # Margin below Play's individual pack limit.
 
 def stage(source: Path, destination: Path):
+    library = json.loads((source / "assets/bundled_library/manifest.json").read_text())
+
+    def file_info(key):
+        file = source / key
+        return (digest(file), file.stat().st_size) if file.is_file() else None
+
+    check_top_shelf_audio(source, library, audio_packages(source), file_info)
     files = sorted((source / 'assets/audio/qwen_bible').rglob('*'))
     files = [p for p in files if p.is_file()]
     voices = [p for p in sorted((source / 'assets/audio/kokoro').rglob('*')) if p.is_file()]

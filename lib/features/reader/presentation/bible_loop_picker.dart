@@ -8,37 +8,56 @@ class BibleLoopControl extends StatelessWidget {
     required this.active,
     required this.onTap,
     required this.onLongPress,
+    this.controlKey = const ValueKey('bible-audio-loop'),
+    this.readerName = 'Bible',
   });
 
   final bool active;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final Key controlKey;
+  final String readerName;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final label = active
+        ? 'Turn off $readerName loop'
+        : 'Start $readerName loop';
     return Semantics(
-      label: active ? 'Turn off Bible loop' : 'Start Bible loop',
+      label: label,
+      hint: 'Press and hold for loop options',
+      selected: active,
       button: true,
-      child: InkWell(
-        key: const ValueKey('bible-audio-loop'),
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: IgnorePointer(
-          child: IconButton(
-            isSelected: active,
-            style: IconButton.styleFrom(
-              backgroundColor: active
-                  ? colors.primaryContainer
-                  : colors.surfaceContainerHighest,
-              foregroundColor: active
-                  ? colors.onPrimaryContainer
-                  : colors.onSurface,
+      // The inner IconButton is wrapped in IgnorePointer (the InkWell owns tap
+      // and long-press), so its own `tooltip:` would never show. This Tooltip
+      // gives the same hover label the other reader controls have. Manual
+      // trigger mode keeps touch long-press free for the loop options sheet,
+      // and Semantics above already announces the label.
+      child: Tooltip(
+        message: label,
+        triggerMode: TooltipTriggerMode.manual,
+        excludeFromSemantics: true,
+        child: InkWell(
+          key: controlKey,
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: IgnorePointer(
+            child: IconButton(
+              isSelected: active,
+              style: IconButton.styleFrom(
+                backgroundColor: active
+                    ? colors.primaryContainer
+                    : colors.surfaceContainerHighest,
+                foregroundColor: active
+                    ? colors.onPrimaryContainer
+                    : colors.onSurface,
+              ),
+              icon: const Icon(Icons.repeat_rounded),
+              selectedIcon: const Icon(Icons.repeat_on_rounded),
+              onPressed: () {},
             ),
-            icon: const Icon(Icons.repeat_rounded),
-            selectedIcon: const Icon(Icons.repeat_on_rounded),
-            onPressed: () {},
           ),
         ),
       ),

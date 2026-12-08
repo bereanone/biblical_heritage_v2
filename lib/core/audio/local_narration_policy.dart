@@ -1,24 +1,16 @@
 import 'package:flutter/foundation.dart';
 
-/// Mobile playback consumes recordings; short note saves are the sole mobile
-/// generation task. Book generation is available on Windows and Mac.
+/// Playback uses saved recordings on every platform. Only saving a user note
+/// may request speech creation; book playback never starts a synthesis job.
 class LocalNarrationPolicy {
-  static bool get savedPlaybackOnly =>
+  static bool get savedPlaybackOnly => true;
+  static bool get canGenerateBooks => false;
+  static bool get limitsNotePreparation =>
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.android;
-
-  static bool get canGenerateBooks =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.windows);
-
-  // Bounds preparation of one saved note, including any spoken title. These
-  // are work limits, not a guarantee of temperature or rendering duration.
   static const maxMobileNoteCharacters = 1600;
   static const maxNoteChunkCharacters = 320;
-
-  static double noteSynthesisSpeed(double speed) =>
-      savedPlaybackOnly ? 1 : speed;
+  static double noteSynthesisSpeed(double speed) => 1;
 }
 
 class SavedAudioUnavailable implements Exception {

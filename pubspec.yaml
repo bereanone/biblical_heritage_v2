@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.6+157
+version: 2.0.8+158
 
 environment:
   sdk: ^3.11.1
@@ -35,13 +35,26 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   archive: ^4.0.9
+  characters: ^1.4.1
   crypto: ^3.0.7
   file_picker: ^8.3.7
+  html: ^0.15.7
+  xml: ^7.0.1
+  docx_creator: 1.4.0
+  flutter_native_html_to_pdf: 3.1.0
+  webview_all: 1.5.5
+  webview_flutter: 4.14.1
   flutter_paste_input: ^1.0.0
   image: ^4.8.0
   package_info_plus: ^8.3.1
   path: ^1.9.1
   path_provider: ^2.1.5
+  pdfrx: 2.2.24
+  pdfrx_engine: 0.3.9
+  pdfium_dart: 0.1.3
+  ffi: 2.2.0
+  shared_preferences: ^2.5.5
+  speech_to_text: 7.4.0
   scrollable_positioned_list: ^0.3.8
   sqflite: ^2.4.1
   sqflite_common_ffi: ^2.3.6
@@ -65,8 +78,10 @@ dev_dependencies:
   flutter_launcher_icons: ^0.13.1
   vm_service: ^15.0.2
   version: ^3.0.2
-  shared_preferences: ^2.5.5
 
+  fake_async: any
+  webview_flutter_platform_interface: any
+  audioplayers_platform_interface: any
 flutter_launcher_icons:
   android: true
   ios: true
@@ -84,11 +99,14 @@ flutter:
 
   uses-material-design: true
   assets:
+    - assets/publisher_delivery.json
+    - assets/journal/
     - assets/audio/pronunciation/
     - assets/audio/qwen_test/
     - assets/audio/qwen_bible/
     - assets/audio/qwen_loop_cues/
     - assets/audio/qwen_loop_cues_android/
+    - assets/promises/
     - assets/databases/bible_base.db
     - assets/databases/cross_references.db
     - assets/databases/user.db
@@ -96,6 +114,7 @@ flutter:
     - assets/elibrary_sources/pioneer_sources.json
     - assets/bundled_library/
     - assets/bundled_library/files/
+    - assets/bundled_library/word_timings/
     # Flutter directory assets are not recursive. Keep each bundled capture
     # folder explicit so release builds contain the HTML, metadata, and cover.
     - assets/scans/CIS/
@@ -157,6 +176,9 @@ flutter:
 
 # Local native fix: explicit Kokoro dictionary mode; upstream package preserved.
 dependency_overrides:
+  # Preserve original PDF text spacing when rebuilding edited page streams.
+  pdfium_flutter:
+    path: packages/pdfium_flutter_spacing
   sherpa_onnx_ios:
     path: packages/sherpa_onnx_ios_lexicon
   sherpa_onnx_macos:

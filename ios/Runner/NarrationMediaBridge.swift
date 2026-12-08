@@ -394,6 +394,10 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
   private var lastReportedFrame: Int64 = 0
   private var playing = false
   private var generation = 0
+  private var scheduledEndFrame: Int64?
+  private var scheduledCompletion: (() -> Void)?
+  private var endObservedAt: TimeInterval?
+  private var completionTimer: Timer?
   private var rate: Double = 1.0
   private var pitchSemitones: Double = 0.0
   private var loopStartFrame: Int64?
@@ -449,6 +453,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
   }
 
   deinit {
+    completionTimer?.invalidate()
     pendingRouteRebuild?.cancel()
     for observer in routeObservers { NotificationCenter.default.removeObserver(observer) }
     cuePlayer?.stop()
@@ -607,6 +612,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
     let wasPlaying = playing
     let frame = max(lastReportedFrame, currentFrame())
     generation += 1
+    cancelScheduledCompletion()
     playing = false
     playerNode.stop()
     savedFrame = min(frame, file.length)
@@ -776,41 +782,48 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
       connectGraph(file)
     }
     generation += 1
+    cancelScheduledCompletion()
     playerNode.stop()
 
     let gen = generation
-    playerNode.scheduleSegment(file, startingFrame: AVAudioFramePosition(savedFrame), frameCount: AVAudioFrameCount(remaining), at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-      DispatchQueue.main.async { [weak self] in
-        guard let self = self, self.generation == gen, self.playing else { return }
-        self.savedFrame = endFrame
-        self.lastReportedFrame = endFrame
-        self.playing = false
-        self.engine.pause()
-        if let event = nextEvent {
-          self.playCueSequence(event.paths) { [weak self] in
-            guard let self = self, self.generation == gen else { return }
-            do { try self.handlePlay(result: { _ in }) }
-            catch { self.channel.invokeMethod("error", arguments: "Announcement resume failed: \(error.localizedDescription)") }
-          }
-        } else if let loopStart = self.loopStartFrame, self.loopEndFrame != nil {
-          self.savedFrame = loopStart
-          self.lastReportedFrame = loopStart
-          let restart = { [weak self] in
-            guard let self = self, self.generation == gen else { return }
-            do {
-              try self.handlePlay(result: { _ in })
-              self.channel.invokeMethod("looped", arguments: nil)
-            } catch {
-              self.channel.invokeMethod("error", arguments: "Repeat failed: \(error.localizedDescription)")
-            }
-          }
-          var paths = self.eventAt(loopStart)?.paths ?? []
-          if let path = self.loopCuePath, !path.isEmpty { paths.append(path) }
-          self.playCueSequence(paths, then: restart)
-        } else {
-          self.channel.invokeMethod("complete", arguments: nil)
+    let finish = { [weak self] in
+      guard let self = self, self.generation == gen, self.playing else { return }
+      self.cancelScheduledCompletion()
+      self.savedFrame = endFrame
+      self.lastReportedFrame = endFrame
+      self.playing = false
+      self.engine.pause()
+      if let event = nextEvent {
+        self.playCueSequence(event.paths) { [weak self] in
+          guard let self = self, self.generation == gen else { return }
+          do { try self.handlePlay(result: { _ in }) }
+          catch { self.channel.invokeMethod("error", arguments: "Announcement resume failed: \(error.localizedDescription)") }
         }
+      } else if let loopStart = self.loopStartFrame, self.loopEndFrame != nil {
+        self.savedFrame = loopStart
+        self.lastReportedFrame = loopStart
+        let restart = { [weak self] in
+          guard let self = self, self.generation == gen else { return }
+          do {
+            try self.handlePlay(result: { _ in })
+            self.channel.invokeMethod("looped", arguments: nil)
+          } catch {
+            self.channel.invokeMethod("error", arguments: "Repeat failed: \(error.localizedDescription)")
+          }
+        }
+        var paths = self.eventAt(loopStart)?.paths ?? []
+        if let path = self.loopCuePath, !path.isEmpty { paths.append(path) }
+        self.playCueSequence(paths, then: restart)
+      } else {
+        self.channel.invokeMethod("complete", arguments: nil)
       }
+    }
+    scheduledEndFrame = endFrame
+    scheduledCompletion = finish
+    playerNode.scheduleSegment(file, startingFrame: AVAudioFramePosition(savedFrame),
+                               frameCount: AVAudioFrameCount(remaining), at: nil,
+                               completionCallbackType: .dataPlayedBack) { _ in
+      DispatchQueue.main.async { finish() }
     }
 
     engine.prepare()
@@ -826,6 +839,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
     } catch {
       // Discard the failed schedule, retain the passage, and rebuild on retry.
       generation += 1
+      cancelScheduledCompletion()
       playerNode.stop()
       engine.stop()
       playing = false
@@ -833,6 +847,14 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
       throw error
     }
     playing = true
+    // Keep boundary recovery active even when the reader isn't polling its
+    // playback state, such as while the device is locked.
+    let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+      guard let self, self.generation == gen else { return }
+      self.reconcileScheduledCompletion(at: self.currentFrame())
+    }
+    completionTimer = timer
+    RunLoop.main.add(timer, forMode: .common)
     result(nil)
   }
 
@@ -840,6 +862,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
     if cueCompletion != nil {
       cancelCue()
       generation += 1
+      cancelScheduledCompletion()
       result(nil)
       return
     }
@@ -847,6 +870,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
     savedFrame = currentFrame()
     lastReportedFrame = savedFrame
     generation += 1
+    cancelScheduledCompletion()
     playerNode.stop()
     engine.pause()
     playing = false
@@ -891,6 +915,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
     pendingRouteRebuild = nil
     cancelCue()
     generation += 1
+    cancelScheduledCompletion()
     playerNode.stop()
     engine.stop()
     audioFile = nil
@@ -1016,6 +1041,34 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
     result(nil)
   }
 
+  private func cancelScheduledCompletion() {
+    completionTimer?.invalidate()
+    completionTimer = nil
+    scheduledCompletion = nil
+    scheduledEndFrame = nil
+    endObservedAt = nil
+  }
+
+  private func reconcileScheduledCompletion(at frame: Int64) {
+    guard playing, let end = scheduledEndFrame, frame >= end else {
+      endObservedAt = nil
+      return
+    }
+    // The render clock can reach the boundary before the last sample has
+    // reached the speaker. Allow the output route to drain before filling in
+    // for a completion callback that has not arrived.
+    let now = ProcessInfo.processInfo.systemUptime
+    guard let observed = endObservedAt else {
+      endObservedAt = now
+      return
+    }
+    let bufferDuration = AVAudioSession.sharedInstance().ioBufferDuration
+    let drainTime = max(0.25, playerNode.outputPresentationLatency + 2 * bufferDuration)
+    if now - observed >= drainTime {
+      scheduledCompletion?()
+    }
+  }
+
   private func handleState() -> [String: Any] {
     let file = audioFile
     let duration = file.map { Double($0.length) / $0.processingFormat.sampleRate } ?? 0
@@ -1053,6 +1106,7 @@ final class RecordedBibleAudioBridge: NSObject, AVAudioPlayerDelegate {
 
   private func stopPrior() {
     generation += 1
+    cancelScheduledCompletion()
     playing = false
     playerNode.stop()
     engine.stop()

@@ -37,6 +37,8 @@ const libraryBibleBookAliases = <String, String>{
   'deut.': 'Deuteronomy',
   'eccl': 'Ecclesiastes',
   'eccl.': 'Ecclesiastes',
+  'eccles': 'Ecclesiastes',
+  'eccles.': 'Ecclesiastes',
   'esth': 'Esther',
   'esth.': 'Esther',
   'exod': 'Exodus',
@@ -51,6 +53,7 @@ const libraryBibleBookAliases = <String, String>{
   'hab.': 'Habakkuk',
   'hag': 'Haggai',
   'hag.': 'Haggai',
+  'hebrew': 'Hebrews',
   'heb': 'Hebrews',
   'heb.': 'Hebrews',
   'hos': 'Hosea',
@@ -211,7 +214,7 @@ const libraryBibleBookAliases = <String, String>{
 
 String expandedLibraryBibleBook(String source) {
   final value = source
-      .replaceAll('.', '')
+      .replaceAll(RegExp(r'[.,]'), '')
       .trim()
       .replaceFirstMapped(
         RegExp(r'^(III|II|I)\s+', caseSensitive: false),

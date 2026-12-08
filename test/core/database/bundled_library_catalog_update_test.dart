@@ -127,6 +127,51 @@ void main() {
     },
   );
   test(
+    'preserves the existing owner of the same signed Daniel edition',
+    () async {
+      const incoming = BundledLibraryCatalogUpdate.storyOfDanielId;
+      const existing = BundledLibraryCatalogUpdate.legacyStoryOfDanielId;
+      const hash = BundledLibraryCatalogUpdate.storyOfDanielHash;
+      for (final (database, id, title) in [
+        (source, incoming, 'Updated Daniel'),
+        (destination, existing, 'Installed Daniel'),
+      ]) {
+        await book(database, id, title);
+        await database.update('library_items', {'file_hash': hash});
+        await database.insert('library_document_sections', {
+          'id': 'daniel-preface',
+          'library_item_id': id,
+          'display_order': 0,
+          'title': title,
+        });
+      }
+      await destination.execute(
+        'CREATE TABLE test_bookmark (item_id TEXT, text TEXT)',
+      );
+      await destination.insert('test_bookmark', {
+        'item_id': existing,
+        'text': 'My bookmark',
+      });
+      expect(await update(ids: {incoming}), 1);
+      expect(await update(ids: {incoming}), 0);
+      final item = (await destination.query('library_items')).single;
+      expect(item['id'], existing);
+      expect(item['title'], 'Updated Daniel');
+      expect(item['last_opened'], 'reading-position');
+      final section = (await destination.query(
+        'library_document_sections',
+      )).single;
+      expect(section['id'], 'daniel-preface');
+      expect(section['library_item_id'], existing);
+      expect(section['title'], 'Updated Daniel');
+      expect(
+        (await destination.query('test_bookmark')).single['item_id'],
+        existing,
+      );
+    },
+  );
+
+  test(
     'book-specific revision leaves the other installed book untouched',
     () async {
       await book(source, 'bundled', 'Corrected BRHC');

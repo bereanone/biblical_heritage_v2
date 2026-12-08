@@ -594,7 +594,7 @@ class _HashTagTrashDialogState extends State<HashTagTrashDialog> {
                       controller: searchController,
                       autofocus: true,
                       autocorrect: false,
-                      enableSuggestions: false,
+                      enableSuggestions: true,
                       textCapitalization: TextCapitalization.none,
                       onChanged: (_) => setDialogState(() {}),
                       onSubmitted: (value) {

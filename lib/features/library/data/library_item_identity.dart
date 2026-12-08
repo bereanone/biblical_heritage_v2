@@ -36,6 +36,17 @@ bool isManagedEgwCollectionName(String? collectionName) {
       normalized == 'egw manuscript releases';
 }
 
+/// Refreshing original-source files must preserve a vetted managed edition
+/// and must not revive an entry the reader removed.
+bool protectFromOfficialRefresh(Map<String, Object?>? row) {
+  final path = row?['relative_path']
+      ?.toString()
+      .replaceAll('\\', '/')
+      .toLowerCase();
+  return row?['deleted_at']?.toString().trim().isNotEmpty == true ||
+      path?.startsWith('research/managedbundles/') == true;
+}
+
 /// Every table keyed by `library_item_id` whose rows belong to exactly one
 /// library item. Shared by [migrateManagedLibraryItemId] (renaming a live
 /// item) and [reassociateOrphanCanonicalGeneration] (grafting an orphaned

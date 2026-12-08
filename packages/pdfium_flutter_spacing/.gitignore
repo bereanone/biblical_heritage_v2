@@ -1,0 +1,8 @@
+darwin/PDFium.xcframework/
+darwin/.pdfium_hash
+darwin/*.zip
+android/src/main/jniLibs/
+android/.lib/
+android/.cxx/
+android/.gradle/
+android/build/

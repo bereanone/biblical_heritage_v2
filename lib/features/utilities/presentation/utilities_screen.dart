@@ -16,9 +16,7 @@ import '../../library/presentation/set_up_my_library_screen.dart';
 import '../../library/presentation/import_pioneer_library_screen.dart';
 import '../data/study_bible_backup_service.dart';
 import '../data/study_bible_storage_index_report_service.dart';
-import 'library_root_setup_screen.dart';
 import '../../reader/presentation/bible_explorer_screen.dart';
-import 'elibrary_download_screen.dart';
 import 'elibrary_setup_screen.dart';
 import 'user_content_removal_screen.dart';
 
@@ -38,7 +36,8 @@ class UtilitiesScreen extends StatelessWidget {
   final ValueChanged<AppThemeMode> onThemeChanged;
 
   MinistryProfile get _ministry =>
-      _enrollment.state.value?.displayProfile ?? MinistryProfile.biblicalHeritage;
+      _enrollment.state.value?.displayProfile ??
+      MinistryProfile.biblicalHeritage;
 
   String? get _bibleReadingsStoreUrl {
     if (kIsWeb) return null;
@@ -165,8 +164,9 @@ class UtilitiesScreen extends StatelessWidget {
         title: const Text('Backup User Data'),
         content: const Text(
           'Saves your tags, notes, highlights, markup, bookmarks, '
-          'presentations, and settings. Downloaded EGW books are not included '
-          'because they can be downloaded again.',
+          'presentations, settings, and Journal entries, folders and history. '
+          'Save external Journal Word and PDF files separately. '
+          'Downloaded EGW books can be downloaded again.',
         ),
         actions: [
           FilledButton(
@@ -229,7 +229,9 @@ class UtilitiesScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Text(
-              'This will replace your current user data.\n\n'
+              'This will replace your tags, notes, highlights, bookmarks, '
+              'presentations, and app settings.\n\n'
+              '${inspection.includesJournal ? 'This backup will also replace your Journal entries, folders, Trash and history. Reconnect saved Word or PDF files after restoring.\n\n' : ''}'
               'Backups are for your own personal data and personal-use library files. '
               'You are responsible for following copyright and source-site rules. '
               'Library PDF/EPUB files should not be shared or redistributed.\n\n'
@@ -739,10 +741,10 @@ class UtilitiesScreen extends StatelessWidget {
                                   key: const Key('utilities-section-elibrary'),
                                   title: 'Existing eLibrary Tools (Advanced)',
                                   helperText:
-                                      'Technical tools for storage, downloads, imports, and indexing. Most people should use Set Up My Library above instead.',
+                                      'Tools for downloads, imports, and repair.',
                                   actions: [
                                     _UtilityActionButton(
-                                      label: 'eLibrary Setup',
+                                      label: 'Download Books',
                                       icon: Icons.library_books_outlined,
                                       filled: true,
                                       onPressed: () {
@@ -750,19 +752,6 @@ class UtilitiesScreen extends StatelessWidget {
                                           MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const ELibrarySetupScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    _UtilityActionButton(
-                                      label: 'Download Books',
-                                      icon: Icons.download_rounded,
-                                      filled: false,
-                                      onPressed: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const ELibraryDownloadScreen(),
                                           ),
                                         );
                                       },
@@ -776,19 +765,6 @@ class UtilitiesScreen extends StatelessWidget {
                                           MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const ImportPioneerLibraryScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    _UtilityActionButton(
-                                      label: 'Library Storage',
-                                      icon: Icons.library_books_outlined,
-                                      filled: false,
-                                      onPressed: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const LibraryRootSetupScreen(),
                                           ),
                                         );
                                       },
@@ -903,10 +879,10 @@ class UtilitiesScreen extends StatelessWidget {
                                   key: const Key('utilities-section-elibrary'),
                                   title: 'Existing eLibrary Tools (Advanced)',
                                   helperText:
-                                      'Technical tools for storage, downloads, imports, and indexing. Most people should use Set Up My Library above instead.',
+                                      'Tools for downloads, imports, and repair.',
                                   actions: [
                                     _UtilityActionButton(
-                                      label: 'eLibrary Setup',
+                                      label: 'Download Books',
                                       icon: Icons.library_books_outlined,
                                       filled: true,
                                       onPressed: () {
@@ -914,19 +890,6 @@ class UtilitiesScreen extends StatelessWidget {
                                           MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const ELibrarySetupScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    _UtilityActionButton(
-                                      label: 'Download Books',
-                                      icon: Icons.download_rounded,
-                                      filled: false,
-                                      onPressed: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const ELibraryDownloadScreen(),
                                           ),
                                         );
                                       },
@@ -940,19 +903,6 @@ class UtilitiesScreen extends StatelessWidget {
                                           MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const ImportPioneerLibraryScreen(),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                    _UtilityActionButton(
-                                      label: 'Library Storage',
-                                      icon: Icons.library_books_outlined,
-                                      filled: false,
-                                      onPressed: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const LibraryRootSetupScreen(),
                                           ),
                                         );
                                       },

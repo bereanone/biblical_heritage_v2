@@ -21,7 +21,7 @@ void main() {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
   );
   final asset = LibraryDocumentAsset('${sha256.convert(bytes)}.png', bytes);
-  Map<String, Object?> block(String item) => {
+  Map<String, Object?> block(String item, LibraryDocumentAsset image) => {
     'id': '$item-image',
     'library_item_id': item,
     'section_id': '$item-section',
@@ -30,29 +30,34 @@ void main() {
     'plain_text': 'Original illustration',
     'formatted_content': LibraryFormattedContent(
       nodes: [
-        {'type': 'image', 'source': asset.name, 'rotation_degrees': 90},
+        {'type': 'image', 'source': image.name, 'rotation_degrees': 90},
       ],
     ).toJson(),
   };
-  Future<void> seed(String item, {String? hash}) async {
+  Future<void> seed(
+    String item, {
+    String? hash,
+    LibraryDocumentAsset? image,
+  }) async {
     await db.insert('library_document_conversion', {
       'library_item_id': item,
       'source_hash': hash ?? revision,
       'status': 'complete',
       'canonicalizer_version': 34,
     });
-    await db.insert('library_document_blocks', block(item));
+    await db.insert('library_document_blocks', block(item, image ?? asset));
   }
 
-  Future<void> store(String item) => db.transaction(
-    (txn) => LibraryDocumentAssets.store(
-      txn,
-      itemId: item,
-      sourceHash: revision,
-      assets: [asset],
-      coverAssetName: asset.name,
-    ),
-  );
+  Future<void> store(String item, [LibraryDocumentAsset? image]) =>
+      db.transaction(
+        (txn) => LibraryDocumentAssets.store(
+          txn,
+          itemId: item,
+          sourceHash: revision,
+          assets: [image ?? asset],
+          coverAssetName: (image ?? asset).name,
+        ),
+      );
   Future<Directory?> restore(String item) =>
       LibraryDocumentAssets.restore(db: db, itemId: item, libraryRoot: root);
   setUp(() async {
@@ -90,6 +95,75 @@ void main() {
       await store('smith');
       expect(await db.query('library_asset_blobs'), hasLength(1));
       expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+    },
+  );
+
+  test(
+    'restores original images larger than the Android cursor window',
+    () async {
+      final largeBytes = Uint8List(5 * 1024 * 1024 + 31);
+      largeBytes[0] = 42;
+      largeBytes[largeBytes.length - 1] = 59;
+      final image = LibraryDocumentAsset(
+        '${sha256.convert(largeBytes)}.png',
+        largeBytes,
+      );
+      await seed('large', image: image);
+      await store('large', image);
+      final restored = (await restore('large'))!;
+      final file = File(p.join(restored.path, image.name));
+      expect(
+        await sha256.bind(file.openRead()).first,
+        sha256.convert(largeBytes),
+      );
+      final covers = await LibraryDocumentAssets.restoreCovers(
+        db: db,
+        itemIds: {'large'},
+        libraryRoot: root,
+      );
+      expect(covers['large'], file.path);
+    },
+  );
+
+  test(
+    'opening an illustrated book reads no image until it is requested',
+    () async {
+      final otherBytes = Uint8List.fromList([1, 2, 3]);
+      final other = LibraryDocumentAsset(
+        '${sha256.convert(otherBytes)}.png',
+        otherBytes,
+      );
+      await seed('illustrated');
+      await db.insert('library_document_blocks', {
+        ...block('illustrated', other),
+        'id': 'second-image',
+        'display_order': 1,
+      });
+      await db.transaction(
+        (txn) => LibraryDocumentAssets.store(
+          txn,
+          itemId: 'illustrated',
+          sourceHash: revision,
+          assets: [asset, other],
+        ),
+      );
+      final load = (await LibraryDocumentAssets.openReaderImages(
+        db: db,
+        itemId: 'illustrated',
+        libraryRoot: root,
+      ))!;
+      final cache = Directory(p.join(root.path, '_database_assets'));
+      expect(await cache.exists(), isFalse);
+      expect(await load('missing.png'), isNull);
+      expect(await cache.exists(), isFalse);
+      final file = (await load(asset.name))!;
+      expect(await file.readAsBytes(), asset.bytes);
+      expect(
+        await File(p.join(file.parent.path, other.name)).exists(),
+        isFalse,
+      );
+      expect(await load(asset.name), same(file));
+      expect(await (await load(other.name))!.readAsBytes(), other.bytes);
     },
   );
 
@@ -197,7 +271,7 @@ void main() {
         p.join(extraction.path, 'unrelated-modern-cover.png'),
       ).writeAsString('omit');
       final collected = await LibraryDocumentAssets.collect(
-        blocks: [block('smith')],
+        blocks: [block('smith', asset)],
         directory: extraction,
       );
       expect(collected.map((a) => a.name), [asset.name]);
@@ -206,7 +280,7 @@ void main() {
       ).writeAsString('wrong bytes');
       await expectLater(
         LibraryDocumentAssets.collect(
-          blocks: [block('smith')],
+          blocks: [block('smith', asset)],
           directory: extraction,
         ),
         throwsFormatException,

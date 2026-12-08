@@ -6,9 +6,19 @@ import 'highlight_render.dart';
 import 'highlight_paint_button.dart';
 import 'reader_selection_help.dart';
 import 'viewer_search_dialog.dart';
+import 'viewer_search_models.dart';
+import 'reader_search_mode_picker.dart';
 
 class MarkupSettingsScreen extends StatefulWidget {
-  const MarkupSettingsScreen({super.key, this.canApplyHighlight = false});
+  const MarkupSettingsScreen({
+    super.key,
+    this.canApplyHighlight = false,
+    this.initialReviewMode = ReaderSearchMode.bible,
+    this.returnBibleReviewSelection = false,
+  });
+
+  final ReaderSearchMode initialReviewMode;
+  final bool returnBibleReviewSelection;
 
   /// Only the Bible reader can supply a live selection to apply on return.
   final bool canApplyHighlight;
@@ -31,6 +41,7 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
     _PaletteChoice('Stone', '#B8A39A'),
     _PaletteChoice('Mint', '#CFEAA5'),
     _PaletteChoice('Lilac', '#CFC3E8'),
+    _PaletteChoice('Gold', '#F7D87D'),
   ];
 
   final HighlightGroupsRepository _repository = HighlightGroupsRepository();
@@ -72,14 +83,16 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
     });
   }
 
+  bool _nameExists(String name, {int? except}) => _groups.any(
+    (group) =>
+        group.id != except &&
+        group.name.trim().toLowerCase() == name.toLowerCase(),
+  );
+
   Future<void> _addGroup() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
-    final duplicate = _groups.any(
-      (group) => group.name.trim().toLowerCase() == name.toLowerCase(),
-    );
-    if (duplicate) {
-      if (!mounted) return;
+    final typed = _nameController.text.trim();
+    final name = typed.isEmpty ? 'Default ${_selected.name}' : typed;
+    if (_nameExists(name)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('A highlight group named "$name" already exists.'),
@@ -88,8 +101,56 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
       return;
     }
     await _repository.createGroup(name: name, colorHex: _selected.hex);
+    if (!mounted) return;
     _nameController.clear();
     await _load();
+  }
+
+  Future<void> _renameGroup(HighlightGroupRecord group) async {
+    final form = GlobalKey<FormState>();
+    var candidate = group.name;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        void save() {
+          if (form.currentState?.validate() == true) {
+            Navigator.of(dialogContext).pop(candidate.trim());
+          }
+        }
+
+        return AlertDialog(
+          title: const Text('Rename Highlight Group'),
+          content: Form(
+            key: form,
+            child: TextFormField(
+              initialValue: group.name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Group Name'),
+              onChanged: (text) => candidate = text,
+              onFieldSubmitted: (_) => save(),
+              validator: (_) {
+                final name = candidate.trim();
+                if (name.isEmpty) return 'Enter a group name.';
+                if (_nameExists(name, except: group.id)) {
+                  return 'That name is already in use.';
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(onPressed: save, child: const Text('Save')),
+          ],
+        );
+      },
+    );
+    if (name == null || name == group.name || !mounted) return;
+    await _repository.renameGroup(group.id, name);
+    if (mounted) await _load();
   }
 
   Future<void> _deleteGroup(HighlightGroupRecord group) async {
@@ -111,12 +172,17 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
 
   Future<void> _showGroupUsage(HighlightGroupRecord group) async {
     if (!mounted) return;
-    await showViewerSearchDialog(
+    final ViewerSearchSelection? selection = await showViewerSearchDialog(
       context,
       fontScale: 1.0,
+      initialMode: widget.initialReviewMode,
       initialHighlightGroupId: group.id,
       startInHighlightMode: true,
     );
+    if (!mounted || selection == null || !widget.returnBibleReviewSelection) {
+      return;
+    }
+    Navigator.of(context).pop(selection);
   }
 
   @override
@@ -133,7 +199,7 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Color Setup'),
+        title: const Text('Color Setup & Management'),
         actions: [
           IconButton(
             tooltip: 'Highlighting help',
@@ -162,14 +228,18 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
                               : null,
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'The paintbrush applies highlighting to selected text. '
-                          'The color sample opens this setup screen.',
+                        Text(
+                          widget.initialReviewMode == ReaderSearchMode.bible
+                              ? 'The paintbrush applies highlighting to selected text. '
+                                    'The color sample opens this setup screen.'
+                              : 'Use the eye beside a group to review passages in its color.',
                         ),
                         if (!widget.canApplyHighlight) ...[
                           const SizedBox(height: 6),
-                          const Text(
-                            'Select text in the Bible first, then tap Paint.',
+                          Text(
+                            widget.initialReviewMode == ReaderSearchMode.bible
+                                ? 'Select text in the Bible first, then tap Paint.'
+                                : 'Select text in eLibrary first, then choose Highlight.',
                           ),
                         ],
                       ],
@@ -184,7 +254,7 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text('Step 1: Choose a color'),
-                const Text('Step 2: Name the group'),
+                const Text('Step 2: Name the group (optional)'),
                 const Text('Step 3: Tap Add'),
                 const SizedBox(height: 18),
                 Text(
@@ -200,30 +270,33 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
                   children: _palette
                       .map((choice) {
                         final selected = choice == _selected;
-                        return GestureDetector(
-                          onTap: () => setState(() => _selected = choice),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: choice.color,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected
-                                    ? Colors.white
-                                    : Colors.transparent,
-                                width: 2,
-                              ),
-                              boxShadow: selected
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.25,
+                        return Tooltip(
+                          message: choice.name,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _selected = choice),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: choice.color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: selected
+                                      ? Colors.white
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                                boxShadow: selected
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.25,
+                                          ),
+                                          blurRadius: 4,
                                         ),
-                                        blurRadius: 4,
-                                      ),
-                                    ]
-                                  : null,
+                                      ]
+                                    : null,
+                              ),
                             ),
                           ),
                         );
@@ -236,8 +309,9 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
                     Expanded(
                       child: TextField(
                         controller: _nameController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Group Name',
+                          hintText: 'Default ${_selected.name}',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -315,7 +389,10 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  '$usedCount use${usedCount == 1 ? '' : 's'}',
+                                  widget.initialReviewMode ==
+                                          ReaderSearchMode.bible
+                                      ? '$usedCount use${usedCount == 1 ? '' : 's'}'
+                                      : '$usedCount Bible use${usedCount == 1 ? '' : 's'}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
@@ -337,9 +414,15 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
                             },
                           ),
                           IconButton(
+                            key: ValueKey(('review-highlight-group', group.id)),
                             tooltip: 'Review highlights',
                             onPressed: () => _showGroupUsage(group),
                             icon: const Icon(Icons.visibility_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Rename highlight group',
+                            onPressed: () => _renameGroup(group),
+                            icon: const Icon(Icons.edit_outlined),
                           ),
                           IconButton(
                             tooltip: 'Delete group',
@@ -379,11 +462,15 @@ class _MarkupSettingsScreenState extends State<MarkupSettingsScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: spec.textColor,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: spec.textColor,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

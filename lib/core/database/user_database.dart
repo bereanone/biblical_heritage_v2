@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -15,10 +16,24 @@ class UserDatabase {
 
   static final UserDatabase instance = UserDatabase._();
 
+  static const _exclusiveZoneKey = #userDatabaseExclusiveOwner;
+
   Database? _database;
   Future<Database>? _opening;
+  Future<void>? _restoreFinished;
+  Object? _exclusiveOwner;
+
+  /// True while a connection is open or being opened in this process.
+  bool get hasOpenConnection => _database != null || _opening != null;
+
+  bool get _ownsExclusiveAccess =>
+      _exclusiveOwner != null &&
+      identical(Zone.current[_exclusiveZoneKey], _exclusiveOwner);
 
   Future<Database> get database async {
+    while (_restoreFinished != null && !_ownsExclusiveAccess) {
+      await _restoreFinished;
+    }
     SandboxBootstrap.ensureSqfliteInitializedOnce();
     if (_database != null) {
       return _database!;
@@ -40,6 +55,54 @@ class UserDatabase {
     _opening = null;
     if (database != null) {
       await database.close();
+    }
+  }
+
+  Future<void> withClosedDatabaseForRestore(
+    Future<void> Function() restore,
+  ) async {
+    if (_restoreFinished != null) {
+      throw StateError('A user-data restore is already in progress.');
+    }
+    final completion = Completer<void>();
+    _restoreFinished = completion.future;
+    try {
+      try {
+        await _opening;
+      } catch (_) {
+        // A valid backup can replace a database that failed to open.
+      }
+      await close();
+      await restore();
+    } finally {
+      _restoreFinished = null;
+      completion.complete();
+    }
+  }
+
+  /// Runs [body] while every other caller of [database] in this process
+  /// waits, so nothing can create or open user.db between a safety check
+  /// and the work that depends on it. An open already in flight finishes
+  /// first. Only code inside [body] may open the database meanwhile.
+  Future<T> withExclusiveAccess<T>(Future<T> Function() body) async {
+    while (_restoreFinished != null) {
+      await _restoreFinished;
+    }
+    final completion = Completer<void>();
+    final owner = Object();
+    _restoreFinished = completion.future;
+    _exclusiveOwner = owner;
+    try {
+      try {
+        await _opening;
+      } catch (_) {
+        // A failed open leaves nothing open; the body checks the files.
+      }
+      return await runZoned(body, zoneValues: {_exclusiveZoneKey: owner});
+    } finally {
+      _exclusiveOwner = null;
+      _restoreFinished = null;
+      completion.complete();
     }
   }
 

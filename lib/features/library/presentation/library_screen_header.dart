@@ -8,7 +8,6 @@ class _LibraryHeader extends StatelessWidget {
     required this.onOpenBible,
     required this.onOpenLibraryRootSetup,
     required this.onOpenELibrarySetup,
-    required this.onRefresh,
     required this.onOpenCaptureImports,
   });
 
@@ -18,25 +17,12 @@ class _LibraryHeader extends StatelessWidget {
   final VoidCallback onOpenBible;
   final VoidCallback onOpenLibraryRootSetup;
   final VoidCallback onOpenELibrarySetup;
-  final VoidCallback onRefresh;
   final VoidCallback onOpenCaptureImports;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fontScale = libraryFontScaleOf(context);
-    final currentSelection = selection;
-    final hasRoot = currentSelection?.exists == true;
-    final label = currentSelection?.badgeLabel ?? 'No root';
-    final rootPath = currentSelection?.path;
-    final chipColor = switch (selection?.source) {
-      LibraryRootSource.userSelected => theme.colorScheme.primary,
-      LibraryRootSource.defaultAppFolder => theme.colorScheme.tertiary,
-      LibraryRootSource.legacyImplicit => theme.colorScheme.secondary,
-      LibraryRootSource.unknown => theme.colorScheme.error,
-      null => theme.colorScheme.onSurfaceVariant,
-    };
-
     final bibleButton = FilledButton.tonalIcon(
       onPressed: onOpenBible,
       icon: const Icon(Icons.arrow_back),
@@ -54,24 +40,6 @@ class _LibraryHeader extends StatelessWidget {
       style: _libraryTonalButtonStyle(context),
     );
 
-    final statusPill = Tooltip(
-      message: currentSelection == null
-          ? 'Choose a Library Root'
-          : '${currentSelection.statusLabel}\n${rootPath ?? 'No path selected.'}',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onOpenLibraryRootSetup,
-          borderRadius: BorderRadius.circular(999),
-          child: _StatusPill(
-            icon: hasRoot ? Icons.folder_open : Icons.folder_off_outlined,
-            label: label,
-            color: chipColor,
-          ),
-        ),
-      ),
-    );
-
     final captureImportButton = _CaptureImportButton(
       availableCount: captureImportReport?.availableCount ?? 0,
       loading: captureImportLoading,
@@ -79,8 +47,16 @@ class _LibraryHeader extends StatelessWidget {
     );
     final showCaptureImportButton =
         !captureImportLoading && (captureImportReport?.availableCount ?? 0) > 0;
+    final journalButton = IconButton(
+      tooltip: 'Journal',
+      onPressed: () => JournalScreen.open(context),
+      icon: const Icon(Icons.edit_note),
+    );
 
     final actionsMenu = _LibraryActionsMenu(
+      needsReconnect:
+          selection?.needsReconnect == true ||
+          selection?.isExplicitlySelected == false,
       onSelected: (value) {
         switch (value) {
           case 'root':
@@ -89,19 +65,24 @@ class _LibraryHeader extends StatelessWidget {
           case 'setup':
             onOpenELibrarySetup();
             break;
-          case 'refresh':
-            onRefresh();
-            break;
         }
       },
     );
 
+    final title = Text(
+      'eLibrary',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: libraryScaledTextStyle(
+        theme.textTheme.titleLarge,
+        libraryTitleScale(fontScale),
+        fontWeight: FontWeight.w800,
+        color: theme.colorScheme.onSurface,
+      ),
+    );
     final isNarrow = MediaQuery.sizeOf(context).width < 600;
 
     if (isNarrow) {
-      // Phone portrait: two-row layout to prevent right overflow.
-      // Row 1: back button + title (Expanded so it never overflows).
-      // Row 2: status pill + actions menu.
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,33 +91,20 @@ class _LibraryHeader extends StatelessWidget {
             children: [
               bibleButton,
               const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'eLibrary',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: libraryScaledTextStyle(
-                    theme.textTheme.titleLarge,
-                    libraryTitleScale(fontScale),
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
+              Expanded(child: title),
+              journalButton,
+              if (!showCaptureImportButton) actionsMenu,
+            ],
+          ),
+          if (showCaptureImportButton)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [captureImportButton, actionsMenu],
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              statusPill,
-              const SizedBox(width: 8),
-              if (showCaptureImportButton) ...[
-                captureImportButton,
-                const SizedBox(width: 8),
-              ],
-              actionsMenu,
-            ],
-          ),
+            ),
         ],
       );
     }
@@ -144,24 +112,11 @@ class _LibraryHeader extends StatelessWidget {
     // Wide layout (iPad / macOS): original single-row layout.
     return Row(
       children: [
-        Padding(padding: const EdgeInsets.only(left: 48), child: bibleButton),
+        bibleButton,
         const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            'eLibrary',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: libraryScaledTextStyle(
-              theme.textTheme.headlineMedium?.copyWith(fontFamily: 'Roboto'),
-              libraryTitleScale(fontScale),
-              fontWeight: FontWeight.w800,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-        ),
+        Flexible(child: title),
         const Spacer(),
-        statusPill,
-        const SizedBox(width: 8),
+        journalButton,
         if (showCaptureImportButton) ...[
           captureImportButton,
           const SizedBox(width: 8),
@@ -174,19 +129,23 @@ class _LibraryHeader extends StatelessWidget {
 }
 
 class _LibraryActionsMenu extends StatelessWidget {
-  const _LibraryActionsMenu({required this.onSelected});
+  const _LibraryActionsMenu({
+    required this.onSelected,
+    required this.needsReconnect,
+  });
 
   final ValueChanged<String> onSelected;
+  final bool needsReconnect;
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       tooltip: 'Library actions',
       onSelected: onSelected,
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 'root', child: Text('Choose Library Folder')),
-        PopupMenuItem(value: 'setup', child: Text('Open eLibrary Setup')),
-        PopupMenuItem(value: 'refresh', child: Text('Refresh Folders')),
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'setup', child: Text('Download Books')),
+        if (needsReconnect)
+          const PopupMenuItem(value: 'root', child: Text('Reconnect library')),
       ],
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -260,46 +219,6 @@ class _CaptureImportButton extends StatelessWidget {
         ),
       ),
       style: _libraryTonalButtonStyle(context),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: libraryControlTextStyle(
-              context,
-              Theme.of(context).textTheme.labelLarge,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

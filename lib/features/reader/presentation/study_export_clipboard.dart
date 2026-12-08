@@ -14,9 +14,15 @@ String studyExportHtml(String text, {String? formatJson}) {
   }).join();
 }
 
-Future<void> copyStudyExport({required String text, required String html}) async {
+/// [png], when given, is written as a real image beside the HTML, so apps and
+/// fields that read pictures paste the image instead of [text].
+Future<void> copyStudyExport({required String text, required String html, Uint8List? png}) async {
   try {
-    await const MethodChannel('studybible/rich_clipboard').invokeMethod<void>('write', {'text': text, 'html': '<html><body>$html</body></html>'});
+    await const MethodChannel('studybible/rich_clipboard').invokeMethod<void>('write', {
+      'text': text,
+      'html': '<html><body>$html</body></html>',
+      'png': ?png,
+    });
   } on MissingPluginException {
     await Clipboard.setData(ClipboardData(text: text));
   }

@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../core/database/library_asset_blob.dart';
 import 'library_document_models.dart';
 
 /// Immutable image bytes belonging to one explicit item/source revision.
@@ -155,8 +156,8 @@ class LibraryDocumentAssets {
   }
 
   /// Returns null for legacy generations without embedded assets. For an
-  /// embedded generation, completeness and every digest are verified before
-  /// creating an isolated, disposable cache. No EPUB or network is needed.
+  /// embedded generation, validate the complete image manifest and verify
+  /// each image before caching it. No EPUB or network is needed.
   static Future<Directory?> restore({
     required Database db,
     required String itemId,
@@ -176,9 +177,8 @@ class LibraryDocumentAssets {
     _checkHash(sourceHash);
     final rows = await db.rawQuery(
       '''
-      SELECT a.asset_name, a.asset_sha256, b.data
+      SELECT a.asset_name, a.asset_sha256
       FROM library_document_assets a
-      JOIN library_asset_blobs b ON b.sha256=a.asset_sha256
       WHERE a.library_item_id=? AND a.source_hash=? ORDER BY a.asset_name
     ''',
       [itemId, sourceHash],
@@ -196,23 +196,71 @@ class LibraryDocumentAssets {
         !names.containsAll(expected)) {
       throw StateError('Incomplete embedded image set for this document.');
     }
-    final assets = [
-      for (final row in rows)
-        LibraryDocumentAsset(
-          row['asset_name'] as String,
-          row['data'] as List<int>,
-        ),
-    ];
-    for (var i = 0; i < assets.length; i++) {
-      if (assets[i].hash != rows[i]['asset_sha256']) {
-        throw StateError('Embedded image identity mismatch.');
-      }
-    }
-    final target = await _cacheDirectory(libraryRoot, itemId, sourceHash);
-    for (final asset in assets) {
+    Directory? target;
+    for (final row in rows) {
+      final asset = await _readAsset(db, row);
+      target ??= await _cacheDirectory(libraryRoot, itemId, sourceHash);
       await _cacheAsset(target, asset);
     }
-    return target;
+    return target ?? await _cacheDirectory(libraryRoot, itemId, sourceHash);
+  }
+
+  /// Opens the active image manifest without reading the book's image blobs.
+  /// The reader materializes only images it displays or navigates to.
+  static Future<Future<File?> Function(String)?> openReaderImages({
+    required Database db,
+    required String itemId,
+    required Directory libraryRoot,
+  }) async {
+    final sets = await db.rawQuery(
+      '''
+      SELECT a.source_hash, a.asset_count FROM library_document_asset_sets a
+      JOIN library_document_conversion c
+        ON c.library_item_id=a.library_item_id AND c.source_hash=a.source_hash
+      WHERE a.library_item_id=? AND c.status='complete'
+      ''',
+      [itemId],
+    );
+    if (sets.isEmpty) return null;
+    final sourceHash = sets.single['source_hash'] as String;
+    _checkHash(sourceHash);
+    final rows = await db.query(
+      'library_document_assets',
+      columns: ['asset_name', 'asset_sha256'],
+      where: 'library_item_id=? AND source_hash=?',
+      whereArgs: [itemId, sourceHash],
+    );
+    if (rows.length != sets.single['asset_count']) {
+      throw StateError('Incomplete embedded image set for this document.');
+    }
+    final assets = {for (final row in rows) row['asset_name'] as String: row};
+    final opened = <String, Future<File?>>{};
+    Future<Directory>? directory;
+    return (name) {
+      final row = assets[name];
+      if (row == null) return Future<File?>.value();
+      return opened.putIfAbsent(name, () async {
+        final target = await (directory ??= _cacheDirectory(
+          libraryRoot,
+          itemId,
+          sourceHash,
+        ));
+        final file = File(p.join(target.path, name));
+        if (RegExp(r'^[a-f0-9]{64}\.[a-z0-9]{1,10}$').hasMatch(name) &&
+            name.split('.').first == row['asset_sha256'] &&
+            await FileSystemEntity.type(file.path, followLinks: false) ==
+                FileSystemEntityType.file) {
+          if ((await sha256.bind(file.openRead()).first).toString() !=
+              row['asset_sha256']) {
+            throw const FormatException(
+              'Cached library image identity mismatch',
+            );
+          }
+          return file;
+        }
+        return _cacheAsset(target, await _readAsset(db, row));
+      });
+    };
   }
 
   /// Cover bytes use the same revision-scoped image set as the reader.
@@ -230,26 +278,19 @@ class LibraryDocumentAssets {
     );
     if (hasAssetSets.isEmpty) return const {};
     final rows = await db.rawQuery('''
-      SELECT s.library_item_id, s.source_hash, a.asset_name, a.asset_sha256, b.data
+      SELECT s.library_item_id, s.source_hash, a.asset_name, a.asset_sha256
       FROM library_document_asset_sets s
       JOIN library_document_conversion c ON c.library_item_id=s.library_item_id
         AND c.source_hash=s.source_hash AND c.status='complete'
       JOIN library_document_assets a ON a.library_item_id=s.library_item_id
         AND a.source_hash=s.source_hash AND a.asset_name=s.cover_asset_name
-      JOIN library_asset_blobs b ON b.sha256=a.asset_sha256
       WHERE s.cover_asset_name IS NOT NULL
     ''');
     final result = <String, String>{};
     for (final row in rows) {
       final itemId = row['library_item_id'] as String;
       if (!itemIds.contains(itemId)) continue;
-      final asset = LibraryDocumentAsset(
-        row['asset_name'] as String,
-        row['data'] as List<int>,
-      );
-      if (asset.hash != row['asset_sha256']) {
-        throw StateError('Embedded cover identity mismatch.');
-      }
+      final asset = await _readAsset(db, row);
       final directory = await _cacheDirectory(
         libraryRoot,
         itemId,
@@ -258,6 +299,23 @@ class LibraryDocumentAssets {
       result[itemId] = (await _cacheAsset(directory, asset)).path;
     }
     return result;
+  }
+
+  static Future<LibraryDocumentAsset> _readAsset(
+    DatabaseExecutor db,
+    Map<String, Object?> row,
+  ) async {
+    final hash = row['asset_sha256'] as String;
+    final blob = await readLibraryAssetBlob(db, hash);
+    if (blob == null) throw StateError('Missing embedded library image.');
+    final asset = LibraryDocumentAsset(
+      row['asset_name'] as String,
+      blob['data'] as List<int>,
+    );
+    if (asset.hash != hash) {
+      throw StateError('Embedded image identity mismatch.');
+    }
+    return asset;
   }
 
   static void _checkHash(String value) {

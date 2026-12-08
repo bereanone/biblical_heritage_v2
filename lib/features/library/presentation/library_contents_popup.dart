@@ -1,5 +1,28 @@
 part of 'library_book_reader_screen.dart';
 
+enum _ContentsPopupAction { cover }
+
+@visibleForTesting
+Widget libraryLegacyContentsForTesting({
+  required bool hasCover,
+  required List<LibraryBookSection> sections,
+}) => _ContentsPopupSheet(
+  itemTitle: 'Test book',
+  itemSubtitle: '',
+  entries: const [],
+  sections: sections,
+  currentSectionEntryName: null,
+  currentSectionTitle: null,
+  currentSectionSpineIndex: null,
+  selectedNavigationItemId: null,
+  selectedNavigationIndex: 0,
+  selectedSectionIndex: 0,
+  isNightMode: false,
+  isDevotionalNavigation: false,
+  isPeriodical: false,
+  hasCover: hasCover,
+);
+
 class _NavigationDisplayEntry {
   const _NavigationDisplayEntry({
     required this.item,
@@ -39,6 +62,7 @@ class _ContentsPopupSheet extends StatefulWidget {
     required this.isNightMode,
     required this.isDevotionalNavigation,
     required this.isPeriodical,
+    this.hasCover = false,
   });
 
   final String itemTitle;
@@ -54,6 +78,7 @@ class _ContentsPopupSheet extends StatefulWidget {
   final bool isNightMode;
   final bool isDevotionalNavigation;
   final bool isPeriodical;
+  final bool hasCover;
 
   @override
   State<_ContentsPopupSheet> createState() => _ContentsPopupSheetState();
@@ -568,6 +593,21 @@ class _ContentsPopupSheetState extends State<_ContentsPopupSheet> {
                   ),
                 ),
                 Divider(height: 1, color: borderColor),
+                if (widget.hasCover)
+                  ListTile(
+                    key: const ValueKey('legacy-contents-cover'),
+                    leading: Icon(Icons.book_outlined, color: sheetTextColor),
+                    title: Text(
+                      'Cover',
+                      style: libraryBodyTextStyle(
+                        context,
+                        theme.textTheme.bodyLarge,
+                        color: sheetTextColor,
+                      ),
+                    ),
+                    onTap: () =>
+                        Navigator.of(context).pop(_ContentsPopupAction.cover),
+                  ),
                 Expanded(
                   child: widget.entries.isEmpty
                       ? ListView.separated(

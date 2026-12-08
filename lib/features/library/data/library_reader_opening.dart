@@ -698,3 +698,28 @@ String _devotionalMonthName(int month) {
       return 'january';
   }
 }
+
+/// Resolve saved paragraph identity within the already-restored section.
+/// Anchors outrank numeric positions; older unnumbered paragraphs use the
+/// same one-based ordinal that the reader saves as its fallback.
+int? libraryReaderSavedBlockIndex({
+  required List<LibraryBookBlock> blocks,
+  String? anchorId,
+  int? paragraphIndex,
+}) {
+  final anchor = anchorId?.trim() ?? '';
+  if (anchor.isNotEmpty) {
+    final index = blocks.indexWhere((block) => block.anchorId?.trim() == anchor);
+    if (index >= 0) return index;
+  }
+  if (paragraphIndex == null) return null;
+  final exact = blocks.indexWhere((block) => block.bodyOrder == paragraphIndex);
+  if (exact >= 0) return exact;
+  var ordinal = 0;
+  for (var i = 0; i < blocks.length; i++) {
+    if (blocks[i].kind != 'paragraph') continue;
+    ordinal++;
+    if (ordinal == paragraphIndex && blocks[i].bodyOrder == null) return i;
+  }
+  return null;
+}

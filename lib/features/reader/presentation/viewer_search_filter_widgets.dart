@@ -264,7 +264,7 @@ class ViewerSearchSectionFilterDialog extends StatelessWidget {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: sectionOptions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
                   itemBuilder: (context, index) {
                     final option = sectionOptions[index];
                     return Align(
@@ -331,7 +331,7 @@ class ViewerSearchBookFilterDialog extends StatelessWidget {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: bookOptions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
                   itemBuilder: (context, index) {
                     final option = bookOptions[index];
                     final color = option.bookNumber == null
@@ -402,7 +402,7 @@ class _ViewerSearchHighlightFilterDialog extends StatelessWidget {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: groups.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
                   itemBuilder: (context, index) {
                     final group = groups[index];
                     final selected = group.id == selectedGroupId;

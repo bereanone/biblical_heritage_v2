@@ -565,7 +565,7 @@ Future<void> _writeJsonReport({
       'needs_review': needsReview,
       'processed': books.length,
     },
-    if (finalSummary != null) 'summary': finalSummary,
+    'summary': ?finalSummary,
     'books': books,
   };
   await File(jsonPath).writeAsString(

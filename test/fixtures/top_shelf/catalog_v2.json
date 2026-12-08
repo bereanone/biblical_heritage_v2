@@ -1,0 +1,760 @@
+{
+  "audio": {
+    "included": false,
+    "reason": "No audio eligibility is inferred from book approval."
+  },
+  "books": [
+    {
+      "aliases": [
+        "library_item_research_pioneer_james_white_FP187"
+      ],
+      "assets": [
+        {
+          "bytes": 18968,
+          "filename": "text.html",
+          "media_type": "text/html; charset=utf-8",
+          "object": "objects/sha256/5a/5a7d124a11bb0199449964834311431d59b195d6ae9fce7203e271f153607732",
+          "role": "stored_text",
+          "sha256": "5a7d124a11bb0199449964834311431d59b195d6ae9fce7203e271f153607732"
+        },
+        {
+          "bytes": 15635,
+          "filename": "text.txt",
+          "media_type": "text/plain; charset=utf-8",
+          "object": "objects/sha256/93/93c543cd0318083ec31809f6455dca1febb29d06f5a567be5011326f5d9eb675",
+          "role": "stored_text",
+          "sha256": "93c543cd0318083ec31809f6455dca1febb29d06f5a567be5011326f5d9eb675"
+        },
+        {
+          "bytes": 22769,
+          "filename": "book-content.json",
+          "media_type": "application/json",
+          "object": "objects/sha256/62/621ef04964803d00acab49c8a0f4b3910e5300c319557c9cf337f8ef2e6639bd",
+          "role": "stored_text",
+          "sha256": "621ef04964803d00acab49c8a0f4b3910e5300c319557c9cf337f8ef2e6639bd"
+        },
+        {
+          "bytes": 206784,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/62/627e6c2dd2da0dde864b3fd50715099c11bf6bbfb0ef079f8c4f4e4beadffa19",
+          "role": "cover",
+          "sha256": "627e6c2dd2da0dde864b3fd50715099c11bf6bbfb0ef079f8c4f4e4beadffa19"
+        }
+      ],
+      "author": "James White",
+      "catalog_author": "James White",
+      "edition_notes": [
+        "Recorded source file absent; portable stored-text edition exported, not an original scan or layout reproduction."
+      ],
+      "id": "library_item_research_pioneer_james_white_FP187",
+      "metadata": "authors/James White/Fundamental Principles/book.json",
+      "original_id": "library_item_research_pioneer_james_white_FP187",
+      "source": {
+        "audio_included": false,
+        "blocks": 29,
+        "kind": "app_owned_stored_text_export",
+        "navigation_entries": 1,
+        "order": "spine_index,paragraph_index,epub_href,id",
+        "ordered_text_sha256": "93c543cd0318083ec31809f6455dca1febb29d06f5a567be5011326f5d9eb675",
+        "original_scan_or_layout": false,
+        "tables": [
+          "library_text_blocks",
+          "library_navigation_items"
+        ],
+        "unresolved_navigation_targets": 0
+      },
+      "title": "Fundamental Principles"
+    },
+    {
+      "aliases": [
+        "library_item_research_epubs_egw_egw_books_en_sc_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 447230,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/77/776d8f748a84bcc80f6f180b3ea8ae8badd2d4f8e018e7c941d6463e617b58b9",
+          "role": "book",
+          "sha256": "776d8f748a84bcc80f6f180b3ea8ae8badd2d4f8e018e7c941d6463e617b58b9"
+        },
+        {
+          "bytes": 378701,
+          "filename": "cover.jpg",
+          "media_type": "image/jpeg",
+          "object": "objects/sha256/38/385a92f37a8b279fd7029bd4f9a4d09cff28dffe8bf976d24d50619f0ea19711",
+          "role": "cover",
+          "sha256": "385a92f37a8b279fd7029bd4f9a4d09cff28dffe8bf976d24d50619f0ea19711"
+        }
+      ],
+      "author": "Ellen G. White",
+      "catalog_author": "Ellen G. White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_research_epubs_egw_egw_books_en_sc_epub",
+      "metadata": "authors/Ellen G. White/Steps to Christ/book.json",
+      "original_id": "library_item_research_epubs_egw_egw_books_en_sc_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "776d8f748a84bcc80f6f180b3ea8ae8badd2d4f8e018e7c941d6463e617b58b9",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "Steps to Christ"
+    },
+    {
+      "aliases": [
+        "library_item_research_pioneer_bible_readings_home_circle_1914"
+      ],
+      "assets": [
+        {
+          "bytes": 428678758,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/3c/3c99a654e858cfb040b8c3098af1d252741d9e06e569a2fe4493b539a8705e83",
+          "role": "book",
+          "sha256": "3c99a654e858cfb040b8c3098af1d252741d9e06e569a2fe4493b539a8705e83"
+        },
+        {
+          "bytes": 36630,
+          "filename": "cover.jpg",
+          "media_type": "image/jpeg",
+          "object": "objects/sha256/a9/a9b43d5d43ab23a391c54d4c88d450e3ee1d03fa1ab571e99f4a09a9d76b7944",
+          "role": "cover",
+          "sha256": "a9b43d5d43ab23a391c54d4c88d450e3ee1d03fa1ab571e99f4a09a9d76b7944"
+        }
+      ],
+      "author": "Various Authors",
+      "catalog_author": "Various Authors",
+      "edition_notes": [
+        "Public-only provenance sanitization; book text, markup except documented witness attributes, and artwork retained."
+      ],
+      "id": "library_item_research_pioneer_bible_readings_home_circle_1914",
+      "metadata": "authors/Various Authors/Bible Readings for the Home Circle (1914)/book.json",
+      "original_id": "library_item_research_pioneer_bible_readings_home_circle_1914",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": true,
+        "kind": "current_physical_epub",
+        "original_sha256": "e559dec92473f715c54f1370bd2a8833339a488b0788feeb5d9dc5907da70255",
+        "provenance_member_edits": [
+          {
+            "change": "local provenance locator replaced by path-neutral source-artifact label",
+            "member": "META-INF/original-artwork-provenance.json",
+            "original_sha256": "df06d554a1ea80a94c903aece9196b4478e03d39bfdbdbd5796a637e22dffafc",
+            "public_sha256": "1a0395baf7683cef50f081dad262580063556204882f289bb486463374891578"
+          },
+          {
+            "change": "local provenance locator replaced by path-neutral source-artifact label",
+            "member": "META-INF/historical-front-provenance.json",
+            "original_sha256": "dba4d8875ef89b8b20684f7c9a62f29fe3df778abb71797625403dd6c62101a5",
+            "public_sha256": "6f53aef9fa3da7b63b3810a62a178e1bac30733b632ecde4978af282a33390d4"
+          },
+          {
+            "change": "local provenance locator replaced by path-neutral source-artifact label",
+            "member": "META-INF/scan-verified-corrections.json",
+            "original_sha256": "a73f185ef37f844443eb4b0d192a2e553e28491719cbc1db59ab196311d538df",
+            "public_sha256": "1b9aeeeb7e926cd01cf07b60c4dcd079736f1a0003678bfd07fb24a81f89bf99"
+          },
+          {
+            "change": "local provenance locator replaced by path-neutral source-artifact label",
+            "member": "META-INF/scan-verified-corrections-revision7.json",
+            "original_sha256": "62d53df889001e14deaa4f60c279eec44a3197370f5f8ba858d1259c5a399585",
+            "public_sha256": "5c2270c699ceb4e17fe591f2a3c78824754b3f93b2b226c1a57eb852549d911a"
+          }
+        ],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "Bible Readings for the Home Circle (1914)"
+    },
+    {
+      "aliases": [
+        "library_item_research_pioneer_stephen_nelson_haskell_CIS"
+      ],
+      "assets": [
+        {
+          "bytes": 35130931,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/3c/3c2be790f6283fccf9ab2db707392c8b56f270aa36e82bec56e9358b8a68973b",
+          "role": "book",
+          "sha256": "3c2be790f6283fccf9ab2db707392c8b56f270aa36e82bec56e9358b8a68973b"
+        },
+        {
+          "bytes": 255323,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/f4/f466ba5743a70fa96105a5fd7a3d71e024b569b14c2d80e6ecba4076a9f11b5d",
+          "role": "cover",
+          "sha256": "f466ba5743a70fa96105a5fd7a3d71e024b569b14c2d80e6ecba4076a9f11b5d"
+        }
+      ],
+      "author": "Stephen N. Haskell",
+      "catalog_author": "Stephen N. Haskell",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_research_pioneer_stephen_nelson_haskell_CIS",
+      "metadata": "authors/Stephen N. Haskell/The Cross and its Shadow/book.json",
+      "original_id": "library_item_research_pioneer_stephen_nelson_haskell_CIS",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "3c2be790f6283fccf9ab2db707392c8b56f270aa36e82bec56e9358b8a68973b",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Cross and its Shadow"
+    },
+    {
+      "aliases": [
+        "library_item_research_pioneer_uriah_smith_DAR_US"
+      ],
+      "assets": [
+        {
+          "bytes": 1693341,
+          "filename": "text.html",
+          "media_type": "text/html; charset=utf-8",
+          "object": "objects/sha256/6e/6e34caf86ad9df61f68bcdc3525229f1dc9bac18c7fb21bdb76ae64ab2196146",
+          "role": "stored_text",
+          "sha256": "6e34caf86ad9df61f68bcdc3525229f1dc9bac18c7fb21bdb76ae64ab2196146"
+        },
+        {
+          "bytes": 1508297,
+          "filename": "text.txt",
+          "media_type": "text/plain; charset=utf-8",
+          "object": "objects/sha256/33/33e8db0624a1fffb4c79ee1d5d95bf8b13bc11d73f465277713715183465dd1f",
+          "role": "stored_text",
+          "sha256": "33e8db0624a1fffb4c79ee1d5d95bf8b13bc11d73f465277713715183465dd1f"
+        },
+        {
+          "bytes": 2022316,
+          "filename": "book-content.json",
+          "media_type": "application/json",
+          "object": "objects/sha256/c9/c9d27011616cdd571728c1129e9cf9be420d89fb23806d54f989beef886eec83",
+          "role": "stored_text",
+          "sha256": "c9d27011616cdd571728c1129e9cf9be420d89fb23806d54f989beef886eec83"
+        },
+        {
+          "bytes": 217715,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/e9/e98e949d4472d316d4e523fdc2119480583dc8efa1519eeb8a3f3d4c353c713c",
+          "role": "cover",
+          "sha256": "e98e949d4472d316d4e523fdc2119480583dc8efa1519eeb8a3f3d4c353c713c"
+        }
+      ],
+      "author": "Uriah Smith",
+      "catalog_author": "Uriah Smith",
+      "edition_notes": [
+        "1 stored legacy navigation target has no corresponding text block; entry retained and explicitly labelled unavailable.",
+        "Recorded source file absent; portable stored-text edition exported, not an original scan or layout reproduction."
+      ],
+      "id": "library_item_research_pioneer_uriah_smith_DAR_US",
+      "metadata": "authors/Uriah Smith/Daniel and the Revelation/book.json",
+      "original_id": "library_item_research_pioneer_uriah_smith_DAR_US",
+      "source": {
+        "audio_included": false,
+        "blocks": 2008,
+        "kind": "app_owned_stored_text_export",
+        "navigation_entries": 35,
+        "order": "spine_index,paragraph_index,epub_href,id",
+        "ordered_text_sha256": "33e8db0624a1fffb4c79ee1d5d95bf8b13bc11d73f465277713715183465dd1f",
+        "original_scan_or_layout": false,
+        "tables": [
+          "library_text_blocks",
+          "library_navigation_items"
+        ],
+        "unresolved_navigation_targets": 1
+      },
+      "title": "Daniel and the Revelation"
+    },
+    {
+      "aliases": [
+        "library_item_research_importedpioneeregwepubs_library_item_research_pioneer_stephen_n_haskell_the_story_of_daniel_the_prophet_epub",
+        "library_item_research_pioneer_stephen_n_haskell_the_story_of_daniel_the_prophet"
+      ],
+      "assets": [
+        {
+          "bytes": 3520548,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/34/34c70889e0e7827b6d0aa69d6307d8a45ddea594d63cb35684d47afed2dba13b",
+          "role": "book",
+          "sha256": "34c70889e0e7827b6d0aa69d6307d8a45ddea594d63cb35684d47afed2dba13b"
+        },
+        {
+          "bytes": 2394708,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/21/21d86c34da84bd05a951d3b5870c8ac6137b7df8ecd57a633ecd9ea0b1964d69",
+          "role": "cover",
+          "sha256": "21d86c34da84bd05a951d3b5870c8ac6137b7df8ecd57a633ecd9ea0b1964d69"
+        }
+      ],
+      "author": "Stephen N. Haskell",
+      "catalog_author": "Stephen N. Haskell",
+      "edition_notes": [
+        "Obsolete Story of Daniel identifier mapped to current imported equivalent; both aliases retained."
+      ],
+      "id": "library_item_research_importedpioneeregwepubs_library_item_research_pioneer_stephen_n_haskell_the_story_of_daniel_the_prophet_epub",
+      "metadata": "authors/Stephen N. Haskell/The Story of Daniel the Prophet/book.json",
+      "original_id": "library_item_research_pioneer_stephen_n_haskell_the_story_of_daniel_the_prophet",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": true,
+        "kind": "current_physical_epub",
+        "original_sha256": "34c70889e0e7827b6d0aa69d6307d8a45ddea594d63cb35684d47afed2dba13b",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Story of Daniel the Prophet"
+    },
+    {
+      "aliases": [
+        "library_item_research_pioneer_stephen_nelson_haskell_SSP"
+      ],
+      "assets": [
+        {
+          "bytes": 830385,
+          "filename": "text.html",
+          "media_type": "text/html; charset=utf-8",
+          "object": "objects/sha256/dd/dd08486681ea987084cc69a8d856230caccfeca8d72c715e18f7a8044bcb99f1",
+          "role": "stored_text",
+          "sha256": "dd08486681ea987084cc69a8d856230caccfeca8d72c715e18f7a8044bcb99f1"
+        },
+        {
+          "bytes": 680795,
+          "filename": "text.txt",
+          "media_type": "text/plain; charset=utf-8",
+          "object": "objects/sha256/e2/e24a0debb84d3dd1f049aa9ad69f9e44f2322b46c44cdc841b8976e0050deb6c",
+          "role": "stored_text",
+          "sha256": "e24a0debb84d3dd1f049aa9ad69f9e44f2322b46c44cdc841b8976e0050deb6c"
+        },
+        {
+          "bytes": 1366903,
+          "filename": "book-content.json",
+          "media_type": "application/json",
+          "object": "objects/sha256/59/590487bf7ec6c2a215c8ebf62558b998bb06c989b0137ccb10fcba241579584c",
+          "role": "stored_text",
+          "sha256": "590487bf7ec6c2a215c8ebf62558b998bb06c989b0137ccb10fcba241579584c"
+        },
+        {
+          "bytes": 267196,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/e9/e9f9ce2d9a9b844739257aebdbf8a44c4001a9006f0bee7ea478f669f4d8560d",
+          "role": "cover",
+          "sha256": "e9f9ce2d9a9b844739257aebdbf8a44c4001a9006f0bee7ea478f669f4d8560d"
+        }
+      ],
+      "author": "Stephen N. Haskell",
+      "catalog_author": "Stephen Nelson Haskell",
+      "edition_notes": [
+        "Recorded source file absent; portable stored-text edition exported, not an original scan or layout reproduction."
+      ],
+      "id": "library_item_research_pioneer_stephen_nelson_haskell_SSP",
+      "metadata": "authors/Stephen N. Haskell/The Story of the Seer of Patmos/book.json",
+      "original_id": "library_item_research_pioneer_stephen_nelson_haskell_SSP",
+      "source": {
+        "audio_included": false,
+        "blocks": 1622,
+        "kind": "app_owned_stored_text_export",
+        "navigation_entries": 41,
+        "order": "library_document_blocks.display_order",
+        "ordered_text_sha256": "e24a0debb84d3dd1f049aa9ad69f9e44f2322b46c44cdc841b8976e0050deb6c",
+        "original_scan_or_layout": false,
+        "source_conversion_sha256": "8bb39ba91aec7cc4e27a2622dfac42223bee5af4a21cc475879fb645b27e9bca",
+        "tables": [
+          "library_document_blocks",
+          "library_document_sections",
+          "library_document_navigation"
+        ],
+        "unresolved_navigation_targets": 0
+      },
+      "title": "The Story of the Seer of Patmos"
+    },
+    {
+      "aliases": [
+        "library_item_publisher_lof_complete_2017"
+      ],
+      "assets": [
+        {
+          "bytes": 3397899,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/14/14a067c0b0a6cdf8cdf8fbbcf3205bdf261d69d7288512ffe041c7034a4a1c66",
+          "role": "book",
+          "sha256": "14a067c0b0a6cdf8cdf8fbbcf3205bdf261d69d7288512ffe041c7034a4a1c66"
+        },
+        {
+          "bytes": 1438993,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/c8/c871cf050f9e9e72e0e303efb9959cf42c62fe80f480c160f86e38fc68b467bd",
+          "role": "cover",
+          "sha256": "c871cf050f9e9e72e0e303efb9959cf42c62fe80f480c160f86e38fc68b467bd"
+        }
+      ],
+      "author": "A. T. Jones; E. J. Waggoner",
+      "catalog_author": "A. T. Jones; E. J. Waggoner",
+      "edition_notes": [],
+      "id": "library_item_publisher_lof_complete_2017",
+      "metadata": "authors/A. T. Jones; E. J. Waggoner/Lessons on Faith/book.json",
+      "original_id": "library_item_publisher_lof_complete_2017",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": true,
+        "kind": "current_physical_epub",
+        "original_sha256": "14a067c0b0a6cdf8cdf8fbbcf3205bdf261d69d7288512ffe041c7034a4a1c66",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "Lessons on Faith"
+    },
+    {
+      "aliases": [
+        "library_item_research_pioneer_e_j_waggoner_WOR"
+      ],
+      "assets": [
+        {
+          "bytes": 287036,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/fd/fd26ecdb4b50a09fcd81bf897eb90c908521e6974b7fb24b216b89ed5a5d6355",
+          "role": "book",
+          "sha256": "fd26ecdb4b50a09fcd81bf897eb90c908521e6974b7fb24b216b89ed5a5d6355"
+        },
+        {
+          "bytes": 238575,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/bd/bd815e78207d82174deab5f9f6d7d9176d4040ea46d378095b3330ae65c1b0df",
+          "role": "cover",
+          "sha256": "bd815e78207d82174deab5f9f6d7d9176d4040ea46d378095b3330ae65c1b0df"
+        }
+      ],
+      "author": "E. J. Waggoner",
+      "catalog_author": "E. J. Waggoner",
+      "edition_notes": [
+        "Public-only provenance sanitization; book text, markup except documented witness attributes, and artwork retained."
+      ],
+      "id": "library_item_research_pioneer_e_j_waggoner_WOR",
+      "metadata": "authors/E. J. Waggoner/Waggoner on Romans/book.json",
+      "original_id": "library_item_research_pioneer_e_j_waggoner_WOR",
+      "source": {
+        "audio_included": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "49474b9b27e5fc4828aac88f07753acaf9b1930ef2efa3ea9bc5132ba9a70b83",
+        "provenance_member_edits": [
+          {
+            "change": "local provenance locator replaced by path-neutral source-artifact label",
+            "member": "OEBPS/content03.xhtml",
+            "original_sha256": "c14ec54c313828d5741b8b32ffff54ad7e7175dfa33a54018c8b39af9fc5595b",
+            "public_sha256": "bdc68b985bab14e9cdbb645f583c74ee55afb23aa395a8861dd7fee58c726d0c"
+          },
+          {
+            "change": "local provenance locator replaced by path-neutral source-artifact label",
+            "member": "OEBPS/content51.xhtml",
+            "original_sha256": "c4ba26ba972dddd2b031ac1e5b2d4f171c9190f54823638314f4a3de1f07c338",
+            "public_sha256": "cabeb3231db24a8590d94628a5b93242fd8d22cc8b4bf8ef2794de4a497bfe40"
+          }
+        ],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "Waggoner on Romans"
+    },
+    {
+      "aliases": [
+        "library_item_user_import_epubs_mybooks_patriarchs_and_prophets_listening_review_149b46b345_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 142031051,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/44/442946e3f2aa381c65277a80a50af8682a51468629258881b0f84ca1de91c114",
+          "role": "book",
+          "sha256": "442946e3f2aa381c65277a80a50af8682a51468629258881b0f84ca1de91c114"
+        },
+        {
+          "bytes": 2664168,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/fd/fd83982dffcc9b3d7d46d5503afd97ce1444e59298342ceca8310e633946e81c",
+          "role": "cover",
+          "sha256": "fd83982dffcc9b3d7d46d5503afd97ce1444e59298342ceca8310e633946e81c"
+        }
+      ],
+      "author": "Ellen Gould Harmon White",
+      "catalog_author": "Ellen Gould Harmon White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_user_import_epubs_mybooks_patriarchs_and_prophets_listening_review_149b46b345_epub",
+      "metadata": "authors/Ellen Gould Harmon White/Patriarchs and Prophets - Listening Review/book.json",
+      "original_id": "library_item_user_import_epubs_mybooks_patriarchs_and_prophets_listening_review_149b46b345_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "442946e3f2aa381c65277a80a50af8682a51468629258881b0f84ca1de91c114",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "Patriarchs and Prophets — Listening Review"
+    },
+    {
+      "aliases": [
+        "library_item_user_import_epubs_mybooks_pk_reading_34c4451db9ea_34c4451db9_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 40970979,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/84/8436c2f921b6510d008d89291ac9405154683afcac4e1aa51d8fc1e7e219e3da",
+          "role": "book",
+          "sha256": "8436c2f921b6510d008d89291ac9405154683afcac4e1aa51d8fc1e7e219e3da"
+        },
+        {
+          "bytes": 2717713,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/9a/9a272ed9fb4c31ff9be0b61116b951d4e4b5aa97628022dd65c6c469bf073737",
+          "role": "cover",
+          "sha256": "9a272ed9fb4c31ff9be0b61116b951d4e4b5aa97628022dd65c6c469bf073737"
+        }
+      ],
+      "author": "Ellen G. White",
+      "catalog_author": "Ellen G. White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_user_import_epubs_mybooks_pk_reading_34c4451db9ea_34c4451db9_epub",
+      "metadata": "authors/Ellen G. White/Prophets and Kings/book.json",
+      "original_id": "library_item_user_import_epubs_mybooks_pk_reading_34c4451db9ea_34c4451db9_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "8436c2f921b6510d008d89291ac9405154683afcac4e1aa51d8fc1e7e219e3da",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "Prophets and Kings"
+    },
+    {
+      "aliases": [
+        "library_item_research_epubs_egw_egw_books_en_da_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 9236284,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/62/62cbe31f51c6663b1fde5cc496244976ffceee00779a6bad683cd2a515b53cd6",
+          "role": "book",
+          "sha256": "62cbe31f51c6663b1fde5cc496244976ffceee00779a6bad683cd2a515b53cd6"
+        },
+        {
+          "bytes": 2741122,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/8c/8c93c207f4651c2aef52b29417601a599119b02a6a5313c797335d263d5ad1a3",
+          "role": "cover",
+          "sha256": "8c93c207f4651c2aef52b29417601a599119b02a6a5313c797335d263d5ad1a3"
+        }
+      ],
+      "author": "Ellen G. White",
+      "catalog_author": "Ellen G. White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_research_epubs_egw_egw_books_en_da_epub",
+      "metadata": "authors/Ellen G. White/The Desire of Ages/book.json",
+      "original_id": "library_item_research_epubs_egw_egw_books_en_da_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "62cbe31f51c6663b1fde5cc496244976ffceee00779a6bad683cd2a515b53cd6",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Desire of Ages"
+    },
+    {
+      "aliases": [
+        "library_item_research_epubs_egw_egw_books_en_aa_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 3135199,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/78/78d11d6f88bd40c46a002f76800d2d021011c74b3b23c939f569f081b3be4db1",
+          "role": "book",
+          "sha256": "78d11d6f88bd40c46a002f76800d2d021011c74b3b23c939f569f081b3be4db1"
+        },
+        {
+          "bytes": 2756729,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/e9/e9a4fead72b1329fd62bd9607d0ba7960baeb3f086c66ad39d7ce1a7f383e269",
+          "role": "cover",
+          "sha256": "e9a4fead72b1329fd62bd9607d0ba7960baeb3f086c66ad39d7ce1a7f383e269"
+        }
+      ],
+      "author": "Ellen G. White",
+      "catalog_author": "Ellen G. White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_research_epubs_egw_egw_books_en_aa_epub",
+      "metadata": "authors/Ellen G. White/The Acts of the Apostles/book.json",
+      "original_id": "library_item_research_epubs_egw_egw_books_en_aa_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "78d11d6f88bd40c46a002f76800d2d021011c74b3b23c939f569f081b3be4db1",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Acts of the Apostles"
+    },
+    {
+      "aliases": [
+        "library_item_research_epubs_egw_egw_books_en_gc88_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 17596068,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/39/39a4fa639f8a6887916ccc7efe732f6416ca12213bafc0013a3e799245ba5bca",
+          "role": "book",
+          "sha256": "39a4fa639f8a6887916ccc7efe732f6416ca12213bafc0013a3e799245ba5bca"
+        },
+        {
+          "bytes": 2776606,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/65/658d1826360af3110cca509e876bcb9af346e43679ea6898c1c43cae131baa53",
+          "role": "cover",
+          "sha256": "658d1826360af3110cca509e876bcb9af346e43679ea6898c1c43cae131baa53"
+        }
+      ],
+      "author": "Ellen G. White",
+      "catalog_author": "Ellen G. White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_research_epubs_egw_egw_books_en_gc88_epub",
+      "metadata": "authors/Ellen G. White/The Great Controversy (1888 ed.)/book.json",
+      "original_id": "library_item_research_epubs_egw_egw_books_en_gc88_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "39a4fa639f8a6887916ccc7efe732f6416ca12213bafc0013a3e799245ba5bca",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Great Controversy (1888 ed.)"
+    },
+    {
+      "aliases": [
+        "library_item_research_epubs_egw_egw_books_en_gc_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 4162045,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/36/36dd13a79202c472f641ea520cc3890ba0dd894cec50a7bcdecaa8cd40852e9f",
+          "role": "book",
+          "sha256": "36dd13a79202c472f641ea520cc3890ba0dd894cec50a7bcdecaa8cd40852e9f"
+        },
+        {
+          "bytes": 2664001,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/ba/ba35b0252fec537d1f40a9e8b4282dfec70dd621d14b45d442fa5b9c707ff9f5",
+          "role": "cover",
+          "sha256": "ba35b0252fec537d1f40a9e8b4282dfec70dd621d14b45d442fa5b9c707ff9f5"
+        }
+      ],
+      "author": "Ellen G. White",
+      "catalog_author": "Ellen G. White",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_research_epubs_egw_egw_books_en_gc_epub",
+      "metadata": "authors/Ellen G. White/The Great Controversy/book.json",
+      "original_id": "library_item_research_epubs_egw_egw_books_en_gc_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "36dd13a79202c472f641ea520cc3890ba0dd894cec50a7bcdecaa8cd40852e9f",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Great Controversy"
+    },
+    {
+      "aliases": [
+        "library_item_user_import_epubs_mybooks_the_glad_tidings_1900_b203ba89cd_epub"
+      ],
+      "assets": [
+        {
+          "bytes": 2385699,
+          "filename": "book.epub",
+          "media_type": "application/epub+zip",
+          "object": "objects/sha256/ca/ca123926f214edf47379dc1eb01eacc2986f8989fd8890272db1f3c76a359caf",
+          "role": "book",
+          "sha256": "ca123926f214edf47379dc1eb01eacc2986f8989fd8890272db1f3c76a359caf"
+        },
+        {
+          "bytes": 2330476,
+          "filename": "cover.png",
+          "media_type": "image/png",
+          "object": "objects/sha256/39/39a2029aae64f7b0e57877eb3bb48e1943d62a27c54eaaecbee53c62ce65b000",
+          "role": "cover",
+          "sha256": "39a2029aae64f7b0e57877eb3bb48e1943d62a27c54eaaecbee53c62ce65b000"
+        }
+      ],
+      "author": "Ellet J. Waggoner",
+      "catalog_author": "Ellet J. Waggoner",
+      "edition_notes": [
+        "Current Mac physical edition differs from bundled resource byte inventory; current Mac edition selected as requested."
+      ],
+      "id": "library_item_user_import_epubs_mybooks_the_glad_tidings_1900_b203ba89cd_epub",
+      "metadata": "authors/Ellet J. Waggoner/The Glad Tidings/book.json",
+      "original_id": "library_item_user_import_epubs_mybooks_the_glad_tidings_1900_b203ba89cd_epub",
+      "source": {
+        "audio_included": false,
+        "current_source_matches_bundled_resource_hash": false,
+        "kind": "current_physical_epub",
+        "original_sha256": "ca123926f214edf47379dc1eb01eacc2986f8989fd8890272db1f3c76a359caf",
+        "provenance_member_edits": [],
+        "unchanged_members_byte_verified": true
+      },
+      "title": "The Glad Tidings"
+    }
+  ],
+  "excluded": [],
+  "release_id": "top-shelf-public-v2",
+  "schema": 1,
+  "scope": "Approved Top Shelf book editions only; text and covers; audio is separately gated and excluded.",
+  "source_manifest_revision": "core-seven-brhc1914-20261023-v1",
+  "source_manifest_sha256": "545b060c4bec809c6fadfb8c76397aed83ac0f3bd0f920a88490b52c1e03c9d1",
+  "state": "prepared_for_public_release"
+}

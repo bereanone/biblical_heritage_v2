@@ -3,8 +3,28 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/features/reader/presentation/viewer_book_label.dart';
 import 'package:studybible2/features/reader/presentation/viewer_inline_number_grid.dart';
+import 'package:studybible2/features/reader/presentation/viewer_reference_picker.dart';
 
 void main() {
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('passage picker uses phone-sized targets on ${platform.name}', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final width in [390.0, 768.0]) {
+        tester.view.physicalSize = Size(width, 844);
+        await tester.pumpWidget(MaterialApp(
+          theme: ThemeData(platform: platform),
+          home: const Scaffold(body: SizedBox()),
+        ));
+        expect(
+          useLargePhonePassageControls(tester.element(find.byType(Scaffold))),
+          width == 390,
+        );
+      }
+    });
+  }
   testWidgets('larger book selector keeps its color and a usable tap target', (
     tester,
   ) async {

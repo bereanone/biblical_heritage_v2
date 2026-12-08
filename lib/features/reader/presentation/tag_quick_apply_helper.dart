@@ -449,11 +449,11 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
     DatabaseExecutor executor,
   ) async {
     final keys = <String>{};
-    final addKey = (Object? value) {
+    void addKey(Object? value) {
       final normalized = normalizeTagName(value?.toString() ?? '');
       if (normalized.isEmpty) return;
       keys.add(normalized.toLowerCase());
-    };
+    }
 
     final legacyRows = await executor.query(
       tableName,
@@ -1857,7 +1857,11 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
               if (sortCompare != 0) return sortCompare;
               final createdCompare = left.createdAt.compareTo(right.createdAt);
               if (createdCompare != 0) return createdCompare;
-              return left.id.compareTo(right.id);
+              final idCompare = left.id.compareTo(right.id);
+              if (idCompare != 0) return idCompare;
+              return (left.isNormalized ? 1 : 0).compareTo(
+                right.isNormalized ? 1 : 0,
+              );
             case HashTagEntrySortMode.verseOrder:
               final bookCompare = left.bookNumber.compareTo(right.bookNumber);
               if (bookCompare != 0) return bookCompare;
@@ -1945,7 +1949,7 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
       await db.insert(tableName, {
         'user_id': userId,
         'tag': normalizedTag,
-        if (normalizedCategory != null) 'category': normalizedCategory,
+        'category': ?normalizedCategory,
         'verse_ref': target.verseRef,
         'book_number': target.bookNumber,
         'chapter_number': target.chapter,
@@ -2442,7 +2446,7 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
     await db.insert(tableName, {
       'user_id': userId,
       'tag': normalizedTag,
-      if (normalizedCategory != null) 'category': normalizedCategory,
+      'category': ?normalizedCategory,
       if (resolvedCategory != null && resolvedCategory.trim().isNotEmpty)
         'category': resolvedCategory.trim(),
       'verse_ref': cleanStableRef,
@@ -2589,18 +2593,12 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
       if (selectedTextSnapshot != null &&
           selectedTextSnapshot.trim().isNotEmpty)
         'selected_text_snapshot': selectedTextSnapshot.trimRight(),
-      if (selectionStartBlockIndex != null)
-        'selection_start_block_index': selectionStartBlockIndex,
-      if (selectionStartCharOffset != null)
-        'selection_start_char_offset': selectionStartCharOffset,
-      if (selectionEndBlockIndex != null)
-        'selection_end_block_index': selectionEndBlockIndex,
-      if (selectionEndCharOffset != null)
-        'selection_end_char_offset': selectionEndCharOffset,
-      if (selectionStartTokenIndex != null)
-        'selection_start_token_index': selectionStartTokenIndex,
-      if (selectionEndTokenIndex != null)
-        'selection_end_token_index': selectionEndTokenIndex,
+      'selection_start_block_index': ?selectionStartBlockIndex,
+      'selection_start_char_offset': ?selectionStartCharOffset,
+      'selection_end_block_index': ?selectionEndBlockIndex,
+      'selection_end_char_offset': ?selectionEndCharOffset,
+      'selection_start_token_index': ?selectionStartTokenIndex,
+      'selection_end_token_index': ?selectionEndTokenIndex,
       'excerpt': excerpt,
       'stable_ref': stableRef,
     };
@@ -3204,6 +3202,7 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
     String? category,
     String? noteFormatJson,
     bool allowBlank = false,
+    HashTagEntry? after,
   }) async {
     await ensureSchema();
     final db = await _db();
@@ -3253,7 +3252,19 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
         'sort_order': nextSortOrder,
       });
     }
-    final insertedId = await db.insert(tableName, values);
+    final insertedId = after == null
+        ? await db.insert(tableName, values)
+        : await db.transaction((txn) async {
+            final ordered = await _orderedEntryKeys(txn, normalizedTag);
+            final anchor = ordered.indexOf(
+              (id: after.id, normalized: after.isNormalized),
+            );
+            if (anchor < 0) throw StateError('The selected entry was removed.');
+            final id = await txn.insert(tableName, values);
+            ordered.insert(anchor + 1, (id: id, normalized: false));
+            await _writeEntryOrder(txn, ordered);
+            return id;
+          });
     if (insertedId > 0) {
       TagNoteAudioCache.instance.scheduleNoteText(
         cleanNote,
@@ -3647,45 +3658,91 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
     );
   }
 
-  Future<bool> moveEntry({
+  Future<List<({int id, bool normalized})>> _orderedEntryKeys(
+    Transaction txn,
+    String tag,
+  ) async {
+    final result = await txn.rawQuery(
+      '''
+      SELECT id, 0 AS normalized, sort_order, created_at
+      FROM $tableName
+      WHERE tag = ?
+        AND COALESCE(trashed_at_utc, '') = ''
+        AND COALESCE(trashed_reason, '') = ''
+        AND COALESCE(trash_batch_id, '') = ''
+      UNION ALL
+      SELECT item.rowid AS id, 1 AS normalized, item.sort_order, item.created_at
+      FROM tag_items AS item
+      JOIN tag_groups AS grp ON grp.id = item.tag_group_id
+      WHERE grp.name = ? AND grp.tag_kind = ?
+        AND COALESCE(grp.deleted_at, '') = ''
+        AND COALESCE(grp.trashed_at, '') = ''
+        AND COALESCE(grp.trashed_reason, '') = ''
+        AND COALESCE(grp.trash_batch_id, '') = ''
+        AND COALESCE(item.deleted_at, '') = ''
+        AND COALESCE(item.trashed_at, '') = ''
+        AND COALESCE(item.trashed_reason, '') = ''
+        AND COALESCE(item.trash_batch_id, '') = ''
+      ''',
+      [tag, tag, _tagKindForTable()],
+    );
+    // Match loadEntries, including legacy rows without a sort order.
+    int created(Map<String, Object?> row) => _i(row['created_at']) ?? 0;
+    int order(Map<String, Object?> row) => _i(row['sort_order']) ?? created(row);
+    final rows = result.toList()..sort((left, right) {
+      final byOrder = order(left).compareTo(order(right));
+      if (byOrder != 0) return byOrder;
+      final byDate = created(left).compareTo(created(right));
+      if (byDate != 0) return byDate;
+      final byId = (left['id'] as int).compareTo(right['id'] as int);
+      if (byId != 0) return byId;
+      return (left['normalized'] as int).compareTo(right['normalized'] as int);
+    });
+    return [
+      for (final row in rows)
+        (id: row['id'] as int, normalized: row['normalized'] == 1),
+    ];
+  }
+
+  Future<void> _writeEntryOrder(
+    Transaction txn,
+    List<({int id, bool normalized})> entries,
+  ) async {
+    final batch = txn.batch();
+    for (final (index, entry) in entries.indexed) {
+      batch.update(
+        entry.normalized ? 'tag_items' : tableName,
+        {'sort_order': index + 1},
+        where: entry.normalized ? 'rowid = ?' : 'id = ?',
+        whereArgs: [entry.id],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<void> moveEntry({
     required String tag,
-    required int entryId,
-    required int delta,
-    String? category,
+    required HashTagEntry entry,
+    HashTagEntry? before,
   }) async {
-    if (delta == 0) return false;
     final normalized = normalizeTagName(tag);
-    if (normalized.isEmpty) return false;
+    if (normalized.isEmpty) return;
     await ensureSchema();
     final db = await _db();
-    return db.transaction((txn) async {
-      final rows = await txn.query(
-        tableName,
-        columns: ['id'],
-        where: 'tag = ?',
-        whereArgs: [normalized],
-        orderBy: 'sort_order ASC, created_at ASC, id ASC',
-      );
-      final ids = rows
-          .map((row) => (row['id'] as num).toInt())
-          .toList(growable: false);
-      final index = ids.indexOf(entryId);
-      if (index < 0) return false;
-      final targetIndex = index + delta;
-      if (targetIndex < 0 || targetIndex >= ids.length) return false;
-      final moved = [...ids];
-      final temp = moved[index];
-      moved[index] = moved[targetIndex];
-      moved[targetIndex] = temp;
-      for (var i = 0; i < moved.length; i++) {
-        await txn.update(
-          tableName,
-          {'sort_order': i + 1},
-          where: 'id = ?',
-          whereArgs: [moved[i]],
-        );
+    await db.transaction((txn) async {
+      final ordered = await _orderedEntryKeys(txn, normalized);
+      final key = (id: entry.id, normalized: entry.isNormalized);
+      final from = ordered.indexOf(key);
+      final target = before == null
+          ? ordered.length
+          : ordered.indexOf((id: before.id, normalized: before.isNormalized));
+      if (from < 0 || target < 0) {
+        throw StateError('The hashtag list changed.');
       }
-      return true;
+      if (target == from || target == from + 1) return;
+      ordered.removeAt(from);
+      ordered.insert(target > from ? target - 1 : target, key);
+      await _writeEntryOrder(txn, ordered);
     });
   }
 
@@ -4648,7 +4705,7 @@ $presentationSlideColumn$presentationSlideRegionColumn        created_at INTEGER
         'verse_number': target.verse,
         'verse_end': target.verseEnd ?? target.verse,
         'token_number': target.tokenNumber,
-        if (importedNoteText != null) 'note_text': importedNoteText,
+        'note_text': ?importedNoteText,
         'sort_order': sourceOrder,
         'created_at': now + inserted + updatedExisting,
       };

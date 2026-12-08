@@ -64,6 +64,41 @@ Uint8List wave({
 
 void main() {
   test(
+    'internal joins fade without shifting speech, header or frame count',
+    () {
+      final bytes = wave(frames: 2000);
+      final before = Uint8List.fromList(bytes);
+      softenTagPcmClipEdges(bytes, joinFrames: [1000]);
+      final data = ByteData.sublistView(bytes);
+      expect(bytes.length, before.length);
+      expect(bytes.sublist(0, 44), before.sublist(0, 44));
+      expect(data.getInt16(44 + 999 * 2, Endian.little), 0);
+      expect(data.getInt16(44 + 1000 * 2, Endian.little), 0);
+      for (final range in [(120, 880), (1120, 1880)]) {
+        expect(
+          bytes.sublist(44 + range.$1 * 2, 44 + range.$2 * 2),
+          before.sublist(44 + range.$1 * 2, 44 + range.$2 * 2),
+        );
+      }
+    },
+  );
+  test('invalid join locations leave the recording untouched', () {
+    for (final joins in [
+      [-1],
+      [0],
+      [1001],
+      [500, 400],
+    ]) {
+      final bytes = wave();
+      final before = Uint8List.fromList(bytes);
+      expect(
+        () => softenTagPcmClipEdges(bytes, joinFrames: joins),
+        throwsFormatException,
+      );
+      expect(bytes, before);
+    }
+  });
+  test(
     'edges reach silence smoothly without changing duration or interior',
     () {
       final bytes = wave();

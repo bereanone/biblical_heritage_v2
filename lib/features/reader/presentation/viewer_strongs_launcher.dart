@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'viewer_strongs_models.dart';
 import 'viewer_strongs_page_one.dart';
 import 'viewer_strongs_page_two.dart';
 import 'viewer_strongs_repository.dart';
@@ -16,6 +17,7 @@ Future<void> showViewerStrongsPageOne(
       const ViewerStrongsOccurrenceViewState(),
   bool startOnOccurrences = false,
   String? mappedPhrase,
+  ViewerVerseWordLocation? mappedLocation,
   String? morphologyTag,
   ViewerStrongsRepository repository = const ViewerStrongsRepository(),
   Future<ViewerStrongsOccurrenceData>? occurrenceDataOverride,
@@ -58,6 +60,7 @@ Future<void> showViewerStrongsPageOne(
                   key: ValueKey(selected),
                   strongsId: selected,
                   mappedPhrase: mappedPhrase,
+                  mappedLocation: mappedLocation,
                   morphologyTag: morphologyTag,
                   initialScrollOffset: initialPanelScrollOffset,
                   onSelectCitation: onSelectCitation,

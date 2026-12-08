@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/reader_toolbar_badge.dart';
+
 import 'presentation_prep/presentation_ui_helpers.dart';
 import 'viewer_reference_title.dart';
 import 'highlight_render.dart';
 import 'highlight_paint_button.dart';
 import 'reader_tag_button.dart';
-import 'viewer_search_models.dart';
 
 class ViewerTopBar extends StatelessWidget {
   const ViewerTopBar({
@@ -16,13 +17,10 @@ class ViewerTopBar extends StatelessWidget {
     required this.fontScale,
     required this.baseBibleFontSize,
     required this.onSearch,
-    this.bibleSearchSession,
     this.onPaintSelection,
     this.onColorSetup,
     this.highlightColor,
     this.highlightName,
-    this.onPreviousBibleSearchHit,
-    this.onNextBibleSearchHit,
     required this.onSavedPresentations,
     required this.onStandardTag,
     required this.onDollarTag,
@@ -30,6 +28,9 @@ class ViewerTopBar extends StatelessWidget {
     required this.activeFamily,
     required this.onTopics,
     required this.onChoosePassage,
+    this.onOpenJournal,
+    this.onBibleVersions,
+    this.roundedToolbar = false,
   });
 
   final String bookName;
@@ -42,9 +43,6 @@ class ViewerTopBar extends StatelessWidget {
   final VoidCallback? onColorSetup;
   final Color? highlightColor;
   final String? highlightName;
-  final BibleSearchSession? bibleSearchSession;
-  final VoidCallback? onPreviousBibleSearchHit;
-  final VoidCallback? onNextBibleSearchHit;
   final VoidCallback onSavedPresentations;
   final VoidCallback onStandardTag;
   final VoidCallback onDollarTag;
@@ -52,12 +50,40 @@ class ViewerTopBar extends StatelessWidget {
   final ReaderTagFamily? activeFamily;
   final VoidCallback onTopics;
   final VoidCallback onChoosePassage;
+  final VoidCallback? onOpenJournal;
+  final VoidCallback? onBibleVersions;
+  final bool roundedToolbar;
+
+  Widget _iconFace(Widget icon) => roundedToolbar
+      ? ReaderToolbarBadge(outlineOnly: true, child: icon)
+      : icon;
 
   @override
-  Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 700;
-    return isWide ? _buildWide(context) : _buildPhone(context);
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        constraints.maxWidth >=
+            (onBibleVersions == null
+                ? (onOpenJournal == null ? 700 : 768)
+                : (onOpenJournal == null ? 768 : 850))
+        ? _buildWide(context)
+        : _buildPhone(context),
+  );
+
+  Widget _journalButton(double extent, double iconSize) => IconButton(
+    tooltip: 'Journal',
+    constraints: BoxConstraints.tightFor(width: extent, height: extent),
+    padding: EdgeInsets.zero,
+    onPressed: onOpenJournal,
+    icon: _iconFace(Icon(Icons.edit_note, size: iconSize)),
+  );
+
+  Widget _versionsButton(double extent, double iconSize) => IconButton(
+    tooltip: 'Bible Versions',
+    constraints: BoxConstraints.tightFor(width: extent, height: extent),
+    padding: EdgeInsets.zero,
+    onPressed: onBibleVersions,
+    icon: _iconFace(Icon(Icons.view_week_outlined, size: iconSize)),
+  );
 
   // ─── Phone / narrow layout ───────────────────────────────────────────────
 
@@ -136,9 +162,6 @@ class ViewerTopBar extends StatelessWidget {
                           context,
                           actionExtent: actionExtent,
                           iconSize: iconSize,
-                          compact: compact,
-                          includePaint: false,
-                          includeSearchNavigator: false,
                         ),
                       ),
                     ),
@@ -147,6 +170,18 @@ class ViewerTopBar extends StatelessWidget {
                         width: (constraints.maxWidth - 2 * navigationWidth)
                             .clamp(40.0, double.infinity),
                         child: _titleInkWell(titleText, titleStyle),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onBibleVersions != null)
+                            _versionsButton(actionExtent, iconSize),
+                          if (onOpenJournal != null)
+                            _journalButton(actionExtent, iconSize),
+                        ],
                       ),
                     ),
                   ],
@@ -172,15 +207,6 @@ class ViewerTopBar extends StatelessWidget {
             ),
           ),
         ),
-        if (_showBibleSearchNavigator)
-          Center(
-            child: _BibleSearchNavigator(
-              session: bibleSearchSession!,
-              compact: compact,
-              onPrevious: onPreviousBibleSearchHit,
-              onNext: onNextBibleSearchHit,
-            ),
-          ),
       ],
     );
   }
@@ -189,9 +215,6 @@ class ViewerTopBar extends StatelessWidget {
     BuildContext context, {
     required double actionExtent,
     required double iconSize,
-    required bool compact,
-    bool includePaint = true,
-    bool includeSearchNavigator = true,
   }) {
     return [
       IconButton(
@@ -202,7 +225,7 @@ class ViewerTopBar extends StatelessWidget {
         ),
         padding: EdgeInsets.zero,
         onPressed: () => Navigator.of(context).maybePop(),
-        icon: Icon(Icons.arrow_back, size: iconSize),
+        icon: _iconFace(Icon(Icons.arrow_back, size: iconSize)),
       ),
       IconButton(
         key: const ValueKey('viewer-search-button'),
@@ -212,23 +235,14 @@ class ViewerTopBar extends StatelessWidget {
         ),
         padding: EdgeInsets.zero,
         onPressed: onSearch,
-        icon: Icon(Icons.search, size: iconSize),
+        icon: _iconFace(Icon(Icons.search, size: iconSize)),
       ),
-      if (includePaint) ..._paintButtons(context),
-      if (includeSearchNavigator && _showBibleSearchNavigator) ...[
-        const SizedBox(width: 8),
-        _BibleSearchNavigator(
-          session: bibleSearchSession!,
-          compact: compact,
-          onPrevious: onPreviousBibleSearchHit,
-          onNext: onNextBibleSearchHit,
-        ),
-      ],
     ];
   }
 
   List<Widget> _paintButtons(BuildContext context) {
     final theme = Theme.of(context);
+    final outline = roundedToolbar ? ReaderToolbarBadge.outline(context) : null;
     final preview = highlightColor == null
         ? null
         : resolveHighlightRender(
@@ -241,9 +255,10 @@ class ViewerTopBar extends StatelessWidget {
           key: const ValueKey('viewer-paint-selection'),
           onPressed: onPaintSelection,
           compact: true,
+          roundedToolbar: roundedToolbar,
         ),
         Tooltip(
-          message: 'Color Setup: ${highlightName ?? 'choose a default color'}',
+          message: 'Colors: ${highlightName ?? 'choose a default color'}',
           child: TextButton(
             key: const ValueKey('viewer-highlight-color'),
             onPressed: onColorSetup,
@@ -251,6 +266,8 @@ class ViewerTopBar extends StatelessWidget {
               minimumSize: const Size(72, 44),
               fixedSize: const Size(76, 44),
               padding: const EdgeInsets.symmetric(horizontal: 4),
+              shape: outline,
+              side: outline?.side,
             ),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
@@ -262,7 +279,7 @@ class ViewerTopBar extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  'Color Setup',
+                  'Colors',
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(fontSize: 11, color: preview?.textColor),
                 ),
@@ -295,6 +312,7 @@ class ViewerTopBar extends StatelessWidget {
           fontScale: fontScale,
           minimumButtonExtent: 44,
           activeFamily: activeFamily,
+          roundedToolbar: roundedToolbar,
           showStandard: true,
           showDollar: false,
           showRapid: false,
@@ -313,7 +331,7 @@ class ViewerTopBar extends StatelessWidget {
           ),
           padding: EdgeInsets.zero,
           onPressed: onTopics,
-          icon: Icon(Icons.list_alt, size: iconSize),
+          icon: _iconFace(Icon(Icons.list_alt, size: iconSize)),
           tooltip: 'Topics',
         ),
       ),
@@ -323,6 +341,7 @@ class ViewerTopBar extends StatelessWidget {
           fontScale: fontScale,
           minimumButtonExtent: 44,
           activeFamily: activeFamily,
+          roundedToolbar: roundedToolbar,
           showStandard: false,
           showDollar: false,
           showRapid: true,
@@ -383,7 +402,7 @@ class ViewerTopBar extends StatelessWidget {
         final titleWidth = (barWidth * 0.30).clamp(72.0, 320.0);
         final halfBar = barWidth / 2.0;
         final halfTitle = titleWidth / 2.0;
-        const clusterGap = 20.0;
+        const clusterGap = 16.0;
         final tagLeft = halfBar + halfTitle + clusterGap;
 
         return Material(
@@ -413,7 +432,9 @@ class ViewerTopBar extends StatelessWidget {
                             ),
                             padding: EdgeInsets.zero,
                             onPressed: () => Navigator.of(context).maybePop(),
-                            icon: Icon(Icons.arrow_back, size: iconSize),
+                            icon: _iconFace(
+                              Icon(Icons.arrow_back, size: iconSize),
+                            ),
                           ),
                           IconButton(
                             constraints: BoxConstraints.tightFor(
@@ -422,24 +443,16 @@ class ViewerTopBar extends StatelessWidget {
                             ),
                             padding: EdgeInsets.zero,
                             onPressed: onSearch,
-                            icon: Icon(Icons.search, size: iconSize),
+                            icon: _iconFace(Icon(Icons.search, size: iconSize)),
                           ),
                           ..._paintButtons(context),
-                          if (_showBibleSearchNavigator) ...[
-                            const SizedBox(width: 16),
-                            _BibleSearchNavigator(
-                              session: bibleSearchSession!,
-                              compact: false,
-                              onPrevious: onPreviousBibleSearchHit,
-                              onNext: onNextBibleSearchHit,
-                            ),
-                          ],
                         ],
                       ),
                     ),
                     Align(
                       alignment: Alignment.center,
                       child: InkWell(
+                        key: const ValueKey('viewer-reference-control'),
                         borderRadius: BorderRadius.circular(6),
                         onTap: onChoosePassage,
                         child: Padding(
@@ -463,29 +476,54 @@ class ViewerTopBar extends StatelessWidget {
                     ),
                     Positioned(
                       left: tagLeft,
+                      right: 0,
                       top: 0,
                       bottom: 0,
-                      child: ReaderTagButtons(
-                        fontScale: fontScale,
-                        activeFamily: activeFamily,
-                        showDollar: false,
-                        onStandardTap: onStandardTag,
-                        onDollarTap: onDollarTag,
-                        onRapidTap: onRapidTag,
-                      ),
-                    ),
-                    Positioned(
-                      right: 24,
-                      top: 0,
-                      bottom: 0,
-                      child: IconButton(
-                        constraints: BoxConstraints.tightFor(
-                          width: actionExtent,
-                          height: actionExtent,
-                        ),
-                        padding: EdgeInsets.zero,
-                        onPressed: onTopics,
-                        icon: Icon(Icons.list_alt, size: iconSize),
+                      child: Row(
+                        children:
+                            [
+                                  ReaderTagButtons(
+                                    fontScale: fontScale,
+                                    activeFamily: activeFamily,
+                                    roundedToolbar: roundedToolbar,
+                                    showDollar: false,
+                                    showRapid: false,
+                                    onStandardTap: onStandardTag,
+                                    onDollarTap: onDollarTag,
+                                    onRapidTap: onRapidTag,
+                                  ),
+                                  if (onBibleVersions != null)
+                                    _versionsButton(44, iconSize),
+                                  if (onOpenJournal != null)
+                                    _journalButton(44, iconSize),
+                                  IconButton(
+                                    constraints: BoxConstraints.tightFor(
+                                      width: actionExtent,
+                                      height: actionExtent,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: onTopics,
+                                    icon: _iconFace(
+                                      Icon(Icons.list_alt, size: iconSize),
+                                    ),
+                                    tooltip: 'Topics',
+                                  ),
+                                  ReaderTagButtons(
+                                    fontScale: fontScale,
+                                    activeFamily: activeFamily,
+                                    roundedToolbar: roundedToolbar,
+                                    showStandard: false,
+                                    showDollar: false,
+                                    onStandardTap: onStandardTag,
+                                    onDollarTap: onDollarTag,
+                                    onRapidTap: onRapidTag,
+                                  ),
+                                ]
+                                .map(
+                                  (button) =>
+                                      Expanded(child: Center(child: button)),
+                                )
+                                .toList(),
                       ),
                     ),
                   ],
@@ -495,100 +533,6 @@ class ViewerTopBar extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  bool get _showBibleSearchNavigator =>
-      bibleSearchSession != null && bibleSearchSession!.results.isNotEmpty;
-}
-
-class _BibleSearchNavigator extends StatelessWidget {
-  const _BibleSearchNavigator({
-    required this.session,
-    required this.compact,
-    required this.onPrevious,
-    required this.onNext,
-  });
-
-  final BibleSearchSession session;
-  final bool compact;
-  final VoidCallback? onPrevious;
-  final VoidCallback? onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final foreground = theme.colorScheme.onSurface;
-    final background = theme.colorScheme.surface;
-    final borderColor = theme.dividerColor;
-    final labelStyle = theme.textTheme.labelLarge?.copyWith(
-      color: foreground,
-      fontWeight: FontWeight.w600,
-      fontSize: compact ? 18 : 19,
-      height: 1,
-    );
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: borderColor),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 4 : 6,
-          vertical: compact ? 2 : 3,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              onPressed: session.hasPrevious ? onPrevious : null,
-              tooltip: 'Previous Bible search hit',
-              icon: Text(
-                '<',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w800,
-                  fontSize: compact ? 20 : 21,
-                  height: 1,
-                ),
-              ),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: BoxConstraints.tightFor(
-                width: compact ? 30 : 32,
-                height: compact ? 30 : 32,
-              ),
-              color: foreground,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(session.counterLabel, style: labelStyle),
-            ),
-            IconButton(
-              onPressed: session.hasNext ? onNext : null,
-              tooltip: 'Next Bible search hit',
-              icon: Text(
-                '>',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w800,
-                  fontSize: compact ? 20 : 21,
-                  height: 1,
-                ),
-              ),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: BoxConstraints.tightFor(
-                width: compact ? 30 : 32,
-                height: compact ? 30 : 32,
-              ),
-              color: foreground,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

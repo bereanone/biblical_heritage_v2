@@ -4,9 +4,9 @@ import 'dart:typed_data';
 // Change the generated-file identity so older hard-cut clips are not reused.
 const tagQwenPcmCacheVersion = 'qwen-tag-pcm-v2-soft-edges';
 
-/// Taper only the outer 5 ms of a generated verse clip. Keep its sample count,
-/// timing, headers and interior unchanged; never edit shipped chapter audio.
-void softenTagPcmClipEdges(Uint8List wav) {
+/// Taper the outer 5 ms and optional recorded-segment joins of an extracted
+/// clip. Keep sample count, timing and headers; never edit shipped chapter audio.
+void softenTagPcmClipEdges(Uint8List wav, {List<int> joinFrames = const []}) {
   final data = ByteData.sublistView(wav);
   bool tag(int offset, String text) {
     if (offset + text.length > wav.length) return false;
@@ -63,18 +63,28 @@ void softenTagPcmClipEdges(Uint8List wav) {
     throw const FormatException('Expected nonempty 24 kHz mono PCM16 audio');
   }
   final frames = sampleBytes ~/ 2;
-  final fadeFrames = math.min(sampleRate! ~/ 200, frames ~/ 2);
-  for (var i = 0; i < fadeFrames; i++) {
-    final gain = fadeFrames == 1
-        ? 0.0
-        : 0.5 - 0.5 * math.cos(math.pi * i / (fadeFrames - 1));
-    for (final frame in [i, frames - 1 - i]) {
-      final offset = sampleOffset + frame * 2;
-      data.setInt16(
-        offset,
-        (data.getInt16(offset, Endian.little) * gain).round(),
-        Endian.little,
-      );
+  final boundaries = <int>[0, ...joinFrames, frames];
+  for (var i = 1; i < boundaries.length; i++) {
+    if (boundaries[i] <= boundaries[i - 1] || boundaries[i] > frames) {
+      throw const FormatException('Invalid recorded audio join');
+    }
+  }
+  for (var segment = 0; segment < boundaries.length - 1; segment++) {
+    final begin = boundaries[segment];
+    final end = boundaries[segment + 1];
+    final fadeFrames = math.min(sampleRate! ~/ 200, (end - begin) ~/ 2);
+    for (var i = 0; i < fadeFrames; i++) {
+      final gain = fadeFrames == 1
+          ? 0.0
+          : 0.5 - 0.5 * math.cos(math.pi * i / (fadeFrames - 1));
+      for (final frame in [begin + i, end - 1 - i]) {
+        final offset = sampleOffset + frame * 2;
+        data.setInt16(
+          offset,
+          (data.getInt16(offset, Endian.little) * gain).round(),
+          Endian.little,
+        );
+      }
     }
   }
 }

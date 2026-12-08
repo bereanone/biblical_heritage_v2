@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -9,16 +9,15 @@ import 'package:path/path.dart' as p;
 import '../../../core/bootstrap/library_root_service.dart';
 import '../../../core/bootstrap/library_root_native.dart';
 import '../../../core/bootstrap/local_settings_store.dart';
-import '../../../core/database/user_database.dart';
 import '../../library/data/library_catalog_service.dart';
 import '../../library/presentation/import_pioneer_library_screen.dart';
 import '../../reader/data/commentary_research_library_service.dart';
 import '../data/elibrary_file_management_service.dart';
-import '../data/elibrary_duplicate_cleanup_service.dart';
 import '../data/elibrary_install_estimate_repository.dart';
 import '../data/elibrary_migration_service.dart';
 import '../data/elibrary_download_service.dart';
 import '../data/elibrary_storage_policy.dart';
+import '../data/elibrary_setup_job.dart';
 import '../data/pioneer_book_package_import_service.dart';
 import '../data/pioneer_study_collection_service.dart';
 import '../data/pioneer_captured_html_import_availability_service.dart';
@@ -35,15 +34,6 @@ import 'library_root_setup_screen.dart';
 
 part 'elibrary_install_collections_section.dart';
 
-const _sourceCleanupDeferredMessage =
-    'Future-facing cleanup policy: imported works stay in eLibrary.db and only downloaded source files are eligible for removal.';
-
-enum _ELibraryRunCompletionStatus {
-  cleanSuccess,
-  completedWithWarnings,
-  failedOrIncomplete,
-}
-
 bool isUsableLibraryRootSelection(LibraryRootSelection? selection) {
   return selection?.path?.trim().isNotEmpty == true &&
       selection?.exists == true;
@@ -59,18 +49,6 @@ String formatELibraryBytes(int bytes) {
     unitIndex += 1;
   } while (value >= 1024 && unitIndex < units.length - 1);
   return '${value.toStringAsFixed(value >= 10 ? 1 : 2)} ${units[unitIndex]}';
-}
-
-String libraryStorageStatusText(LibraryRootSelection? selection) {
-  return isUsableLibraryRootSelection(selection)
-      ? '✓ Library is ready'
-      : 'Library storage needs attention';
-}
-
-String libraryStorageHelperText(LibraryRootSelection? selection) {
-  return isUsableLibraryRootSelection(selection)
-      ? 'Downloaded and imported books are stored in the app\'s library.'
-      : 'Open Manage Storage to choose or repair the library location.';
 }
 
 class CaptureClipperFolderDetails extends StatelessWidget {
@@ -313,85 +291,6 @@ class CloudFilesFolderPickerControls extends StatelessWidget {
               ),
           ],
         ),
-      ],
-    );
-  }
-}
-
-class ELibraryStorageSection extends StatelessWidget {
-  const ELibraryStorageSection({
-    super.key,
-    required this.statusLabel,
-    required this.helperText,
-    required this.disableActions,
-    required this.onManageStorage,
-    required this.onRefreshStatus,
-    required this.manualIndexing,
-    required this.manualIndexStatus,
-    required this.manualIndexCompleted,
-    required this.manualIndexTotal,
-    required this.manualIndexCurrentTitle,
-  });
-
-  final String statusLabel;
-  final String helperText;
-  final bool disableActions;
-  final VoidCallback onManageStorage;
-  final VoidCallback onRefreshStatus;
-  final bool manualIndexing;
-  final String? manualIndexStatus;
-  final int manualIndexCompleted;
-  final int manualIndexTotal;
-  final String? manualIndexCurrentTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          statusLabel,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: scheme.primary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          helperText,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            OutlinedButton(
-              onPressed: disableActions ? null : onManageStorage,
-              child: const Text('Manage Storage'),
-            ),
-            OutlinedButton(
-              onPressed: disableActions ? null : onRefreshStatus,
-              child: const Text('Refresh Status'),
-            ),
-          ],
-        ),
-        if (manualIndexing) ...[
-          const SizedBox(height: 12),
-          IndexingProgressStatus(
-            completed: manualIndexCompleted,
-            total: manualIndexTotal,
-            currentTitle: manualIndexCurrentTitle,
-          ),
-        ],
-        if (manualIndexStatus != null) ...[
-          const SizedBox(height: 8),
-          Text(manualIndexStatus!),
-        ],
       ],
     );
   }
@@ -879,10 +778,11 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
   LibraryRootSelection? _selection;
   bool _loading = true;
   bool _loadingStorageSummary = true;
-  bool _running = false;
-  bool _indexing = false;
+  final _job = ELibrarySetupJob.instance;
+  int _observedCompletion = 0;
+  bool _checkingDownload = false;
+  bool get _running => _job.running;
   bool _removingFiles = false;
-  bool _cancelRequested = false;
   bool _installBooks = false;
   bool _installDevotionals = false;
   bool _installCommentaries = false;
@@ -890,9 +790,8 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
   bool _installPamphlets = false;
   bool _installPeriodicals = false;
   bool _installManuscriptReleases = false;
-  bool _installEpub = false;
+  bool _installEpub = true;
   bool _installPdf = false;
-  bool _refreshingEstimateCache = false;
   bool _loadingCaptureFolder = true;
   bool _loadingCaptureImportAvailability = true;
   bool _captureFolderBusy = false;
@@ -901,19 +800,12 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
   Map<String, Map<String, ELibraryInstallEstimateRecord>>
   _estimateCacheByCollection =
       <String, Map<String, ELibraryInstallEstimateRecord>>{};
-  ELibraryDownloadProgress? _progress;
-  ELibraryDownloadReport? _downloadReport;
-  LegacyELibraryMigrationReport? _migrationReport;
-  ELibraryDuplicateCleanupReport? _cleanupReport;
-  String? _setupReportPath;
-  String? _indexReportPath;
-  String? _setupStatusMessage;
+  String? _maintenanceStatus;
+  ELibraryDownloadReport? get _downloadReport => _job.report;
   String? _selectionWarning;
   ELibraryStorageSummary? _storageSummary;
   String? _error;
   String? _errorDetails;
-  int _indexedCount = 0;
-  int _indexingErrors = 0;
   bool _manualIndexing = false;
   Future<({int indexed, int skipped, int failed})>? _manualIndexFuture;
   String? _manualIndexStatus;
@@ -928,12 +820,12 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
   int _pendingIndexCount = 0;
   List<LibraryNeedsAttentionEntry> _needsAttentionItems =
       const <LibraryNeedsAttentionEntry>[];
-  final LibraryIndexingPromptGate _indexPromptGate =
-      LibraryIndexingPromptGate();
 
   @override
   void initState() {
     super.initState();
+    _observedCompletion = _job.completionCount;
+    _job.addListener(_onDownloadChanged);
     if (widget.selectAllEpubsInitially) {
       _installBooks = true;
       _installDevotionals = true;
@@ -945,11 +837,11 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       _installEpub = true;
       _installPdf = false;
     }
-    _load();
+    unawaited(_load());
     _loadEstimateCache();
     _loadCaptureFolderState();
     _loadCollectionCheckMetadata();
-    _refreshPendingIndexCount(promptIfNeeded: true);
+    _refreshPendingIndexCount();
     _refreshNeedsAttentionItems();
   }
 
@@ -970,21 +862,31 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
 
   @override
   void dispose() {
-    _cancelRequested = true;
+    _job.removeListener(_onDownloadChanged);
     super.dispose();
   }
 
   Future<void> _load() async {
-    final selection = await LibraryRootService.instance.loadSelection();
-    final storagePolicy = await LocalSettingsStore.instance
-        .loadELibraryStoragePolicy();
-    if (!mounted) return;
-    setState(() {
-      _selection = selection;
-      _storagePolicy = storagePolicy;
-      _loading = false;
-    });
-    await _loadStorageSummary();
+    try {
+      final selection = await LibraryRootService.instance.loadSelection();
+      final storagePolicy = await LocalSettingsStore.instance
+          .loadELibraryStoragePolicy();
+      if (!mounted) return;
+      setState(() {
+        _selection = selection;
+        _storagePolicy = storagePolicy;
+        _loading = false;
+      });
+      await _loadStorageSummary();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error =
+            'The app could not open its library. Check available space and try again.';
+        _errorDetails = _errorDiagnostics(error);
+      });
+    }
   }
 
   Future<void> _loadStorageSummary() async {
@@ -1080,7 +982,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
     }
   }
 
-  Future<void> _refreshPendingIndexCount({bool promptIfNeeded = false}) async {
+  Future<void> _refreshPendingIndexCount() async {
     int count;
     try {
       count = await LibraryCatalogService.instance.countUnindexedManagedItems();
@@ -1089,9 +991,6 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
     }
     if (!mounted) return;
     setState(() => _pendingIndexCount = count);
-    if (promptIfNeeded) {
-      await _maybeShowIndexingPrompt();
-    }
   }
 
   Future<void> _refreshNeedsAttentionItems() async {
@@ -1114,20 +1013,6 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
           )
           .toList(growable: false);
     });
-  }
-
-  Future<void> _maybeShowIndexingPrompt() async {
-    if (!mounted || !_indexPromptGate.shouldPrompt(_pendingIndexCount)) {
-      return;
-    }
-    final action = await showLibraryIndexingPromptDialog(
-      context,
-      pendingCount: _pendingIndexCount,
-    );
-    if (!mounted || action != LibraryIndexingPromptAction.indexNow) {
-      return;
-    }
-    await _runManualIndex();
   }
 
   Future<void> _loadCaptureImportAvailability() async {
@@ -1870,40 +1755,10 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _refreshEstimateCache() async {
-    if (_refreshingEstimateCache) return;
-    setState(() => _refreshingEstimateCache = true);
-    try {
-      await ELibraryDownloadService.instance
-          .refreshProductionCollectionEstimates();
-      await _loadStorageSummary();
-      await _loadCaptureFolderState();
-      await _refreshPendingIndexCount();
-      await _refreshNeedsAttentionItems();
-      await _loadEstimateCache();
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Status refreshed.')));
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Status refresh failed: $error')));
-    } finally {
-      if (mounted) {
-        setState(() => _refreshingEstimateCache = false);
-      }
-    }
-  }
-
   Future<({int indexed, int skipped, int failed})> _runManualIndex({
     String? rootPathOverride,
   }) async {
+    if (_running) return (indexed: 0, skipped: 0, failed: 0);
     final running = _manualIndexFuture;
     if (running != null) return running;
     final operation = _performManualIndex(rootPathOverride: rootPathOverride);
@@ -2078,7 +1933,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       _installPamphlets = false;
       _installPeriodicals = false;
       _installManuscriptReleases = false;
-      _installEpub = false;
+      _installEpub = true;
       _installPdf = false;
       _clearSelectionWarning();
     });
@@ -2201,7 +2056,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
 
   String? _installSelectionWarning() {
     if (_selectedCollectionNames().isEmpty) {
-      return 'Select at least one collection to install.';
+      return 'Choose at least one collection to download.';
     }
     if (_selectedFormats().isEmpty) {
       return 'Select EPUB, PDF, or both before installing.';
@@ -2231,79 +2086,6 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       dotAll: true,
     ).firstMatch(message);
     return match?.group(0);
-  }
-
-  String? _downloadFailureSummary(ELibraryDownloadReport? report) {
-    if (report == null || report.failures.isEmpty) {
-      return null;
-    }
-    for (final failure in report.failures) {
-      final error = failure.error ?? '';
-      if (error.contains('EGW site refused this request')) {
-        return 'EGW site refused this request. Open the collection in a browser or try again later.';
-      }
-    }
-    return 'Some eLibrary files could not be downloaded.';
-  }
-
-  String? _downloadUnavailableSummary(ELibraryDownloadReport? report) {
-    if (report == null || report.filesUnavailable.isEmpty) {
-      return null;
-    }
-    return 'Some books did not have a verified EPUB/PDF file in the selected format.';
-  }
-
-  _ELibraryRunCompletionStatus _completionStatus({
-    required ELibraryDownloadReport? downloadReport,
-    required int indexingErrors,
-    required int indexedCount,
-    required bool isRunning,
-  }) {
-    if (isRunning) {
-      return _ELibraryRunCompletionStatus.failedOrIncomplete;
-    }
-    final failed = downloadReport?.failures.length ?? 0;
-    final unavailable = downloadReport?.filesUnavailable.length ?? 0;
-    if (failed > 0 || indexingErrors > 0 || indexedCount == 0) {
-      return _ELibraryRunCompletionStatus.failedOrIncomplete;
-    }
-    if (unavailable > 0) {
-      return _ELibraryRunCompletionStatus.completedWithWarnings;
-    }
-    return _ELibraryRunCompletionStatus.cleanSuccess;
-  }
-
-  String _completionHeading({
-    required ELibraryDownloadReport? downloadReport,
-    required int indexingErrors,
-    required int indexedCount,
-  }) {
-    final status = _completionStatus(
-      downloadReport: downloadReport,
-      indexingErrors: indexingErrors,
-      indexedCount: indexedCount,
-      isRunning: false,
-    );
-    return switch (status) {
-      _ELibraryRunCompletionStatus.cleanSuccess => 'eLibrary setup complete',
-      _ELibraryRunCompletionStatus.completedWithWarnings =>
-        'eLibrary setup completed with warnings',
-      _ELibraryRunCompletionStatus.failedOrIncomplete =>
-        'eLibrary setup incomplete',
-    };
-  }
-
-  String _completionSummary({
-    required ELibraryDownloadReport? downloadReport,
-    required int indexingErrors,
-    required int indexedCount,
-  }) {
-    final unavailable = downloadReport?.filesUnavailable.length ?? 0;
-    final failed = downloadReport?.failures.length ?? 0;
-    return 'Indexed: $indexedCount\n'
-        'Unavailable in selected format: $unavailable\n'
-        'Failed: $failed\n'
-        'Indexing errors: $indexingErrors';
   }
 
   Future<void> _showUnavailableItemsDialog() async {
@@ -2389,310 +2171,70 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
     );
   }
 
+  void _onDownloadChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_observedCompletion == _job.completionCount) return;
+    _observedCompletion = _job.completionCount;
+    unawaited(_loadStorageSummary());
+    unawaited(_loadEstimateCache());
+    unawaited(_refreshPendingIndexCount());
+    unawaited(_refreshNeedsAttentionItems());
+  }
+
   Future<void> _startSetup() async {
-    if (_running) return;
-    final selection = _selection;
-    if (selection?.path == null ||
-        selection?.exists != true ||
-        selection?.isExplicitlySelected != true) {
-      final warning = selection?.path == null
-          ? 'Choose a Library Root before installing eLibrary files.'
-          : 'Legacy Library Root detected. Open Library Root Setup to confirm or migrate before installing.';
-      if (!mounted) return;
-      setState(() {
-        _selectionWarning = warning;
-        _setupStatusMessage = warning;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(warning)));
+    if (_running || _checkingDownload || _manualIndexing || _removingFiles) {
+      return;
+    }
+    final selectedRoot = _selection;
+    if (selectedRoot == null) {
+      await _load();
+      if (mounted && _selection != null) await _startSetup();
+      return;
+    }
+    if (!isUsableLibraryRootSelection(selectedRoot) ||
+        selectedRoot.needsReconnect ||
+        !selectedRoot.isExplicitlySelected) {
+      setState(
+        () => _selectionWarning = 'Reconnect your library to download books.',
+      );
       return;
     }
     final validationWarning = _installSelectionWarning();
     if (validationWarning != null) {
-      if (!mounted) return;
-      setState(() {
-        _selectionWarning = validationWarning;
-        _setupStatusMessage = validationWarning;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(validationWarning)));
+      setState(() => _selectionWarning = validationWarning);
       return;
     }
-
-    final needsLegacyMigration = await LegacyELibraryMigrationService.instance
-        .hasMigrationCandidates();
-    if (!mounted) return;
-    if (needsLegacyMigration) {
-      final confirmed = await _confirmLegacyMigration();
-      if (!mounted) return;
-      if (confirmed != true) {
-        setState(() {
-          _setupStatusMessage =
-              'Legacy migration cancelled. No files were changed.';
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Legacy migration cancelled. No files were changed.'),
-          ),
-        );
-        return;
-      }
-    }
-
-    final rootPath = selection!.path!;
+    final selection = (
+      installBooks: _installBooks,
+      installDevotionals: _installDevotionals,
+      installCommentaries: _installCommentaries,
+      installMiscCollections: _installMiscCollections,
+      installPamphlets: _installPamphlets,
+      installPeriodicals: _installPeriodicals,
+      installManuscriptReleases: _installManuscriptReleases,
+      installEpub: _installEpub,
+      installPdf: _installPdf,
+    );
 
     setState(() {
-      _running = true;
-      _indexing = false;
-      _cancelRequested = false;
+      _checkingDownload = true;
+      _clearSelectionWarning();
       _error = null;
       _errorDetails = null;
-      _downloadReport = null;
-      _migrationReport = null;
-      _cleanupReport = null;
-      _setupReportPath = null;
-      _indexReportPath = null;
-      _setupStatusMessage = null;
-      _progress = null;
-      _indexedCount = 0;
-      _indexingErrors = 0;
-      _clearSelectionWarning();
     });
-
     try {
-      final migrationReport = await LegacyELibraryMigrationService.instance
-          .migrate();
+      final migrateLegacy = await LegacyELibraryMigrationService.instance
+          .hasMigrationCandidates();
       if (!mounted) return;
-      if (migrationReport.filesCopied > 0 ||
-          migrationReport.filesRenamedDueToConflict > 0) {
-        setState(() => _migrationReport = migrationReport);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Existing eLibrary files were organized into the new folder structure. A report was saved.',
-            ),
-          ),
-        );
-      }
-
-      final downloadReport = await ELibraryDownloadService.instance
-          .runProductionSetup(
-            installBooks: _installBooks,
-            installDevotionals: _installDevotionals,
-            installCommentaries: _installCommentaries,
-            installMiscCollections: _installMiscCollections,
-            installPamphlets: _installPamphlets,
-            installPeriodicals: _installPeriodicals,
-            installManuscriptReleases: _installManuscriptReleases,
-            installEpub: _installEpub,
-            installPdf: _installPdf,
-            onProgress: (progress) {
-              if (!mounted) return;
-              setState(() => _progress = progress);
-            },
-            isCancelled: () => _cancelRequested,
-          );
-
+      if (migrateLegacy && await _confirmLegacyMigration() != true) return;
       if (!mounted) return;
-      setState(() {
-        _downloadReport = downloadReport;
-        _setupStatusMessage = 'Updating estimates...';
-      });
-      await _loadEstimateCache();
-      if (!mounted) return;
-
-      final cleanupReport = await ELibraryDuplicateCleanupService.instance
-          .quarantineDuplicates(isCancelled: () => _cancelRequested);
-
-      if (!mounted) return;
-      setState(() {
-        _cleanupReport = cleanupReport;
-        _setupStatusMessage = 'Refreshing catalog...';
-      });
-
-      final catalogTouched = await LibraryCatalogService.instance
-          .refreshManagedItemsFromDisk(
-            rootPathOverride: downloadReport.destinationRoot,
-          );
-      if (!mounted) return;
-      setState(() {
-        _setupStatusMessage = catalogTouched == 0
-            ? 'Catalog already up to date.'
-            : 'Catalog refreshed ($catalogTouched items).';
-      });
-
-      if (!mounted) return;
-      setState(() {
-        _setupStatusMessage = 'Indexing new/changed books...';
-        _indexing = true;
-      });
-
-      final indexResult = await _runManualIndex(
-        rootPathOverride: downloadReport.destinationRoot,
-      );
-      if (!mounted) return;
-      setState(() {
-        _setupStatusMessage = 'Finalizing setup...';
-      });
-
-      final passageData = await CommentaryResearchLibraryService.instance
-          .loadPassage(
-            bookId: 1,
-            chapter: 1,
-            verse: 1,
-            bookName: 'Genesis',
-            refresh: false,
-          );
-      if (!mounted) return;
-      final db = await UserDatabase.instance.database;
-      final unindexedItems = await LibraryCatalogService.instance
-          .listUnindexedManagedItems();
-      final needsAttentionItems = await LibraryCatalogService.instance
-          .listNeedsAttentionManagedItems();
-      final failedRows = await db.rawQuery('''
-        SELECT COUNT(*) AS count
-        FROM library_items
-        WHERE folder_type IN ('commentary', 'research')
-          AND index_status = 'failed'
-          AND deleted_at IS NULL
-      ''');
-      final indexingErrors = (failedRows.first['count'] as num?)?.toInt() ?? 0;
-      final indexedCount = indexResult.indexed;
-
-      final completedAt = DateTime.now().toUtc();
-      final report = <String, Object?>{
-        'started_at': downloadReport.startedAt.toIso8601String(),
-        'completed_at': completedAt.toIso8601String(),
-        'elapsed_seconds': downloadReport.elapsedSeconds,
-        'selected_collections': <String>[
-          if (_installBooks) 'EGW Books',
-          if (_installDevotionals) 'EGW Devotionals',
-          if (_installCommentaries) 'EGW Commentaries',
-          if (_installMiscCollections) 'EGW Misc Collections',
-          if (_installPamphlets) 'EGW Pamphlets',
-          if (_installPeriodicals) 'EGW Periodicals',
-          if (_installManuscriptReleases) 'EGW Manuscript Releases',
-        ],
-        'selected_formats': <String>[
-          if (_installEpub) 'EPUB',
-          if (_installPdf) 'PDF',
-        ],
-        'source_collection_urls': downloadReport.sourceCollectionUrls,
-        'destination_root': downloadReport.destinationRoot,
-        'total_links_discovered': downloadReport.totalLinksDiscovered,
-        'epub_downloaded_count': downloadReport.epubDownloadedCount,
-        'pdf_downloaded_count': downloadReport.pdfDownloadedCount,
-        'skipped_existing_count': downloadReport.skippedExistingCount,
-        'unavailable_count': downloadReport.unavailableCount,
-        'failed_count': downloadReport.failedCount,
-        'indexed_count': indexedCount,
-        'indexing_errors': indexingErrors,
-        'unindexed_item_count': unindexedItems.length,
-        'unindexed_items': unindexedItems
-            .map(
-              (item) => {
-                'id': item.id,
-                'title': item.displayTitle,
-                'collection_name': item.collectionName,
-                'relative_path': item.relativePath,
-                'index_status': item.indexStatus,
-              },
-            )
-            .toList(growable: false),
-        'needs_attention_count': needsAttentionItems.length,
-        'needs_attention_items': needsAttentionItems
-            .map(
-              (item) => {
-                'id': item.id,
-                'title': item.displayTitle,
-                'file_name': item.fileName,
-                'collection_name': item.collectionName,
-                'relative_path': item.relativePath,
-                'index_status': item.indexStatus,
-                'reason': item.indexError,
-              },
-            )
-            .toList(growable: false),
-        'auto_index_result': {
-          'indexed': indexResult.indexed,
-          'skipped': indexResult.skipped,
-          'failed': indexResult.failed,
-        },
-        'migration_report_path': _migrationReport?.reportFilePath,
-        'source_cleanup_policy': _storagePolicy.name,
-        'source_cleanup_policy_label': _storagePolicy.label,
-        'source_cleanup_status': _sourceCleanupDeferredMessage,
-        'source_files_downloaded': downloadReport.filesDownloaded.length,
-        'source_files_retained':
-            downloadReport.filesDownloaded.length +
-            downloadReport.filesSkipped.length,
-        'source_files_removed_after_import': 0,
-        'source_files_not_removed_because_import_not_verified':
-            downloadReport.filesDownloaded.length +
-            downloadReport.filesSkipped.length,
-        // Source cleanup is future-facing here; imported works already live in
-        // eLibrary.db and only downloaded source files can be removed.
-        'files_downloaded': downloadReport.filesDownloaded
-            .map((item) => item.toJson())
-            .toList(growable: false),
-        'files_skipped': downloadReport.filesSkipped
-            .map((item) => item.toJson())
-            .toList(growable: false),
-        'files_unavailable': downloadReport.filesUnavailable
-            .map((item) => item.toJson())
-            .toList(growable: false),
-        'failures': downloadReport.failures
-            .map((item) => item.toJson())
-            .toList(growable: false),
-        'destination_folders': downloadReport.destinationFolders,
-        'download_report_path': downloadReport.reportFilePath,
-        'cleanup_report_path': _cleanupReport?.reportFilePath,
-        'index_report_path': passageData.indexReportPath,
-      };
-
-      final reportPath = p.join(
-        rootPath,
-        'download_reports',
-        'production_elibrary_setup_${_timestamp(completedAt)}.json',
-      );
-      final reportFile = File(reportPath);
-      await reportFile.parent.create(recursive: true);
-      await reportFile.writeAsString(
-        const JsonEncoder.withIndent('  ').convert(report),
-      );
-
-      if (!mounted) return;
-      setState(() {
-        _setupReportPath = reportPath;
-        _indexReportPath = passageData.indexReportPath;
-        _indexedCount = indexedCount;
-        _indexingErrors = indexingErrors;
-        _setupStatusMessage = switch (_completionStatus(
-          downloadReport: downloadReport,
-          indexingErrors: indexingErrors,
-          indexedCount: indexedCount,
-          isRunning: false,
-        )) {
-          _ELibraryRunCompletionStatus.cleanSuccess =>
-            'eLibrary setup complete',
-          _ELibraryRunCompletionStatus.completedWithWarnings =>
-            'eLibrary setup completed with warnings',
-          _ELibraryRunCompletionStatus.failedOrIncomplete =>
-            'eLibrary setup incomplete',
-        };
-        _indexing = false;
-      });
-      await _loadStorageSummary();
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${_setupStatusMessage ?? 'eLibrary setup complete'} in '
-            '${downloadReport.elapsedSeconds.toStringAsFixed(1)}s',
-          ),
+      unawaited(
+        _job.start(
+          selection: selection,
+          storagePolicy: _storagePolicy,
+          migrateLegacy: migrateLegacy,
+          prepareEllenWhiteLibrary: widget.selectAllEpubsInitially,
         ),
       );
     } catch (error) {
@@ -2701,17 +2243,8 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
         _error = _friendlyErrorMessage(error);
         _errorDetails = _errorDiagnostics(error);
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('eLibrary setup failed: $error')));
     } finally {
-      if (mounted) {
-        setState(() {
-          _running = false;
-          _indexing = false;
-          _setupStatusMessage ??= 'Done';
-        });
-      }
+      if (mounted) setState(() => _checkingDownload = false);
     }
   }
 
@@ -2743,7 +2276,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       if (!mounted) return;
       setState(() {
         _selectionWarning = warning;
-        _setupStatusMessage = warning;
+        _maintenanceStatus = warning;
       });
       ScaffoldMessenger.of(
         context,
@@ -2755,7 +2288,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       if (!mounted) return;
       setState(() {
         _selectionWarning = warning;
-        _setupStatusMessage = warning;
+        _maintenanceStatus = warning;
       });
       ScaffoldMessenger.of(
         context,
@@ -2767,7 +2300,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       if (!mounted) return;
       setState(() {
         _selectionWarning = warning;
-        _setupStatusMessage = warning;
+        _maintenanceStatus = warning;
       });
       ScaffoldMessenger.of(
         context,
@@ -2779,7 +2312,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
     setState(() {
       _removingFiles = true;
       _selectionWarning = null;
-      _setupStatusMessage = 'Scanning downloaded files...';
+      _maintenanceStatus = 'Scanning downloaded files...';
       _error = null;
       _errorDetails = null;
     });
@@ -2794,8 +2327,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       if (!mounted) return;
       if (queue.isEmpty) {
         setState(
-          () =>
-              _setupStatusMessage = 'No matching downloaded files were found.',
+          () => _maintenanceStatus = 'No matching downloaded files were found.',
         );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -2855,11 +2387,11 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
       );
       if (confirm != true) {
         if (!mounted) return;
-        setState(() => _setupStatusMessage = 'Removal cancelled.');
+        setState(() => _maintenanceStatus = 'Removal cancelled.');
         return;
       }
 
-      setState(() => _setupStatusMessage = 'Removing downloaded files...');
+      setState(() => _maintenanceStatus = 'Removing downloaded files...');
       final report = await ELibraryFileManagementService.instance
           .removeDownloadedFiles(
             collectionNames: collectionNames,
@@ -2868,7 +2400,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
           );
       if (!mounted) return;
       setState(() {
-        _setupStatusMessage =
+        _maintenanceStatus =
             'Removed ${report.removedCount} files '
             '(${_formatBytes(report.removedBytes)}). '
             'User tags, notes, highlights, and saved presentations were not changed.';
@@ -2889,11 +2421,6 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
         setState(() => _removingFiles = false);
       }
     }
-  }
-
-  void _cancelSetup() {
-    if (!_running) return;
-    setState(() => _cancelRequested = true);
   }
 
   bool _captureImportLocationIsReady() {
@@ -2917,11 +2444,6 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
         : 'Set the import location, then bring in book packages or captured books.';
   }
 
-  String _timestamp(DateTime value) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${value.year}${two(value.month)}${two(value.day)}_${two(value.hour)}${two(value.minute)}${two(value.second)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -2930,82 +2452,54 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('eLibrary Setup'),
+        title: const Text('Download Books'),
         centerTitle: true,
         leading: _setupLeading(context),
         leadingWidth: _setupLeadingWidth(),
       ),
       body: SafeArea(
         top: false,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _running
+        child: _running
             ? _RunningFocalPanel(
-                indexing: _indexing,
-                progress: _progress,
-                indexCompleted: _manualIndexCompleted,
-                indexTotal: _manualIndexTotal,
-                indexCurrentTitle: _manualIndexCurrentTitle,
-                statusMessage: _setupStatusMessage,
-                onCancel: _cancelSetup,
+                indexing: _job.preparingBooks,
+                progress: _job.progress,
+                indexCompleted: _job.preparedCount,
+                indexTotal: _job.preparationTotal,
+                indexCurrentTitle: _job.currentTitle,
+                statusMessage: _job.status,
+                onCancel: _job.canCancel ? _job.cancel : null,
               )
+            : _loading
+            ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  if (_job.completionCount > 0) ...[
+                    _buildDownloadResult(context),
+                    const SizedBox(height: 12),
+                  ],
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('eLibrary', style: theme.textTheme.titleLarge),
-                          const SizedBox(height: 12),
-                          LibraryIndexingPendingCard(
-                            pendingCount: _pendingIndexCount,
-                            busy: _manualIndexing,
-                            onIndexNow: _runManualIndex,
-                          ),
-                          if (_pendingIndexCount > 0)
-                            const SizedBox(height: 12),
-                          LibraryNeedsAttentionCard(
-                            items: _needsAttentionItems,
-                            onRetryRepairable: _runManualIndex,
-                            onRefresh: _refreshNeedsAttentionItems,
-                          ),
-                          if (_needsAttentionItems.isNotEmpty)
-                            const SizedBox(height: 12),
-                          ELibraryStorageSection(
-                            statusLabel: libraryStorageStatusText(selection),
-                            helperText: libraryStorageHelperText(selection),
-                            disableActions:
-                                _running ||
-                                _manualIndexing ||
-                                _refreshingEstimateCache,
-                            onManageStorage: _chooseRoot,
-                            onRefreshStatus: _refreshEstimateCache,
-                            manualIndexing: _manualIndexing,
-                            manualIndexStatus: _manualIndexStatus,
-                            manualIndexCompleted: _manualIndexCompleted,
-                            manualIndexTotal: _manualIndexTotal,
-                            manualIndexCurrentTitle: _manualIndexCurrentTitle,
-                          ),
-                          const Divider(height: 32),
-                          if (widget.selectAllEpubsInitially) ...[
+                          if (selection?.needsReconnect == true ||
+                              selection?.isExplicitlySelected == false) ...[
                             const Text(
-                              'All Ellen White collections are selected as EPUBs. '
-                              'You can download now or change the selections below.',
+                              'Reconnect your library to use the books already stored there.',
                             ),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: _running ? null : _startSetup,
-                              icon: const Icon(Icons.download),
-                              label: const Text('Download Selected Books'),
+                            TextButton(
+                              onPressed: _chooseRoot,
+                              child: const Text('Reconnect library'),
                             ),
-                            const SizedBox(height: 16),
                           ],
                           ELibraryInstallCollectionsSection(
                             showPdfOptions: false,
-                            running: _running,
+                            running:
+                                _checkingDownload ||
+                                _manualIndexing ||
+                                _removingFiles,
                             selectionWarning: _selectionWarning,
                             installBooks: _installBooks,
                             installDevotionals: _installDevotionals,
@@ -3029,7 +2523,6 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
                             onSetPresetPdfOnly: _setPresetPdfOnly,
                             onSetPresetBoth: _setPresetBoth,
                             onStartSetup: _startSetup,
-                            onCancel: _cancelSetup,
                             onBooksChanged: (value) => setState(() {
                               _installBooks = value ?? false;
                               _clearSelectionWarning();
@@ -3101,6 +2594,24 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
                     onChangeImportLocation: () => _chooseCaptureFolder(),
                   ),
                   const SizedBox(height: 12),
+                  if (_manualIndexing)
+                    IndexingProgressStatus(
+                      completed: _manualIndexCompleted,
+                      total: _manualIndexTotal,
+                      currentTitle: _manualIndexCurrentTitle,
+                    ),
+                  if (_manualIndexStatus != null) Text(_manualIndexStatus!),
+                  if (_pendingIndexCount > 0)
+                    LibraryIndexingPendingCard(
+                      pendingCount: _pendingIndexCount,
+                      busy: _manualIndexing,
+                      onIndexNow: _runManualIndex,
+                    ),
+                  LibraryNeedsAttentionCard(
+                    items: _needsAttentionItems,
+                    onRetryRepairable: _runManualIndex,
+                    onRefresh: _refreshNeedsAttentionItems,
+                  ),
                   ELibrarySetupAdvancedSection(
                     isIOS: Platform.isIOS,
                     selection: selection,
@@ -3122,8 +2633,8 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
                     onClearImportLocation: _clearCaptureFolder,
                     onTestBroadAnyFilePicker: _testBroadAnyFilePicker,
                     onPickScannedHtmlFile: _pickScannedHtmlFile,
-                    setupReportPath: _setupReportPath,
-                    indexReportPath: _indexReportPath,
+                    setupReportPath: _job.setupReportPath,
+                    indexReportPath: _job.indexReportPath,
                     storageMaintenanceWidget: DownloadedFileMaintenanceSection(
                       loadingStorageSummary: _loadingStorageSummary,
                       storageSummary: _storageSummary,
@@ -3156,7 +2667,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (_downloadReport != null) ...[
+                  if (_error != null || _maintenanceStatus != null) ...[
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(20),
@@ -3164,138 +2675,7 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _completionHeading(
-                                downloadReport: _downloadReport,
-                                indexingErrors: _indexingErrors,
-                                indexedCount: _indexedCount,
-                              ),
-                              style: theme.textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _completionSummary(
-                                downloadReport: _downloadReport,
-                                indexingErrors: _indexingErrors,
-                                indexedCount: _indexedCount,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Downloaded: ${_downloadReport!.filesDownloaded.length}',
-                            ),
-                            Text(
-                              'Skipped existing: ${_downloadReport!.filesSkipped.length}',
-                            ),
-                            Text(
-                              'Unavailable in selected format: ${_downloadReport!.filesUnavailable.length}',
-                            ),
-                            Text('Failed: ${_downloadReport!.failures.length}'),
-                            Text('Indexed: $_indexedCount'),
-                            Text('Indexing errors: $_indexingErrors'),
-                            Text(
-                              'Elapsed: ${_downloadReport!.elapsedSeconds.toStringAsFixed(1)}s',
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Source cleanup policy: ${_storagePolicy.label} (future behavior)',
-                            ),
-                            Text(
-                              'Source files downloaded: ${_downloadReport!.filesDownloaded.length}',
-                            ),
-                            Text(
-                              'Source files retained for backup/re-import: ${_downloadReport!.filesDownloaded.length + _downloadReport!.filesSkipped.length}',
-                            ),
-                            Text('Source files removed after import: 0'),
-                            Text(
-                              'Source files not removed yet: ${_downloadReport!.filesDownloaded.length + _downloadReport!.filesSkipped.length}',
-                            ),
-                            Text(
-                              'Cleanup status: $_sourceCleanupDeferredMessage',
-                            ),
-                            if (_downloadReport!
-                                .filesUnavailable
-                                .isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                _downloadUnavailableSummary(_downloadReport) ??
-                                    'Some books did not have a verified EPUB/PDF file in the selected format.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.tertiary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: OutlinedButton(
-                                  onPressed: _showUnavailableItemsDialog,
-                                  child: const Text('View unavailable items'),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              SelectableText(
-                                _downloadReport!.filesUnavailable
-                                    .take(3)
-                                    .map(
-                                      (item) =>
-                                          '${item.title} (${item.format.toUpperCase()}): ${item.sourceUrl}\n${item.error ?? "No diagnostic details available."}',
-                                    )
-                                    .join('\n\n'),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'These are candidates for a later fallback import path. Some may be available as PDF or online text/HTML, but fallback import is not implemented in this screen yet.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            if (_downloadReport!.failures.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                _downloadFailureSummary(_downloadReport) ??
-                                    'Some eLibrary files could not be downloaded.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.error,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              SelectableText(
-                                _downloadReport!.failures.first.error ??
-                                    'No diagnostic details available.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 8),
-                            SelectableText(
-                              _setupReportPath ??
-                                  _downloadReport!.reportFilePath,
-                            ),
-                            if (_indexReportPath != null) ...[
-                              const SizedBox(height: 8),
-                              SelectableText(_indexReportPath!),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (_error != null) ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _error!,
+                              _error ?? _maintenanceStatus!,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.error,
                               ),
@@ -3318,6 +2698,53 @@ class _ELibrarySetupScreenState extends State<ELibrarySetupScreen> {
                   ],
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _buildDownloadResult(BuildContext context) {
+    final report = _job.report;
+    final error = _job.error;
+    final downloaded = report?.filesDownloaded.length ?? 0;
+    final unavailable = report?.filesUnavailable.length ?? 0;
+    final label = _job.cancelled
+        ? 'Download stopped'
+        : _job.needsRetry
+        ? 'Some books need attention'
+        : unavailable > 0
+        ? 'Download finished with unavailable books'
+        : 'Books are ready';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.titleMedium),
+            if (error != null)
+              Text(_friendlyErrorMessage(error))
+            else if (downloaded > 0)
+              Text('$downloaded book files added to your library.')
+            else if ((report?.filesSkipped.length ?? 0) > 0)
+              const Text('The available books were already on this device.'),
+            if (unavailable > 0)
+              TextButton(
+                onPressed: _showUnavailableItemsDialog,
+                child: Text('View unavailable books ($unavailable)'),
+              ),
+            if (_job.needsRetry)
+              OutlinedButton(
+                onPressed:
+                    _manualIndexing ||
+                        _removingFiles ||
+                        _checkingDownload ||
+                        _selection?.needsReconnect == true
+                    ? null
+                    : _job.retry,
+                child: const Text('Retry download'),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -3355,7 +2782,7 @@ class _RunningFocalPanel extends StatelessWidget {
   final int indexTotal;
   final String? indexCurrentTitle;
   final String? statusMessage;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -3394,7 +2821,7 @@ class _RunningFocalPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    indexing ? 'Indexing your library' : 'Downloading eLibrary',
+                    indexing ? 'Preparing your books' : 'Downloading books',
                     style: theme.textTheme.titleLarge,
                     textAlign: TextAlign.center,
                   ),
@@ -3429,29 +2856,23 @@ class _RunningFocalPanel extends StatelessWidget {
                       detail(
                         '${progress!.completedCount} of $totalPlanned prepared',
                       ),
-                    const SizedBox(height: 12),
-                    detail(
-                      '${progress?.currentCollection ?? 'Collection'} '
-                      '${progress?.collectionIndex ?? 0}/${progress?.collectionTotal ?? 0}',
-                    ),
-                    detail(
-                      'Downloaded: ${progress?.downloadedCount ?? 0}  '
-                      'Skipped: ${progress?.skippedCount ?? 0}  '
-                      'Unavailable: ${progress?.unavailableCount ?? 0}  '
-                      'Failed: ${progress?.failedCount ?? 0}',
-                    ),
-                    detail('Current file: ${progress?.currentFile ?? '-'}'),
+                    if (progress?.currentFile case final title?) detail(title),
                   ],
-                  detail(
-                    'Elapsed: ${(progress?.elapsedSeconds ?? 0).toStringAsFixed(1)}s',
-                  ),
                   const SizedBox(height: 20),
-                  Center(
-                    child: OutlinedButton(
-                      onPressed: onCancel,
-                      child: const Text('Cancel'),
-                    ),
+                  const Text(
+                    'You can keep using the app while this runs.',
+                    textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Keep using the app'),
+                  ),
+                  if (onCancel != null)
+                    TextButton(
+                      onPressed: onCancel,
+                      child: const Text('Stop download'),
+                    ),
                 ],
               ),
             ),

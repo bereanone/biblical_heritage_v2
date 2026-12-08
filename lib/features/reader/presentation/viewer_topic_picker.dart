@@ -13,7 +13,7 @@ Future<int?> showViewerTopicPicker(
     barrierLabel: 'Topics',
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 200),
-    pageBuilder: (context, _, __) {
+    pageBuilder: (context, _, _) {
       return Center(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -171,7 +171,7 @@ class _ViewerTopicPickerState extends State<ViewerTopicPicker> {
               controller: _topicsScrollController,
               padding: EdgeInsets.zero,
               itemCount: filteredTopics.length,
-              separatorBuilder: (_, __) =>
+              separatorBuilder: (_, _) =>
                   const Divider(height: 0.5, thickness: 0.5),
               itemBuilder: (context, index) {
                 final topic = filteredTopics[index];

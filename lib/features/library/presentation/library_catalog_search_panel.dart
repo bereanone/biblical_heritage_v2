@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/input/dictation_text_field.dart';
 import '../../../core/theme/app_settings_service.dart';
 import '../data/library_catalog_service.dart';
 import 'library_font_scale.dart';
@@ -14,6 +15,7 @@ class LibraryCatalogSearchPanel extends StatefulWidget {
     required this.onSelectItem,
     this.onQuickApplyItem,
     this.initialQuery,
+    this.active = true,
   });
 
   final void Function(
@@ -30,6 +32,7 @@ class LibraryCatalogSearchPanel extends StatefulWidget {
   )?
   onQuickApplyItem;
   final String? initialQuery;
+  final bool active;
 
   @override
   State<LibraryCatalogSearchPanel> createState() =>
@@ -77,11 +80,17 @@ class _LibraryCatalogSearchPanelState extends State<LibraryCatalogSearchPanel> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _focusNode.requestFocus();
+      if (widget.active) _focusNode.requestFocus();
       if (initialQuery.isEmpty) {
         _loadRememberedSearch();
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(LibraryCatalogSearchPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) _focusNode.requestFocus();
   }
 
   @override
@@ -238,9 +247,11 @@ class _LibraryCatalogSearchPanelState extends State<LibraryCatalogSearchPanel> {
             valueListenable: _controller,
             builder: (context, value, _) {
               final hasQuery = value.text.trim().isNotEmpty;
-              return TextField(
+              return DictationTextField(
                 controller: _controller,
                 focusNode: _focusNode,
+                active: widget.active,
+                dictationLabel: 'Dictate eLibrary search',
                 textInputAction: TextInputAction.search,
                 style: libraryBodyTextStyle(
                   context,
@@ -267,6 +278,7 @@ class _LibraryCatalogSearchPanelState extends State<LibraryCatalogSearchPanel> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              tooltip: 'Clear eLibrary search',
                               icon: const Icon(Icons.clear),
                               onPressed: () {
                                 _controller.clear();
@@ -276,12 +288,14 @@ class _LibraryCatalogSearchPanelState extends State<LibraryCatalogSearchPanel> {
                               },
                             ),
                             IconButton(
+                              tooltip: 'Search eLibrary',
                               icon: const Icon(Icons.search),
                               onPressed: () => _performSearch(),
                             ),
                           ],
                         )
                       : IconButton(
+                          tooltip: 'Search eLibrary',
                           icon: const Icon(Icons.search),
                           onPressed: () => _performSearch(),
                         ),

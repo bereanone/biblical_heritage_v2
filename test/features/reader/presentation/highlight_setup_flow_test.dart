@@ -5,6 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:studybible2/core/database/user_database.dart';
+import 'package:studybible2/core/database/study_bible_database.dart';
+import 'package:studybible2/features/reader/presentation/viewer_search_results_panel.dart';
+import 'package:studybible2/features/reader/presentation/viewer_search_dialog.dart';
+import 'package:studybible2/features/reader/presentation/viewer_search_models.dart';
+import 'package:studybible2/core/database/elibrary_database.dart';
+import 'package:studybible2/features/library/data/elibrary_markup_repository.dart';
 import 'package:studybible2/core/theme/app_settings_service.dart';
 import 'package:studybible2/features/reader/data/highlight_groups_repository.dart';
 import 'package:studybible2/features/reader/data/highlights_repository.dart';
@@ -32,6 +38,7 @@ void main() {
           (call) async => root.path,
         );
     db = await UserDatabase.instance.database;
+    await StudyBibleDatabase.instance.bible;
     final groups = HighlightGroupsRepository();
     sun = (await groups.createGroup(name: 'Test Sun', colorHex: '#F4DE45')).id;
     blue = (await groups.createGroup(
@@ -49,6 +56,8 @@ void main() {
   });
 
   tearDownAll(() async {
+    await (await StudyBibleDatabase.instance.bible).close();
+    await ELibraryDatabase.instance.close();
     await UserDatabase.instance.close();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -111,6 +120,61 @@ void main() {
   );
 
   testWidgets(
+    'Bible highlight review closes both windows and returns the verse',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 1150);
+      addTearDown(tester.view.reset);
+      Object? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await Navigator.of(context).push<Object>(
+                    MaterialPageRoute<Object>(
+                      builder: (_) => const MarkupSettingsScreen(
+                        returnBibleReviewSelection: true,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open Colors'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Colors'));
+      await settle(tester);
+      await tester.tap(find.byKey(ValueKey(('review-highlight-group', sun))));
+      await settle(tester);
+      final panel = tester.widget<ViewerSearchResultsPanel>(
+        find.byType(ViewerSearchResultsPanel),
+      );
+      final match = panel.results.singleWhere(
+        (result) =>
+            result.bookName == 'John' &&
+            result.chapter == 11 &&
+            result.verse == 35,
+      );
+      expect(find.byTooltip('Move to Group'), findsOneWidget);
+      await tester.tap(find.byTooltip('Move to Trash'));
+      await settle(tester);
+      expect(find.text('John 11:35'), findsNothing);
+      await tester.tap(find.text('Undo highlight trash'));
+      await settle(tester);
+      expect(find.text('John 11:35'), findsOneWidget);
+      await tester.tap(find.text('John 11:35'));
+      await settle(tester);
+      expect(find.byType(ViewerSearchDialog), findsNothing);
+      expect(find.byType(MarkupSettingsScreen), findsNothing);
+      expect((result as ViewerSearchSelection).blockId, match.blockId);
+    },
+  );
+
+  testWidgets(
     'sample opens setup; help and backing out do not alter saved highlights',
     (tester) async {
       final before = await tester.runAsync(() => db.query('highlights'));
@@ -120,15 +184,17 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('viewer-highlight-color')));
       await settle(tester);
-      expect(find.text('Color Setup'), findsOneWidget);
+      expect(find.text('Color Setup & Management'), findsOneWidget);
       expect(find.text('Apply Highlight'), findsOneWidget);
       expect(find.textContaining('Press and hold a word'), findsNothing);
       await tester.tap(find.byTooltip('Highlighting help'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Tap Paint (the paintbrush button)'),
+        find.textContaining('tap Paint (the paintbrush button)'),
         findsOneWidget,
       );
+      expect(find.textContaining('Default Blue'), findsOneWidget);
+      expect(find.textContaining('Bible and eLibrary'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       await tester.pageBack();
@@ -239,20 +305,116 @@ void main() {
     },
   );
 
+  Future<void> addLibraryHighlight(
+    String item,
+    String text, {
+    String color = '#F4DE45',
+    String markupType = ElibraryMarkupRepository.highlightType,
+  }) async {
+    await ElibraryMarkupRepository().saveHighlight(
+      libraryItemId: item,
+      epubHref: 'chapter.html',
+      startBlockIndex: 0,
+      startCharOffset: 0,
+      endBlockIndex: 0,
+      endCharOffset: text.length,
+      refStart: item,
+      refEnd: item,
+      compactRef: item,
+      selectedTextSnapshot: text,
+      color: color,
+      markupType: markupType,
+    );
+  }
+
+  test(
+    'review includes legacy colors and edits preserve the other ranges',
+    () async {
+      const item = 'older-book';
+      for (final (offset, text) in [
+        (0, 'Old yellow passage'),
+        (30, 'Another old range'),
+      ]) {
+        await db.insert('elibrary_markups', {
+          'library_item_id': item,
+          'epub_href': 'chapter.html',
+          'start_block_index': 0,
+          'end_block_index': 0,
+          'start_char_offset': offset,
+          'end_char_offset': offset + text.length,
+          'selected_text_snapshot': text,
+          'markup_type': 'highlight',
+          'color': 'fff4de45',
+          'note_text': 'Keep this note',
+          'created_at': '2026-11-01T00:00:00Z',
+          'updated_at': '2026-11-01T00:00:00Z',
+        });
+      }
+      final repo = ElibraryMarkupRepository();
+      expect(
+        (await repo.loadHighlightsByColor(
+          '#F4DE45',
+        )).where((m) => m.libraryItemId == item),
+        hasLength(2),
+      );
+      expect(
+        await repo.clearHighlightsOverlappingSelection(
+          libraryItemId: item,
+          epubHref: 'chapter.html',
+          startBlockIndex: 0,
+          startCharOffset: 0,
+          endBlockIndex: 0,
+          endCharOffset: 19,
+        ),
+        1,
+      );
+      final visible = (await repo.loadHighlightsByColor(
+        '#F4DE45',
+      )).where((m) => m.libraryItemId == item).single;
+      expect(visible.selectedTextSnapshot, 'Another old range');
+      expect(visible.noteText, 'Keep this note');
+      expect(
+        (await repo.loadMarkupsBySectionForItem(item)).values.single,
+        hasLength(1),
+      );
+    },
+  );
+
   testWidgets(
-    'eLibrary has paintbrush apply and help; cancel returns no color',
+    'eLibrary group picker and setup eye review matching passages across books',
     (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 640);
+      tester.view.physicalSize = const Size(900, 1150);
       addTearDown(tester.view.reset);
-      String? result = 'unchanged';
+      await tester.runAsync(() async {
+        await addLibraryHighlight('first-book', 'A matching eLibrary passage');
+        await addLibraryHighlight('second-book', 'Another matching passage');
+        await addLibraryHighlight(
+          'blue-book',
+          'Blue passage',
+          color: '#66AEEA',
+        );
+        await addLibraryHighlight(
+          'underlined-book',
+          'Underlined only',
+          markupType: ElibraryMarkupRepository.underlineType,
+        );
+      });
+      bool? result;
+      String? appliedColor;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () async =>
-                    result = await showElibraryHighlightColorPicker(context),
+                    result = await showElibraryHighlightGroupPicker(
+                      context,
+                      referenceLabel: 'Waggoner on Romans',
+                      onApply: (color) async {
+                        appliedColor = color;
+                      },
+                    ),
                 child: const Text('Highlight selection'),
               ),
             ),
@@ -261,23 +423,157 @@ void main() {
       );
       await tester.tap(find.text('Highlight selection'));
       await settle(tester);
-      await tester.tap(find.byTooltip('Highlighting help'));
-      await tester.pumpAndSettle();
+      expect(find.text('Apply Highlight'), findsOneWidget);
+      expect(find.text('Highlight Group'), findsOneWidget);
+      await tester.tap(find.text('Browse Group'));
+      await settle(tester);
+      expect(find.text('Search'), findsOneWidget);
+      expect(find.text('Highlight Color'), findsOneWidget);
       expect(
-        find.textContaining('Choosing a color sample alone'),
+        find.descendant(
+          of: find.byType(ViewerSearchDialog),
+          matching: find.text('Test Sun'),
+        ),
         findsOneWidget,
       );
-      await tester.tap(find.text('Close'));
+      expect(find.text('A matching eLibrary passage'), findsOneWidget);
+      expect(find.text('Another matching passage'), findsOneWidget);
+      expect(find.text('Blue passage'), findsNothing);
+      expect(find.text('Underlined only'), findsNothing);
+      await tester.tap(find.text('Bible'));
+      await settle(tester);
+      final bibleMatches = tester
+          .widget<ViewerSearchResultsPanel>(
+            find.byType(ViewerSearchResultsPanel),
+          )
+          .results;
+      expect(
+        bibleMatches.any(
+          (match) =>
+              match.bookName == 'John' &&
+              match.chapter == 11 &&
+              match.verse == 35,
+        ),
+        isTrue,
+      );
+      await tester.tap(find.text('eLibrary'));
+      await settle(tester);
+      expect(find.text('A matching eLibrary passage'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close Search'));
       await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit Groups'));
+      await settle(tester);
+      expect(find.text('Color Setup & Management'), findsOneWidget);
+      final blueEye = find.byKey(ValueKey(('review-highlight-group', blue)));
+      expect(blueEye, findsOneWidget);
+      await tester.tap(blueEye);
+      await settle(tester);
+      expect(find.text('Search'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ViewerSearchDialog),
+          matching: find.text('Test Blue'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Blue passage'), findsOneWidget);
+      final blueMarkup = find.widgetWithText(ListTile, 'Blue passage');
+      await tester.tap(
+        find.descendant(
+          of: blueMarkup,
+          matching: find.byTooltip('Move to Trash'),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Blue passage'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(find.text('Blue passage'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: blueMarkup,
+          matching: find.byTooltip('Move to Group'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SimpleDialogOption, 'Test Sun'));
+      await settle(tester);
+      expect(find.text('Blue passage'), findsNothing);
+      final moved = await tester.runAsync(
+        () => ElibraryMarkupRepository().loadHighlightsByColor('#F4DE45'),
+      );
+      expect(
+        moved!.any((mark) => mark.selectedTextSnapshot == 'Blue passage'),
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Close Search'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await settle(tester);
+
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(result, isNull);
+      expect(appliedColor, isNull);
       await tester.tap(find.text('Highlight selection'));
       await settle(tester);
-      await tester.tap(find.text('Apply Highlight'));
-      await tester.pumpAndSettle();
-      expect(result, startsWith('#'));
+      await tester.tap(find.text('Apply'));
+      await settle(tester);
+      expect(result, isTrue);
+      expect(appliedColor, '#F4DE45');
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'blank group names use the color and renaming keeps its identity',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 1150);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: MarkupSettingsScreen()));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Blue'));
+      await tester.pump();
+      expect(find.text('Default Blue'), findsOneWidget);
+      await tester.tap(find.text('Add'));
+      await settle(tester);
+      final groups = HighlightGroupsRepository();
+      final original = await tester.runAsync(
+        () async => (await groups.loadGroups()).singleWhere(
+          (group) => group.name == 'Default Blue',
+        ),
+      );
+      expect(original?.colorHex, '#66AEEA');
+      await tester.runAsync(
+        () => HighlightsRepository().applyHighlight(
+          groupId: original!.id,
+          verseRef: 'Acts 1:1',
+        ),
+      );
+      final rename = find.byTooltip('Rename highlight group').at(2);
+      await tester.scrollUntilVisible(
+        rename,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(rename);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Study Notes');
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      final renamed = await tester.runAsync(
+        () async => (await groups.loadGroups()).singleWhere(
+          (group) => group.name == 'Study Notes',
+        ),
+      );
+      expect(renamed?.id, original?.id);
+      expect(renamed?.colorHex, original?.colorHex);
+      final references = await tester.runAsync(
+        () => groups.loadVerseRefsForGroup(renamed!.id),
+      );
+      expect(references, ['Acts 1:1']);
     },
   );
 }

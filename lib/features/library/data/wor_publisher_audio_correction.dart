@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'bundled_audio_installer.dart';
 import 'optional_book_companions.dart';
 import 'verified_audio_download.dart';
+import '../../../core/bootstrap/publisher_content.dart';
 
 /// Desktop libraries do not run mobile provisioning. Repair only the selected,
 /// known WOR package, publishing a verified new selection before playback.
@@ -18,7 +19,7 @@ class WorPublisherAudioCorrection {
     final key = root.absolute.path;
     final running = _pending[key];
     if (running != null) return running;
-    final work = _apply(root, assets ?? rootBundle);
+    final work = _apply(root, assets ?? PublisherContent.instance);
     _pending[key] = work;
     try {
       await work;

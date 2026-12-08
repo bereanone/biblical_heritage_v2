@@ -31,6 +31,7 @@ import 'viewer_presentation_launcher.dart';
 import 'viewer_presentation_settings.dart';
 import 'viewer_search_dialog.dart';
 
+part 'tag_detail_list_export.dart';
 part 'tag_detail_screen_dialogs.dart';
 
 /// Reuses the list's note editor, including for a tag with no entries yet.
@@ -40,13 +41,31 @@ Future<bool?> showHashTagNoteEditor(
   required String tag,
   String? category,
   required double fontScale,
-}) => showDialog<bool>(
+}) async => (await _showHashTagNoteEditor(
+  context,
+  repository: repository,
+  tag: tag,
+  category: category,
+  fontScale: fontScale,
+)) != null;
+
+Future<int?> _showHashTagNoteEditor(
+  BuildContext context, {
+  required HashTagRepository repository,
+  required String tag,
+  String? category,
+  required double fontScale,
+  HashTagEntry? after,
+  int? afterPosition,
+}) => showDialog<int>(
   context: context,
   builder: (_) => _ContentItemDialog(
     repository: repository,
     tag: tag,
     category: category,
     fontScale: fontScale,
+    after: after,
+    afterPosition: afterPosition,
   ),
 );
 
@@ -59,6 +78,8 @@ class HashTagDetailScreen extends StatefulWidget {
     required this.fontScale,
     this.onSelectBlockId,
     this.onSelectTag,
+    this.onInsertIntoJournal,
+    this.returnLabel,
   });
 
   final HashTagRepository repository;
@@ -67,6 +88,8 @@ class HashTagDetailScreen extends StatefulWidget {
   final double fontScale;
   final Future<void> Function(int blockId)? onSelectBlockId;
   final Future<void> Function(String tag)? onSelectTag;
+  final Future<void> Function(String html)? onInsertIntoJournal;
+  final String? returnLabel;
 
   @override
   State<HashTagDetailScreen> createState() => _HashTagDetailScreenState();
@@ -81,6 +104,7 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
   int _focusedIndex = 0;
   bool _hasChanges = false;
   String? _feedbackMessage;
+  bool _exportingList = false;
 
   @override
   void initState() {
@@ -133,7 +157,7 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
     );
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({({int id, bool normalized})? focus}) async {
     final entries = await widget.repository.loadEntries(
       widget.tag,
       category: _resolvedCategory,
@@ -142,9 +166,17 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
     if (!mounted) return;
     setState(() {
       _entries = entries;
-      _focusedIndex = entries.isEmpty
-          ? 0
-          : _focusedIndex.clamp(0, entries.length - 1);
+      final index = focus == null
+          ? -1
+          : entries.indexWhere(
+              (entry) => entry.id == focus.id &&
+                  entry.isNormalized == focus.normalized,
+            );
+      _focusedIndex = index >= 0
+          ? index
+          : entries.isEmpty
+              ? 0
+              : _focusedIndex.clamp(0, entries.length - 1);
     });
   }
 
@@ -347,14 +379,14 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
           content: const SingleChildScrollView(child: Text(
             'Editing tip: Editing is also possible in landscape mode for additional room. Entry buttons use compact labels on phones and single-line labels on tablet-sized screens when enough space is available. Button text stays limited as reading text gets larger; on very narrow screens, the buttons wrap so every action remains visible.\n\n'
             'Listen opens this list’s audio controls; the clock there opens its listening schedule. '
-            'Present opens your slides. The magnifying glass beside the entry count finds Bible text to add directly to this list. Add entry adds a note or content item.\n\n'
+            'Present opens your slides. The magnifying glass beside the entry count finds Bible text to add directly to this list. Add entry inserts a note after the selected hashtag entry.\n\n'
             'In List settings, Folder lets you move this list to an existing folder or use Add new folder, enter its name, and choose Move. List settings includes the display aspect ratio. Change it once to resize all Bible, note, and image slides in this list for a different projector. '
             'Export list copies the study for pasting into Word, including note formatting. List settings, the default list setting, and Delete list are visible in the header.\n\n'
             'Edit a Bible entry to change its optional title, display citation, passage, and your note. '
             'Select words before using Bold, Italic, or Underline. Reset restores the original passage and removes its formatting. '
             'Alignment icons beside each text field offer Left, Center, Right, and Justified. Header/footer controls are inside Image Layout. Citations appear below Bible passages and default to right alignment. Unnamed Bible passages have no title above.\n\n'
             'More options contains image attachments. Use Copy Image on a thumbnail, or right-click/long-press it, then use Paste Image in the destination note. Copying retains the original; removing an attachment takes effect when you Save. Image Layout lets you tap cells to select a solid rectangular image area; tap again to deselect. Rows and columns change the grid. Display size comes from List settings and applies to every slide, including Bible passages. Fill selected area may crop image edges; turn it off to show the whole image. Optional header/footer text uses space above/below the note. Text automatically fits around the image; the preview matches presentation proportions. Choose Use layout, then Save. Cancel leaves the note unchanged. Saving edits the entry, not the Bible source.\n\n'
-            'Use the up and down arrows on each row to change its order. Use the Link with next ON/OFF switch to combine adjacent entries on one slide; ON names the following entry sharing its slide; keep linking to extend the group. Turning a link off ends that group. Notes with images always get their own slide; linking is unavailable on them and immediately before them.\n\n'
+            'Tap an entry number to move it before another entry or to the end. The up and down arrows move it one position. Use the Link with next ON/OFF switch to combine adjacent entries on one slide; ON names the following entry sharing its slide; keep linking to extend the group. Turning a link off ends that group. Notes with images always get their own slide; linking is unavailable on them and immediately before them.\n\n'
             'Recover an entry from Trash: close this list to return to the # Tags screen, choose View Trash, tap the entry you want, and choose Restore to original tag. '
             'Restore/Move to another tag lets you choose a different destination instead.',
           )),
@@ -741,17 +773,73 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
     }
   }
 
-  Future<void> _moveEntry(HashTagEntry entry, int delta) async {
-    final changed = await widget.repository.moveEntry(
-      tag: widget.tag,
-      category: _resolvedCategory,
-      entryId: entry.id,
-      delta: delta,
+  Future<void> _moveEntry(HashTagEntry entry, HashTagEntry? before) async {
+    try {
+      await widget.repository.moveEntry(tag: widget.tag, entry: entry, before: before);
+      if (!mounted) return;
+      _markChanged();
+      await _reload(focus: (id: entry.id, normalized: entry.isNormalized));
+      await _notifyParentChanged();
+    } catch (_) {
+      _showSnack('Could not move the entry. Refresh the list and try again.');
+    }
+  }
+
+  Future<void> _pickEntryPosition(int index) async {
+    final entries = _entries;
+    final formKey = GlobalKey<FormState>();
+    int? beforeNumber;
+    final position = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) {
+        void move() {
+          if (formKey.currentState?.validate() != true) return;
+          Navigator.of(dialogContext).pop(beforeNumber);
+        }
+
+        return AlertDialog(
+          title: Text('Move entry ${index + 1}'),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: 'Before entry number',
+                helperText: '1–${entries.length}',
+              ),
+              onChanged: (text) => beforeNumber = int.tryParse(text),
+              onFieldSubmitted: (_) => move(),
+              validator: (_) {
+                final number = beforeNumber;
+                if (number == null || number < 1 || number > entries.length) {
+                  return 'Enter a number from 1 to ${entries.length}.';
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(entries.length + 1),
+              child: const Text('Move to end'),
+            ),
+            FilledButton(onPressed: move, child: const Text('Move')),
+          ],
+        );
+      },
     );
-    if (!mounted || !changed) return;
-    _markChanged();
-    await _notifyParentChanged();
-    await _reload();
+    if (!mounted || position == null) return;
+    await _moveEntry(
+      entries[index],
+      position <= entries.length ? entries[position - 1] : null,
+    );
   }
 
   Future<void> _deleteTag() async {
@@ -810,119 +898,54 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
     );
   }
 
-  Future<void> _exportToClipboard() async {
-    if (_entries.isEmpty) return;
-    final richLines = <int, String>{};
-    final lines = <String>[
-      'Shared from the Biblical Heritage #StudyBible app.',
-      '',
-      'For instructions on using the app, visit BiblicalHeritage.net.',
-      '',
-      '${widget.tag} (${_entries.length} item${_entries.length == 1 ? '' : 's'})',
-      '',
-    ];
-
-    for (final entry in _entries) {
-      // Note-only cards (standalone notes and image-only items)
-      if (_isNoteOnlyEntry(entry)) {
-        final noteLabel = _friendlyNoteLabel(entry);
-        lines.add(noteLabel);
-        for (final _ in entry.mediaRefs) {
-          lines.add('[Image: $noteLabel image]');
-        }
-        final noteText = _entryNoteText(entry).trim();
-        if (noteText.isNotEmpty) {
-          richLines[lines.length] = studyExportHtml(noteText, formatJson: entry.noteFormatJson);
-          lines.add(noteText);
-        }
-        lines.add('');
-        continue;
-      }
-
-      // eLibrary cards
-      final metadata = _eLibraryNoteMetadata(entry);
-      if (metadata != null) {
-        final title = (_eLibraryNoteTitle(entry) ?? '').trim();
-        if (title.isNotEmpty && !title.startsWith('note:')) {
-          lines.add(title);
-        }
-        for (final _ in entry.mediaRefs) {
-          final imageLabel = title.isNotEmpty ? '$title image' : 'image';
-          lines.add('[Image: $imageLabel]');
-        }
-        final displayOverride = entry.displayTextOverride?.trim() ?? '';
-        final metaExcerpt = metadata.excerpt.trim();
-        final metaSelectedText = metadata.selectedTextSnapshot.trim();
-        final noteTextValue = entry.noteText?.trim() ?? '';
-        final sourceParagraph = metadata.sourceParagraph.trim();
-        final excerpt = displayOverride.isNotEmpty
-            ? displayOverride
-            : metaExcerpt.isNotEmpty
-            ? metaExcerpt
-            : metaSelectedText.isNotEmpty
-            ? metaSelectedText
-            : noteTextValue.isNotEmpty
-            ? noteTextValue
-            : sourceParagraph;
-        if (excerpt.isNotEmpty) {
-          lines.add('"$excerpt"');
-        }
-        if (noteTextValue.isNotEmpty && noteTextValue != excerpt) {
-          lines.add('Note: ${noteTextValue.replaceAll('\n', ' ')}');
-        }
-        lines.add('');
-        continue;
-      }
-
-      // Bible cards
-      final bookName =
-          _bookNames[entry.bookNumber] ?? 'Book ${entry.bookNumber}';
-      final citation = _displayCitationForEntry(entry, bookName: bookName);
-      if (citation.isNotEmpty) {
-        lines.add(citation);
-      }
-      for (final _ in entry.mediaRefs) {
-        final imageLabel = citation.isNotEmpty ? '$citation image' : 'image';
-        lines.add('[Image: $imageLabel]');
-      }
-      final verseText = (entry.displayTextOverride?.trim().isNotEmpty == true)
-          ? entry.displayTextOverride!.trim()
-          : entry.numberedVerseText;
-      if (verseText.isNotEmpty) {
-        richLines[lines.length] = studyExportHtml(verseText,
-            formatJson: entry.displayTextOverride?.trim().isNotEmpty == true
-                ? entry.displayTextFormatJson : null);
-        lines.add(verseText);
-      } else {
-        final fallback = await loadBibleRangeText(
-          bookNumber: entry.bookNumber,
-          chapter: entry.chapter,
-          verseStart: entry.verse,
-          verseEnd: entry.verseEnd,
-        );
-        final resolvedText = formatBibleRangeForDisplay(
-          fallback,
-          verseStart: entry.verse,
-          verseEnd: entry.verseEnd,
-        );
-        if (resolvedText.isNotEmpty) {
-          lines.add(resolvedText);
-        }
-      }
-      final noteText = _entryNoteText(entry).trim();
-      if (noteText.isNotEmpty) {
-        richLines[lines.length] = 'Note: ${studyExportHtml(noteText, formatJson: entry.noteFormatJson)}';
-        lines.add('Note: ${noteText.replaceAll('\n', ' ')}');
-      }
-      lines.add('');
+  Future<({String text, String html})> _buildListExport({
+    required bool includeSharingHeader,
+    bool journalPictures = false,
+  }) async {
+    final entries = _entries;
+    final export = _TagListExport(this,
+        journal: journalPictures,
+        mediaRoot: journalPictures ? await _thumbnailBasePath : null)
+      ..header(widget.tag, entries.length, sharing: includeSharingHeader);
+    for (final entry in entries) {
+      await export.add(entry);
     }
+    return export.result(widget.tag, sharing: includeSharingHeader);
+  }
 
-    await copyStudyExport(
-      text: lines.join('\n').trimRight(),
-      html: List.generate(lines.length, (index) =>
-          '<div>${richLines[index] ?? studyExportHtml(lines[index])}</div>').join(),
-    );
-    if (!mounted) return;
+  Future<void> _exportList({bool insertIntoJournal = false}) async {
+    if (_entries.isEmpty || _exportingList) return;
+    final insert = insertIntoJournal ? widget.onInsertIntoJournal : null;
+    if (insertIntoJournal && insert == null) return;
+    setState(() {
+      _exportingList = true;
+      _feedbackMessage = null;
+    });
+    try {
+      final result = await _buildListExport(
+        includeSharingHeader: insert == null,
+        journalPictures: insert != null,
+      );
+      if (!mounted) return;
+      if (insert != null) {
+        await insert(result.html);
+        if (mounted) _closeDetail();
+        return;
+      }
+      await copyStudyExport(text: result.text, html: result.html);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('List copied to the clipboard.')),
+      );
+    } catch (_) {
+      _showSnack(
+        insertIntoJournal
+            ? 'Could not insert the tag list. Open a Journal note and try again.'
+            : 'Could not copy the list. Try Export list again.',
+      );
+    } finally {
+      if (mounted) setState(() => _exportingList = false);
+    }
   }
 
   void _showSnack(String message) {
@@ -1286,22 +1309,20 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
 
   Future<void> _addContentItem() async {
     if (_isDollarRepository) return;
-    final shouldSave = await showHashTagNoteEditor(
+    final after = _focusedEntry;
+    final insertedId = await _showHashTagNoteEditor(
       context,
       repository: widget.repository,
       tag: widget.tag,
       category: _resolvedCategory,
       fontScale: widget.fontScale,
+      after: after,
+      afterPosition: after == null ? null : _focusedIndex + 1,
     );
-    if (shouldSave != true) return;
-    if (!mounted) return;
+    if (!mounted || insertedId == null) return;
     _markChanged();
+    await _reload(focus: (id: insertedId, normalized: false));
     await _notifyParentChanged();
-    await _reload();
-    if (!mounted) return;
-    setState(() {
-      _focusedIndex = _entries.isEmpty ? 0 : _entries.length - 1;
-    });
   }
 
   Future<void> _handleEntryTap(HashTagEntry entry) async {
@@ -1458,11 +1479,22 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
                           foregroundColor: headerButtonForeground,
                           phoneCompact: constraints.maxWidth < 700,
                         ),
+                        if (widget.onInsertIntoJournal != null)
+                          _HeaderActionChip(
+                            icon: Icons.note_add_outlined,
+                            label: 'Insert into Journal',
+                            tooltip: 'Insert tag list into Journal',
+                            onPressed: _entries.isEmpty || _exportingList
+                                ? null
+                                : () => _exportList(insertIntoJournal: true),
+                            foregroundColor: headerButtonForeground,
+                            phoneCompact: constraints.maxWidth < 700,
+                          ),
                         _HeaderActionChip(
                           icon: Icons.ios_share,
                           label: 'Export list',
                           tooltip: 'Export list',
-                          onPressed: _entries.isEmpty ? null : _exportToClipboard,
+                          onPressed: _entries.isEmpty || _exportingList ? null : _exportList,
                           foregroundColor: headerButtonForeground,
                           phoneCompact: constraints.maxWidth < 700,
                         ),
@@ -1476,7 +1508,7 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
                         ),
                         _HeaderActionChip(
                           icon: Icons.star_outline,
-                          label: '${defaultActive ? 'Current default list' : 'Set as default list'}',
+                          label: defaultActive ? 'Current default list' : 'Set as default list',
                           tooltip: 'Default list',
                           onPressed: defaultActive ? null : _makeDefault,
                           foregroundColor: headerButtonForeground,
@@ -1861,8 +1893,21 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
                                               await _editEntryNote(entry);
                                             }
                                           },
-                                          onMoveUp: canMoveUp ? () => _moveEntry(entry, -1) : null,
-                                          onMoveDown: canMoveDown ? () => _moveEntry(entry, 1) : null,
+                                          position: index + 1,
+                                          onPickPosition: _entries.length > 1
+                                              ? () => _pickEntryPosition(index)
+                                              : null,
+                                          onMoveUp: canMoveUp
+                                              ? () => _moveEntry(entry, _entries[index - 1])
+                                              : null,
+                                          onMoveDown: canMoveDown
+                                              ? () => _moveEntry(
+                                                    entry,
+                                                    index + 2 < _entries.length
+                                                        ? _entries[index + 2]
+                                                        : null,
+                                                  )
+                                              : null,
                                           onTrash: () => _trashEntry(entry),
                                           onTrashLongPress: widget.tag.startsWith('#') &&
                                               entry.bookNumber > 0 && entry.chapter > 0 && entry.verse > 0
@@ -2078,6 +2123,18 @@ class _HashTagDetailScreenState extends State<HashTagDetailScreen> {
                       );
                     }),
                 ],
+              ),
+            ),
+          if (widget.returnLabel case final label?)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: TextButton.icon(
+                  onPressed: _closeDetail,
+                  icon: const Icon(Icons.arrow_back),
+                  label: Text(label),
+                ),
               ),
             ),
         ],
@@ -2302,8 +2359,8 @@ class _MoveTagCategoryDialogState extends State<_MoveTagCategoryDialog> {
                             controller: textController,
                             focusNode: focusNode,
                             autocorrect: false,
-                            enableSuggestions: false,
-                            keyboardType: TextInputType.visiblePassword,
+                            enableSuggestions: true,
+                            keyboardType: TextInputType.text,
                             textCapitalization: TextCapitalization.none,
                             smartDashesType: SmartDashesType.disabled,
                             smartQuotesType: SmartQuotesType.disabled,
@@ -2421,8 +2478,8 @@ class _RenameTagDialogState extends State<_RenameTagDialog> {
         autofocus: true,
         textInputAction: TextInputAction.done,
         autocorrect: false,
-        enableSuggestions: false,
-        keyboardType: TextInputType.visiblePassword,
+        enableSuggestions: true,
+        keyboardType: TextInputType.text,
         textCapitalization: TextCapitalization.none,
         smartDashesType: SmartDashesType.disabled,
         smartQuotesType: SmartQuotesType.disabled,

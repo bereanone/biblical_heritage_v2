@@ -74,8 +74,122 @@ class LibraryDocumentCanonicalizer {
   /// already-imported books as up to date and the fix never reaches them.
   // v41 links chapter references and distinguishes numbered books from verse lists.
   // v44 refreshes historical citation links using the shared speech/lookup aliases.
-  static const int version = 44;
+  // v45 preserves self-closing and consecutive source anchor aliases.
+  // v46 preserves figure/container and empty index-entry destinations.
+  static const int version = 46;
   final LibraryCanonicalizationFailureHook? failureHook;
+
+  /// Repairs source destinations without regenerating accepted content.
+  /// The retained source must be the exact imported revision. A destination
+  /// is added only to one uniquely matching source paragraph/heading; prose,
+  /// node ranges, primary anchors, IDs, navigation, and user data never move.
+  Future<int> repairSourceAnchorAliases({
+    required Database db,
+    required String libraryItemId,
+    required File source,
+  }) async {
+    if (!await source.exists()) return 0;
+    final bytes = await source.readAsBytes();
+    final sourceHash = sha256.convert(bytes).toString();
+    final conversion = await db.query(
+      'library_document_conversion',
+      where: 'library_item_id = ? AND status = ? AND source_hash = ?',
+      whereArgs: [libraryItemId, 'complete', sourceHash],
+    );
+    if (conversion.length != 1) return 0;
+    final archive = bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4b
+        ? ZipDecoder().decodeBytes(bytes, verify: false)
+        : null;
+    final candidates = <String, List<_ParsedCanonicalBlock>>{};
+    String key(String href, String type, String text, String? anchor) =>
+        jsonEncode([normalizeLibrarySourceHref(href), type, text, anchor]);
+    for (final section in _readSections(source.path, bytes, archive)) {
+      for (final block in _parseHtmlBlocks(
+        section.html,
+        textStyles: section.textStyles,
+        numericHeadingTargets: section.numericHeadingTargets,
+      )) {
+        final identity = key(
+          section.href,
+          block.type.name,
+          block.text,
+          block.anchor,
+        );
+        (candidates[identity] ??= []).add(block);
+      }
+    }
+    return db.transaction((txn) async {
+      // Check again under the write lock so an intervening import cannot
+      // receive destinations belonging to another source revision.
+      final current = await txn.query(
+        'library_document_conversion',
+        where: 'library_item_id = ? AND status = ? AND source_hash = ?',
+        whereArgs: [libraryItemId, 'complete', sourceHash],
+      );
+      if (current.length != 1) return 0;
+      final rows = await txn.query(
+        'library_document_blocks',
+        where: 'library_item_id = ?',
+        whereArgs: [libraryItemId],
+      );
+      final rowsByIdentity = <String, List<Map<String, Object?>>>{};
+      for (final row in rows) {
+        final identity = key(
+          row['source_href']?.toString() ?? '',
+          row['block_type'].toString(),
+          row['plain_text']?.toString() ?? '',
+          row['source_anchor']?.toString(),
+        );
+        (rowsByIdentity[identity] ??= []).add(row);
+      }
+      var repaired = 0;
+      for (final entry in candidates.entries) {
+        final matches = rowsByIdentity[entry.key];
+        if (entry.value.length != 1 || matches?.length != 1) continue;
+        final aliases =
+            entry.value.single.formatted.metadata['source_anchor_aliases'];
+        if (aliases is! List || aliases.isEmpty) continue;
+        final row = matches!.single;
+        final raw = row['formatted_content']?.toString();
+        if (raw == null || raw.isEmpty) continue;
+        final document = jsonDecode(raw) as Map<String, dynamic>;
+        if (document['version'] != LibraryFormattedContent.version) continue;
+        final metadata = Map<String, dynamic>.from(
+          document['metadata'] as Map? ?? {},
+        );
+        final existing = metadata['source_anchor_aliases'];
+        if (existing != null && existing is! List) continue;
+        final merged = <String>{
+          if (existing is List) ...existing.whereType<String>(),
+          ...aliases.whereType<String>(),
+        }..remove(row['source_anchor']);
+        if (existing is List &&
+            merged.length == existing.length &&
+            merged.every(existing.contains))
+          continue;
+        metadata['source_anchor_aliases'] = merged.toList();
+        document['metadata'] = metadata;
+        final formatted = jsonEncode(document);
+        await txn.update(
+          'library_document_blocks',
+          {
+            'formatted_content': formatted,
+            'content_hash': sha256
+                .convert(
+                  utf8.encode(
+                    '${row['block_type']}$_kSep${row['plain_text']}$_kSep$formatted',
+                  ),
+                )
+                .toString(),
+          },
+          where: 'library_item_id = ? AND id = ?',
+          whereArgs: [libraryItemId, row['id']],
+        );
+        repaired++;
+      }
+      return repaired;
+    });
+  }
 
   Future<void> _reconcileStagedBlockIds(
     Database db,
@@ -1239,6 +1353,45 @@ String? _resolveEpubInternalPath({
   return joined.startsWith('/') ? joined.substring(1) : joined;
 }
 
+/// A source container names its first readable descendant. Consume that
+/// location once, without making it the descendant's primary/stable anchor.
+class _SourceContainerAnchorFrame {
+  _SourceContainerAnchorFrame(this.tag, this.anchor);
+  final String tag;
+  String? anchor;
+}
+
+class _SourceContainerAnchorTracker {
+  final _stack = <_SourceContainerAnchorFrame>[];
+
+  void scan(String prefix) {
+    for (final match in RegExp(
+      r'<(/?)(div|section|article|aside|figure|header|footer|main|body|ul|ol|nav)\b([^>]*)>',
+      caseSensitive: false,
+      dotAll: true,
+    ).allMatches(prefix)) {
+      final tag = match.group(2)!.toLowerCase();
+      if (match.group(1) == '/') {
+        final index = _stack.lastIndexWhere((frame) => frame.tag == tag);
+        if (index >= 0) _stack.removeRange(index, _stack.length);
+      } else if (!match.group(3)!.trimRight().endsWith('/')) {
+        _stack.add(
+          _SourceContainerAnchorFrame(tag, _attribute(match.group(3)!, 'id')),
+        );
+      }
+    }
+  }
+
+  List<String> claim() {
+    final anchors = <String>[];
+    for (final frame in _stack) {
+      if (frame.anchor?.isNotEmpty == true) anchors.add(frame.anchor!);
+      frame.anchor = null;
+    }
+    return anchors;
+  }
+}
+
 class _ParsedCanonicalBlock {
   const _ParsedCanonicalBlock({
     required this.type,
@@ -1737,6 +1890,8 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
   // that block's unrelated `id` (or a generated one).
   var anchorScanOffset = 0;
   String? pendingAnchor;
+  final pendingAnchorAliases = <String>{};
+  final containerAnchors = _SourceContainerAnchorTracker();
   var hasReadableHeading = false;
   for (final match in pattern.allMatches(html)) {
     var tag = match.group(1)!.toLowerCase();
@@ -1744,12 +1899,27 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
     var inner = match.group(3) ?? '';
     String? wrapperAttrs;
     final prefix = html.substring(anchorScanOffset, match.start);
+    containerAnchors.scan(prefix);
     final leadingAnchors = RegExp(
-      r'''<a\b[^>]*(?:\bid|\bname)\s*=\s*(["'])([^"']+)\1[^>]*>\s*</a\s*>''',
+      r'''<a\b[^>]*(?:/\s*>|>\s*</a\s*>)''',
       caseSensitive: false,
       dotAll: true,
     ).allMatches(prefix);
     for (final anchor in leadingAnchors) {
+      final markup = anchor.group(0)!;
+      final values = {
+        _attribute(markup, 'id'),
+        _attribute(markup, 'name'),
+      }.whereType<String>().where((value) => value.isNotEmpty);
+      pendingAnchorAliases.addAll(values);
+      // Keep the primary anchor used by earlier imports and saved block IDs.
+      // Newly supported XHTML empty elements are additional destinations only.
+    }
+    for (final anchor in RegExp(
+      r'''<a\b[^>]*(?:\bid|\bname)\s*=\s*(["'])([^"']+)\1[^>]*>\s*</a\s*>''',
+      caseSensitive: false,
+      dotAll: true,
+    ).allMatches(prefix)) {
       final value = anchor.group(2)?.trim();
       if (value != null && value.isNotEmpty) pendingAnchor = value;
     }
@@ -1804,7 +1974,8 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
         numericHeadingTargets.any((target) {
           if (target.title.trim() != text) return false;
           if (target.anchor.isEmpty) return !hasReadableHeading;
-          if (target.anchor == pendingAnchor ||
+          if (pendingAnchorAliases.contains(target.anchor) ||
+              target.anchor == pendingAnchor ||
               target.anchor == _attribute(attrs, 'id')) {
             return true;
           }
@@ -1863,6 +2034,25 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
     if (text.isEmpty &&
         type != LibraryDocumentBlockType.image &&
         type != LibraryDocumentBlockType.horizontalRule) {
+      // Index destinations are often authored inside an otherwise empty LI.
+      // The empty marker is a location, not prose; carry it to the next
+      // readable source block without inventing a blank paragraph or ID.
+      pendingAnchorAliases.addAll(
+        {
+          _attribute(attrs, 'id'),
+          for (final marker in RegExp(
+            r'<[a-z][a-z0-9:_-]*\b[^>]*>',
+            caseSensitive: false,
+          ).allMatches(inner)) ...[
+            _attribute(marker.group(0)!, 'id'),
+            if (RegExp(
+              r'^<a\b',
+              caseSensitive: false,
+            ).hasMatch(marker.group(0)!))
+              _attribute(marker.group(0)!, 'name'),
+          ],
+        }.whereType<String>().where((value) => value.isNotEmpty),
+      );
       continue;
     }
     final alignment =
@@ -1948,6 +2138,8 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
     // Preserve the existing primary anchor and block identity.
     final anchorAliases =
         {
+              ...pendingAnchorAliases,
+              ...containerAnchors.claim(),
               if (wrapperAttrs != null) _attribute(wrapperAttrs, 'id'),
               _attribute(attrs, 'id'),
               for (final marker in RegExp(
@@ -1974,9 +2166,8 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
           alignment: alignment,
           metadata: (<String, Object?>{
             'source_tag': _attribute(attrs, 'data-source-tag') ?? tag,
-            if (tableRows != null) 'table_rows': tableRows,
-            if (textStyles.resolveFontScale(tag, attrs) case final scale?)
-              'relative_font_scale': scale,
+            'table_rows': ?tableRows,
+            'relative_font_scale': ?textStyles.resolveFontScale(tag, attrs),
             if (textStyles.resolveFontScale(tag, attrs) != null)
               'font_scale_basis': 'body',
             'source_class': className,
@@ -2020,6 +2211,7 @@ List<_ParsedCanonicalBlock> _parseSemanticHtmlBlocks(
       ),
     );
     pendingAnchor = null;
+    pendingAnchorAliases.clear();
   }
   if (result.isEmpty) {
     // Recognized blocks were intentionally omitted (for example a lone
@@ -2140,7 +2332,7 @@ class _SourcePageTracker {
       if (_plain(html.substring(0, marker.start)).isEmpty) start = _page;
     }
     return {
-      if (start != null) 'source_page_start': start,
+      'source_page_start': ?start,
       if (_page != null) 'source_page_end': _page,
       if (start != null || _page != null)
         'page_reference_origin': 'source_printed_page',

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import '../../../core/bootstrap/publisher_content.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -293,10 +294,20 @@ class KokoroEngineHost {
     final support = await getApplicationSupportDirectory();
     final target = Directory('${support.path}/kokoro-multi-lang-v1_0-v2');
     final marker = File('${target.path}/$_stagedMarker');
-    if (await marker.exists()) return target;
+    final assets = PublisherContent.instance;
+    final pinnedModels = [
+      for (final name in ['model.onnx', 'voices.bin'])
+        if (assets.installedFile('$_assetPrefix$name') case final File file)
+          file.uri.pathSegments.last,
+    ];
+    final revision = pinnedModels.isEmpty ? null : pinnedModels.join('/');
+    if (await marker.exists() &&
+        (revision == null || await marker.readAsString() == revision)) {
+      return target;
+    }
     // Older installs staged without a marker; accept them only if every file
     // the engine opens is present, so a copy interrupted part way is redone.
-    if (await _hasEngineFiles(target)) {
+    if (revision == null && await _hasEngineFiles(target)) {
       await marker.writeAsString('legacy');
       return target;
     }
@@ -308,12 +319,20 @@ class KokoroEngineHost {
       final relative = asset.substring(_assetPrefix.length);
       final file = File('${target.path}/$relative');
       await file.parent.create(recursive: true);
-      final bytes = await rootBundle.load(asset);
-      await file.writeAsBytes(bytes.buffer.asUint8List());
+      final stored = assets.installedFile(asset);
+      if (stored != null) {
+        final temp = await stored.copy('${file.path}.staging');
+        await temp.rename(file.path);
+      } else {
+        final bytes = await rootBundle.load(asset);
+        await file.writeAsBytes(
+          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        );
+      }
       staged++;
     }
     NarrationDiagnostics.log('engine staged $staged asset files');
-    await marker.writeAsString('complete');
+    await marker.writeAsString(revision ?? 'complete');
     return target;
   }
 

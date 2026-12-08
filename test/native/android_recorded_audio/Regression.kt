@@ -3,6 +3,7 @@ import android.os.Handler
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.deanbowen.bibleappmac.RecordedBibleAudioBridge
+import com.deanbowen.bibleappmac.BibleBackgroundPlayback
 import java.io.File
 val fixtureRoot=File(System.getProperty("java.io.tmpdir"), "studybible-audio-fixtures").apply { mkdirs() }
 fun call(n:String,vararg args:Pair<String,Any?>)=MethodChannel.call(n,mapOf(*args))
@@ -171,4 +172,41 @@ fun main() {
  check(startFailed.isFailure && errors().size==1 && !p.isPlaying)
  println("PASS unsupported saved speed on first play stops and reports failure")
  call("stop")
+ verifyBackgroundPlayback()
+}
+
+private fun verifyBackgroundPlayback() {
+ val background = object : BibleBackgroundPlayback {
+  var active = false
+  override fun start() { active = true }
+  override fun stop() { active = false }
+ }
+ val bridge = RecordedBibleAudioBridge(FlutterEngine(), background)
+ val path = File(fixtureRoot, "chapter.m4a").path
+ call("load", "path" to path)
+ check(!background.active)
+ call("play")
+ check(background.active)
+ MediaPlayer.all.last().finish()
+ Handler.advanceBy(5_000)
+ check(background.active)
+ call("load", "path" to path)
+ check(background.active)
+ call("play")
+ Handler.advanceBy(30_000)
+ check(background.active)
+ call("pause")
+ check(!background.active)
+ println("PASS foreground service follows playback and stays available across chapters")
+ call("play")
+ MediaPlayer.all.last().finish()
+ Handler.advanceBy(30_000)
+ check(!background.active)
+ call("play")
+ MediaPlayer.all.last().fail()
+ check(!background.active)
+ call("play")
+ bridge.close()
+ check(!background.active)
+ println("PASS foreground service ends after completion, playback error, and engine cleanup")
 }

@@ -137,7 +137,7 @@ showCaptureClipperImportChooserDialog(
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: imports.length,
-                      separatorBuilder: (_, __) => const Divider(height: 16),
+                      separatorBuilder: (_, _) => const Divider(height: 16),
                       itemBuilder: (context, index) {
                         final import = imports[index];
                         return CheckboxListTile(

@@ -1,14 +1,67 @@
 part of 'viewer_bottom_bar.dart';
 
 class _LibraryButton extends StatelessWidget {
-  const _LibraryButton({required this.compact, required this.onPressed});
+  const _LibraryButton({
+    required this.compact,
+    required this.onPressed,
+    this.roundedBadge = false,
+  });
 
   final bool compact;
+  final bool roundedBadge;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = const Color(0xFF2E6FD6);
+    const iconColor = Color(0xFF2E6FD6);
+    if (roundedBadge) {
+      return Tooltip(
+        message: 'eLibrary',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 66,
+              height: 44,
+              child: Center(
+                child: ReaderToolbarBadge(
+                  width: 58,
+                  height: 38,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_library,
+                        color: iconColor,
+                        size: 22,
+                      ),
+                      const SizedBox(height: 1),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'eLibrary',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: iconColor,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 10,
+                                height: 1,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     // Show the text label only on wide screens (iPad / macOS).
     final showLabel = !compact && MediaQuery.sizeOf(context).width >= 700;
 
@@ -59,11 +112,13 @@ class _ThemeToggleButton extends StatelessWidget {
   const _ThemeToggleButton({
     required this.themeMode,
     required this.compact,
+    this.outlineSurface,
     required this.onToggleThemeMode,
   });
 
   final AppThemeMode themeMode;
   final bool compact;
+  final Color? outlineSurface;
   final VoidCallback onToggleThemeMode;
 
   @override
@@ -81,10 +136,17 @@ class _ThemeToggleButton extends StatelessWidget {
         label: 'Switch to $label mode',
         child: Material(
           color: const Color(0xFF8A5A2C),
-          borderRadius: BorderRadius.circular(999),
+          shape: outlineSurface != null
+              ? ReaderToolbarBadge.outline(context, surface: outlineSurface)
+              : null,
+          borderRadius: outlineSurface != null
+              ? null
+              : BorderRadius.circular(999),
           child: InkWell(
             onTap: onToggleThemeMode,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: outlineSurface != null
+                ? ReaderToolbarBadge.radius
+                : BorderRadius.circular(999),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 8 : 12,
@@ -117,16 +179,20 @@ class _ThemeToggleButton extends StatelessWidget {
 class _InterlinearToggleButton extends StatelessWidget {
   const _InterlinearToggleButton({
     required this.bookNumber,
+    required this.label,
     required this.interlinearEnabled,
     required this.compact,
+    this.outlineSurface,
     required this.baseColor,
     required this.onToggleInterlinear,
   });
 
   final int bookNumber;
+  final String label;
   final bool interlinearEnabled;
   final bool compact;
   final Color baseColor;
+  final Color? outlineSurface;
   final VoidCallback onToggleInterlinear;
 
   @override
@@ -135,11 +201,21 @@ class _InterlinearToggleButton extends StatelessWidget {
     final glyph = isOldTestament ? 'א' : 'α';
     final glyphColor = interlinearEnabled ? const Color(0xFFD00000) : baseColor;
 
+    final icon = Text(
+      glyph,
+      style: TextStyle(
+        color: glyphColor,
+        fontWeight: FontWeight.w800,
+        fontSize: compact ? 26.0 : 30.0,
+        height: 1,
+      ),
+    );
+
     return Tooltip(
-      message: 'Toggle Interlinear Mode',
+      message: label,
       child: Semantics(
         button: true,
-        label: 'Toggle Interlinear Mode',
+        label: label,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -149,15 +225,15 @@ class _InterlinearToggleButton extends StatelessWidget {
               width: compact ? 38 : 44,
               height: compact ? 38 : 44,
               child: Center(
-                child: Text(
-                  glyph,
-                  style: TextStyle(
-                    color: glyphColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: compact ? 26.0 : 30.0,
-                    height: 1,
-                  ),
-                ),
+                child: outlineSurface != null
+                    ? ReaderToolbarBadge(
+                        outlineOnly: true,
+                        outlineSurface: outlineSurface,
+                        width: 34,
+                        height: 34,
+                        child: icon,
+                      )
+                    : icon,
               ),
             ),
           ),
@@ -173,6 +249,7 @@ class _BottomIconButton extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.compact,
+    this.outlineSurface,
     required this.onPressed,
   });
 
@@ -180,17 +257,25 @@ class _BottomIconButton extends StatelessWidget {
   final IconData icon;
   final Color color;
   final bool compact;
+  final Color? outlineSurface;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final glyph = Icon(icon, color: color, size: compact ? 20 : 24);
     return Tooltip(
       message: tooltip,
       child: IconButton(
         onPressed: onPressed,
         padding: EdgeInsets.zero,
         constraints: BoxConstraints.tightFor(width: 44, height: 44),
-        icon: Icon(icon, color: color, size: compact ? 20 : 24),
+        icon: outlineSurface != null
+            ? ReaderToolbarBadge(
+                outlineOnly: true,
+                outlineSurface: outlineSurface,
+                child: glyph,
+              )
+            : glyph,
       ),
     );
   }
@@ -251,26 +336,139 @@ class _FontScaleButton extends StatelessWidget {
 }
 
 class _MemoryButton extends StatelessWidget {
-  const _MemoryButton({required this.color, required this.onPressed});
+  const _MemoryButton({
+    required this.color,
+    required this.onPressed,
+    this.outlineSurface,
+  });
 
   final Color color;
+  final Color? outlineSurface;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final glyph = Text(
+      'M',
+      style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w700),
+    );
     return IconButton(
       tooltip: 'Bible Memory',
       onPressed: onPressed,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 36, height: 44),
-      icon: Text(
-        'M',
-        style: TextStyle(
-          color: color,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      icon: outlineSurface != null
+          ? ReaderToolbarBadge(
+              outlineOnly: true,
+              outlineSurface: outlineSurface,
+              child: glyph,
+            )
+          : glyph,
     );
   }
+}
+
+class _ReaderFontScaleControl extends StatefulWidget {
+  const _ReaderFontScaleControl({
+    required this.decrease,
+    required this.increase,
+  });
+
+  final VoidCallback? decrease;
+  final VoidCallback? increase;
+
+  @override
+  State<_ReaderFontScaleControl> createState() =>
+      _ReaderFontScaleControlState();
+}
+
+class _ReaderFontScaleControlState extends State<_ReaderFontScaleControl> {
+  bool _expanded = false;
+  Timer? _collapseTimer;
+
+  void _interact([VoidCallback? adjustment]) {
+    if (!_expanded) setState(() => _expanded = true);
+    _collapseTimer?.cancel();
+    _collapseTimer = Timer(const Duration(seconds: 6), () {
+      setState(() => _expanded = false);
+    });
+    adjustment?.call();
+  }
+
+  @override
+  void dispose() {
+    _collapseTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+    alignment: Alignment.centerLeft,
+    duration: const Duration(milliseconds: 160),
+    curve: Curves.easeInOut,
+    child: _expanded
+        ? DecoratedBox(
+            decoration: ShapeDecoration(
+              color: ReaderToolbarBadge.fill,
+              shape: ReaderToolbarBadge.outline(
+                context,
+                surface: ReaderToolbarBadge.fill,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _adjust(Icons.remove, 'Decrease font size', widget.decrease),
+                const SizedBox(width: 8),
+                const ExcludeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        'A',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: ReaderToolbarBadge.gold,
+                        ),
+                      ),
+                      Text(
+                        'A',
+                        style: TextStyle(
+                          fontSize: 22,
+                          color: ReaderToolbarBadge.gold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _adjust(Icons.add, 'Increase font size', widget.increase),
+              ],
+            ),
+          )
+        : IconButton(
+            tooltip: 'Font size',
+            onPressed: _interact,
+            icon: const ReaderToolbarBadge(
+              child: Text('+/-', style: TextStyle(fontSize: 15)),
+            ),
+          ),
+  );
+
+  Widget _adjust(IconData icon, String label, VoidCallback? action) =>
+      IconButton(
+        tooltip: label,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        color: ReaderToolbarBadge.gold,
+        onPressed: action == null ? null : () => _interact(action),
+        icon: ReaderToolbarBadge(
+          outlineOnly: true,
+          enabled: action != null,
+          outlineSurface: ReaderToolbarBadge.fill,
+          child: Icon(icon),
+        ),
+      );
 }

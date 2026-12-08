@@ -54,81 +54,125 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+  for (final platform in TargetPlatform.values) {
     group(platform.name, () {
       setUp(() => debugDefaultTargetPlatformOverride = platform);
-      test('playback waits for all chunks of a save already in progress', () async {
-        final firstStarted = Completer<void>();
-        final secondStarted = Completer<void>();
-        final releaseSecond = Completer<void>();
-        final renderedText = <String>[];
-        cache = TagNoteAudioCache.forTesting(
-          directory: () async => root,
-          key: (text, speed) async => base64Url.encode(utf8.encode('$text|$speed')),
-          render: (text, speed) async {
-            renderedText.add(text);
-            if (text == 'First paragraph.') firstStarted.complete();
-            if (text == 'Second paragraph.') {
-              secondStarted.complete();
-              await releaseSecond.future;
-            }
-            return wav(File('${root.path}/render-${renderedText.length}.wav'));
-          },
-        );
-        cache.scheduleNoteText('First paragraph.\nSecond paragraph.', entryKey: 'note1');
-        await firstStarted.future;
-        await secondStarted.future;
-        var firstPlayable = false;
-        var secondPlayable = false;
-        final first = cache.renderOrGet('First paragraph.', speed: 1)
-            .then((value) { firstPlayable = true; return value; });
-        final second = cache.renderOrGet('Second paragraph.', speed: 1.5)
-            .then((value) { secondPlayable = true; return value; });
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(firstPlayable, isFalse, reason: 'A cached opening must wait for the complete note');
-        expect(secondPlayable, isFalse);
-        releaseSecond.complete();
-        expect(await File(await first).exists(), isTrue);
-        expect(await File(await second).exists(), isTrue);
-        expect(renderedText, ['First paragraph.', 'Second paragraph.']);
-        await cache.renderOrGet('Second paragraph.', speed: .75);
-        expect(renderedText.length, 2, reason: 'Playback never adds a generation request');
-      });
-      test('failed save preparation releases playback with a missing recording error', () async {
-        var attempts = 0;
-        cache = TagNoteAudioCache.forTesting(
-          directory: () async => root,
-          key: (text, speed) async => text,
-          render: (_, _) async { attempts++; throw StateError('test render failure'); },
-        );
-        cache.scheduleNoteText('Unavailable.', entryKey: 'failed');
-        await expectLater(cache.renderOrGet('Unavailable.', speed: 1),
-            throwsA(isA<SavedAudioUnavailable>()));
-        expect(attempts, 1);
-      });
-      test('a superseding save cancels old queued chunks and prepares the new note', () async {
-        final started = Completer<void>();
-        final release = Completer<void>();
-        final texts = <String>[];
-        cache = TagNoteAudioCache.forTesting(
-          directory: () async => root,
-          key: (text, speed) async => text,
-          render: (text, speed) async {
-            texts.add(text);
-            if (text == 'Old opening.') { started.complete(); await release.future; }
-            return wav(File('${root.path}/edit-${texts.length}.wav'));
-          },
-        );
-        cache.scheduleNoteText('Old opening.\nOld ending.', entryKey: 'edited');
-        await started.future;
-        cache.scheduleNoteText('New note.', entryKey: 'edited');
-        final playback = cache.renderOrGet('New note.', speed: 1);
-        release.complete();
-        expect(await File(await playback).exists(), isTrue);
-        expect(texts, ['Old opening.', 'New note.']);
-        await expectLater(cache.renderOrGet('Old ending.', speed: 1),
-            throwsA(isA<SavedAudioUnavailable>()));
-      });
+      test(
+        'playback waits for all chunks of a save already in progress',
+        () async {
+          final firstStarted = Completer<void>();
+          final secondStarted = Completer<void>();
+          final releaseSecond = Completer<void>();
+          final renderedText = <String>[];
+          cache = TagNoteAudioCache.forTesting(
+            directory: () async => root,
+            key: (text, speed) async =>
+                base64Url.encode(utf8.encode('$text|$speed')),
+            render: (text, speed) async {
+              renderedText.add(text);
+              if (text == 'First paragraph.') firstStarted.complete();
+              if (text == 'Second paragraph.') {
+                secondStarted.complete();
+                await releaseSecond.future;
+              }
+              return wav(
+                File('${root.path}/render-${renderedText.length}.wav'),
+              );
+            },
+          );
+          cache.scheduleNoteText(
+            'First paragraph.\nSecond paragraph.',
+            entryKey: 'note1',
+          );
+          await firstStarted.future;
+          await secondStarted.future;
+          var firstPlayable = false;
+          var secondPlayable = false;
+          final first = cache.renderOrGet('First paragraph.', speed: 1).then((
+            value,
+          ) {
+            firstPlayable = true;
+            return value;
+          });
+          final second = cache
+              .renderOrGet('Second paragraph.', speed: 1.5)
+              .then((value) {
+                secondPlayable = true;
+                return value;
+              });
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          expect(
+            firstPlayable,
+            isFalse,
+            reason: 'A cached opening must wait for the complete note',
+          );
+          expect(secondPlayable, isFalse);
+          releaseSecond.complete();
+          expect(await File(await first).exists(), isTrue);
+          expect(await File(await second).exists(), isTrue);
+          expect(renderedText, ['First paragraph.', 'Second paragraph.']);
+          await cache.renderOrGet('Second paragraph.', speed: .75);
+          expect(
+            renderedText.length,
+            2,
+            reason: 'Playback never adds a generation request',
+          );
+        },
+      );
+      test(
+        'failed save preparation releases playback with a missing recording error',
+        () async {
+          var attempts = 0;
+          cache = TagNoteAudioCache.forTesting(
+            directory: () async => root,
+            key: (text, speed) async => text,
+            render: (_, _) async {
+              attempts++;
+              throw StateError('test render failure');
+            },
+          );
+          cache.scheduleNoteText('Unavailable.', entryKey: 'failed');
+          await expectLater(
+            cache.renderOrGet('Unavailable.', speed: 1),
+            throwsA(isA<SavedAudioUnavailable>()),
+          );
+          expect(attempts, 1);
+        },
+      );
+      test(
+        'a superseding save cancels old queued chunks and prepares the new note',
+        () async {
+          final started = Completer<void>();
+          final release = Completer<void>();
+          final texts = <String>[];
+          cache = TagNoteAudioCache.forTesting(
+            directory: () async => root,
+            key: (text, speed) async => text,
+            render: (text, speed) async {
+              texts.add(text);
+              if (text == 'Old opening.') {
+                started.complete();
+                await release.future;
+              }
+              return wav(File('${root.path}/edit-${texts.length}.wav'));
+            },
+          );
+          cache.scheduleNoteText(
+            'Old opening.\nOld ending.',
+            entryKey: 'edited',
+          );
+          await started.future;
+          cache.scheduleNoteText('New note.', entryKey: 'edited');
+          final playback = cache.renderOrGet('New note.', speed: 1);
+          release.complete();
+          expect(await File(await playback).exists(), isTrue);
+          expect(texts, ['Old opening.', 'New note.']);
+          await expectLater(
+            cache.renderOrGet('Old ending.', speed: 1),
+            throwsA(isA<SavedAudioUnavailable>()),
+          );
+        },
+      );
       test('playback misses never invoke the speech renderer', () async {
         await expectLater(
           cache.renderOrGet('Note.', speed: 1),
@@ -212,15 +256,6 @@ void main() {
       test('full-book synthesis is unavailable', () {
         expect(LocalNarrationPolicy.canGenerateBooks, false);
       });
-    });
-  }
-  for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
-    test('${platform.name} retains desktop generation', () async {
-      debugDefaultTargetPlatformOverride = platform;
-      expect(LocalNarrationPolicy.canGenerateBooks, true);
-      await cache.renderOrGet('Desktop.', speed: 1.2);
-      expect(renders, 1);
-      expect(speeds, [1.2]);
     });
   }
   test(

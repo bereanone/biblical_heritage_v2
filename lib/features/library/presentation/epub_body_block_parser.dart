@@ -11,6 +11,7 @@ class _SectionBlockView extends StatelessWidget {
   const _SectionBlockView({
     super.key,
     required this.block,
+    this.sourceHash,
     required this.citationRecognizer,
     this.citationResolves,
     required this.blockIndex,
@@ -44,6 +45,7 @@ class _SectionBlockView extends StatelessWidget {
   });
 
   final LibraryBookBlock block;
+  final String? sourceHash;
   final GestureRecognizer Function(String)? citationRecognizer;
   final bool Function(String book, String locator)? citationResolves;
   final int blockIndex;
@@ -79,6 +81,18 @@ class _SectionBlockView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isHeading = block.isHeading;
+    final numberedSection = isHeading
+        ? libraryNumberedSection(
+            sourceHash: sourceHash,
+            anchor: block.anchorId,
+            text: block.text,
+          )
+        : null;
+    final epigraph = librarySectionEpigraph(
+      sourceHash: sourceHash,
+      href: sectionEntryName,
+      text: block.text,
+    );
     final isBlockquote = block.isBlockquote;
     final className = block.className ?? '';
     final isChapterTitle = isHeading && _hasEpubClass(className, 'chapterhead');
@@ -94,7 +108,12 @@ class _SectionBlockView extends StatelessWidget {
         : isDevotionalLead
         ? bodyFontSize * 1.02
         : bodyFontSize;
-    final textAlign = isChapterTitle || isSectionTitle || isDevotionalLead
+    final textAlign =
+        numberedSection != null ||
+            epigraph ||
+            isChapterTitle ||
+            isSectionTitle ||
+            isDevotionalLead
         ? TextAlign.center
         : TextAlign.start;
     final style =
@@ -120,7 +139,7 @@ class _SectionBlockView extends StatelessWidget {
                   : isBlockquote
                   ? 1.7
                   : 1.6,
-              fontStyle: isBlockquote ? FontStyle.italic : null,
+              fontStyle: isBlockquote || epigraph ? FontStyle.italic : null,
             );
     final resolvedStyle =
         style ??
@@ -150,10 +169,18 @@ class _SectionBlockView extends StatelessWidget {
       block.text,
       referenceCode,
     );
+    final displayIndent = libraryParagraphDisplayIndent(
+      referenceCode: referenceCode,
+      sourceHash: sourceHash,
+      isParagraph: block.kind == 'paragraph' && !isHeading && !isBlockquote,
+      alignment: textAlign.name,
+    );
     final geometrySeeds = <TextRangeLayoutSeed>[];
     final textSpan = TextSpan(
       style: resolvedStyle,
       children: [
+        if (displayIndent.isNotEmpty)
+          TextSpan(text: displayIndent, semanticsLabel: ''),
         ...buildLibraryInteractiveEpubSpans(
           html: displayHtml,
           citationRecognizer: rangeSelection.hasSelection
@@ -242,7 +269,15 @@ class _SectionBlockView extends StatelessWidget {
               scopeId: geometryScopeId,
               sourceKind: TextRangeSourceKind.elibrary,
               text: textSpan,
-              seeds: geometrySeeds,
+              seeds: [
+                for (final seed in geometrySeeds)
+                  TextRangeLayoutSeed(
+                    anchor: seed.anchor,
+                    startOffset: seed.startOffset + displayIndent.length,
+                    endOffset: seed.endOffset + displayIndent.length,
+                    lineIndex: seed.lineIndex,
+                  ),
+              ],
               geometryRevision: geometryRevision,
               textDirection: Directionality.of(context),
               textAlign: textAlign,
@@ -251,7 +286,7 @@ class _SectionBlockView extends StatelessWidget {
           )
         : Text.rich(textSpan, textAlign: textAlign, key: textKey);
 
-    return LayoutBuilder(
+    final content = LayoutBuilder(
       builder: (context, constraints) {
         final textWidth = (constraints.maxWidth - (isBlockquote ? 12 : 0))
             .clamp(1.0, double.infinity);
@@ -259,27 +294,31 @@ class _SectionBlockView extends StatelessWidget {
           padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onTap: onBlockTap,
-            onTapUp: onBlockTap != null
-                ? null
-                : (details) {
-                    final tokenIndex = hitTestLibraryInteractiveEpubTokenIndex(
-                      html: displayHtml,
-                      fallbackText: displayText,
-                      baseStyle: resolvedStyle,
-                      maxWidth: textWidth,
-                      localPosition: Offset(
-                        (details.localPosition.dx - (isBlockquote ? 12 : 0))
-                            .clamp(0.0, textWidth),
-                        details.localPosition.dy,
-                      ),
-                      textDirection: Directionality.of(context),
-                      textAlign: textAlign,
-                      highlightQuery: searchQuery,
-                      highlightTerms: highlightTerms,
-                    );
-                    if (tokenIndex != null) onWordTap(tokenIndex);
-                  },
+            onTapUp: (details) {
+              final tokenIndex = hitTestLibraryInteractiveEpubTokenIndex(
+                html: displayHtml,
+                fallbackText: displayText,
+                baseStyle: resolvedStyle,
+                maxWidth: textWidth,
+                localPosition: Offset(
+                  (details.localPosition.dx - (isBlockquote ? 12 : 0)).clamp(
+                    0.0,
+                    textWidth,
+                  ),
+                  details.localPosition.dy,
+                ),
+                textDirection: Directionality.of(context),
+                textAlign: textAlign,
+                displayPrefix: displayIndent,
+                highlightQuery: searchQuery,
+                highlightTerms: highlightTerms,
+              );
+              if (tokenIndex != null) {
+                onWordTap(tokenIndex);
+              } else {
+                onBlockTap?.call();
+              }
+            },
             onLongPressStart: (details) {
               final localPosition = Offset(
                 (details.localPosition.dx - (isBlockquote ? 12 : 0)).clamp(
@@ -296,6 +335,7 @@ class _SectionBlockView extends StatelessWidget {
                 localPosition: localPosition,
                 textDirection: Directionality.of(context),
                 textAlign: textAlign,
+                displayPrefix: displayIndent,
                 highlightQuery: searchQuery,
                 highlightTerms: highlightTerms,
               );
@@ -325,6 +365,14 @@ class _SectionBlockView extends StatelessWidget {
         );
       },
     );
+    return numberedSection == null
+        ? content
+        : LibrarySectionDivider(
+            section: numberedSection,
+            color: textColor,
+            fontScale: bodyFontSize / 18,
+            child: content,
+          );
   }
 }
 

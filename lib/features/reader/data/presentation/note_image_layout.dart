@@ -111,7 +111,7 @@ class NoteImageLayout {
     'footer': footer,
     'fill': fill,
     'text_gap': textGap,
-    if (sourceLayout != null) 'source_layout': sourceLayout!,
+    'source_layout': ?sourceLayout,
   };
 
   static NoteImageLayout? fromJson(Object? raw) {

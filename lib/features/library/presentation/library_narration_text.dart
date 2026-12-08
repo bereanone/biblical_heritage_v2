@@ -51,10 +51,11 @@ String _numberWords(int n) {
   return 'one hundred${n == 100 ? '' : ' ${_numberWords(n - 100)}'}';
 }
 
+// Speech and links share all historical aliases, including Roman prefixes.
+// Apocryphal works cited by the author are spoken without inventing lookup
+// links to books absent from the installed Bible.
 final _booksPattern =
-    (_bookAliases.keys.toList()..sort((a, b) => b.length.compareTo(a.length)))
-        .map((s) => RegExp.escape(s).replaceAll(' ', r'\s+'))
-        .join('|');
+    '(?:${libraryBibleBookPattern()}(?:\\.+|,)?|chapter|Judith|[12]\\s+Maccabees)';
 final _citationStart = RegExp(
   '(?<!\\w)($_booksPattern)\\s*(\\d+)\\s*:\\s*',
   caseSensitive: false,
@@ -77,6 +78,14 @@ final _citationFollow = RegExp(
   caseSensitive: false,
 );
 final _range = RegExp(r'(\d+)(?:\s*[-–—]\s*(\d+))?');
+final _crossChapterRange = RegExp(
+  r'(\d+)\s*(?:[-–—]|\bto\b)\s*(\d+)\s*:\s*(\d+)(?![\w]|\s*:\s*\d)',
+  caseSensitive: false,
+);
+final _crossChapterRangeStart = RegExp(
+  r'\d+\s*(?:[-–—]|\bto\b)\s*\d+\s*:',
+  caseSensitive: false,
+);
 final _listSeparator = RegExp(
   r'\s*(?:,\s*(?:and\s+)?|and\s+)',
   caseSensitive: false,
@@ -84,7 +93,7 @@ final _listSeparator = RegExp(
 final _pageMarker = RegExp(r'\[\s*\d+\s*\]');
 // Require a decimal paragraph number, so prose and Bible chapter references survive.
 final _referenceCode = RegExp(
-  r'(?<![\w])(?:SC|WOR|PP)\s*\d+\.\d+[a-z]?(?![\w])',
+  r'(?<![\w])(?:SC|WOR|PP)\s*\d+\.\d+(?:\.\d+)*[a-z]?(?![\w])',
   caseSensitive: false,
 );
 
@@ -111,8 +120,17 @@ final _referenceCode = RegExp(
     }
     pos = next;
   }
+  // A chapter-spanning range must be consumed as one citation, never as
+  // a first verse followed by an unexplained numeric chapter/verse tail.
+  if (RegExp(
+        r'\s+to\s+\d+\s*:',
+        caseSensitive: false,
+      ).matchAsPrefix(text, pos) !=
+      null) {
+    return null;
+  }
   if (pos < text.length &&
-      RegExp(r'[\w]|:\s*\d|-|[–—](?=\s*(?:$|\d))').matchAsPrefix(text, pos) !=
+      RegExp(r'[\w]|:\s*\d|[-–—](?=\s*(?:$|\d))').matchAsPrefix(text, pos) !=
           null) {
     return null;
   }
@@ -135,24 +153,60 @@ String _phrase(String? raw, int chapter, List<List<int>> values) {
   return '${book.isEmpty ? '' : '$book '}chapter ${_numberWords(chapter)} $kind $verses';
 }
 
+({String spoken, int end})? _spokenCitation(
+  String text,
+  int start,
+  String? book,
+  int chapter,
+) {
+  if (chapter < 1 || chapter > 199) return null;
+  final crossChapter = _crossChapterRange.matchAsPrefix(text, start);
+  if (crossChapter != null) {
+    final firstVerse = int.parse(crossChapter[1]!);
+    final lastChapter = int.parse(crossChapter[2]!);
+    final lastVerse = int.parse(crossChapter[3]!);
+    if (firstVerse < 1 ||
+        firstVerse > 199 ||
+        lastVerse < 1 ||
+        lastVerse > 199 ||
+        lastChapter < chapter ||
+        lastChapter > 199 ||
+        (lastChapter == chapter && lastVerse < firstVerse)) {
+      return null;
+    }
+    return (
+      spoken:
+          '${_phrase(book, chapter, [
+            [firstVerse],
+          ])} through '
+          '${_phrase(null, lastChapter, [
+            [lastVerse],
+          ])}',
+      end: crossChapter.end,
+    );
+  }
+  final parsed = _verses(text, start);
+  if (parsed == null) return null;
+  return (spoken: _phrase(book, chapter, parsed.values), end: parsed.end);
+}
+
 List<LibrarySpeechSpan> librarySpeechSpans(String text) {
   final spans = <LibrarySpeechSpan>[];
   var consumed = 0;
   for (final m in _citationStart.allMatches(text)) {
     if (m.start < consumed) continue;
-    var chapter = int.parse(m[2]!);
-    var parsed = _verses(text, m.end);
-    if (parsed == null || chapter < 1 || chapter > 199) continue;
+    final chapter = int.parse(m[2]!);
+    var parsed = _spokenCitation(text, m.end, m[1], chapter);
+    if (parsed == null) continue;
     var end = parsed.end;
-    var spoken = _phrase(m[1], chapter, parsed.values);
+    var spoken = parsed.spoken;
     while (true) {
       final next = _citationFollow.matchAsPrefix(text, end);
       if (next == null) break;
-      chapter = int.parse(next[2]!);
-      parsed = _verses(text, next.end);
-      if (parsed == null || chapter < 1 || chapter > 199) break;
+      parsed = _spokenCitation(text, next.end, next[1], int.parse(next[2]!));
+      if (parsed == null) break;
       end = parsed.end;
-      spoken += ' and ${_phrase(next[1], chapter, parsed.values)}';
+      spoken += ' and ${parsed.spoken}';
     }
     spans.add(LibrarySpeechSpan(m.start, end, spoken));
     consumed = end;
@@ -162,19 +216,13 @@ List<LibrarySpeechSpan> librarySpeechSpans(String text) {
   // parenthesis only after validating the entire reference.
   for (final m in _parenthesizedCitationStart.allMatches(text)) {
     final chapter = int.parse(m[2]!);
-    final parsed = _verses(text, m.end);
-    if (parsed == null || chapter < 1 || chapter > 199) continue;
+    final parsed = _spokenCitation(text, m.end, m[1], chapter);
+    if (parsed == null) continue;
     final closing = RegExp(r'\s*\)').matchAsPrefix(text, parsed.end);
     if (closing == null ||
         spans.any((s) => m.start < s.end && closing.end > s.start))
       continue;
-    spans.add(
-      LibrarySpeechSpan(
-        m.start,
-        closing.end,
-        _phrase(m[1], chapter, parsed.values),
-      ),
-    );
+    spans.add(LibrarySpeechSpan(m.start, closing.end, parsed.spoken));
   }
   // Single-chapter books often print verse numbers without a colon.
   for (final m in _singleChapterCitation.allMatches(text)) {
@@ -207,7 +255,7 @@ List<LibrarySpeechSpan> librarySpeechSpans(String text) {
     spans.add(LibrarySpeechSpan(m.start, parsed.end, '$kind $words'));
   }
   for (final m in RegExp(
-    r'\bchapter\s+(\d+)(?![\d]|\s*:)',
+    r'\bchapter\s+(\d+)(?![\d]|\s*[:–—-])',
     caseSensitive: false,
   ).allMatches(text)) {
     final n = int.parse(m[1]!);
@@ -221,21 +269,22 @@ List<LibrarySpeechSpan> librarySpeechSpans(String text) {
   // chapters and continuations separated by edition/margin annotations.
   for (final m in findLibraryCitations(text)) {
     if (spans.any((s) => m.start < s.end && m.end > s.start)) continue;
+    // An invalid full range must not fall back to speaking only its opening
+    // verse when contextual recognition returns a shorter prefix.
+    final explicitStart =
+        _citationStart.matchAsPrefix(text, m.start) ??
+        _parenthesizedCitationStart.matchAsPrefix(text, m.start);
+    if (explicitStart != null &&
+        _crossChapterRangeStart.matchAsPrefix(text, explicitStart.end) !=
+            null) {
+      continue;
+    }
     final first = RegExp(r'^(\d+)\s*:\s*').firstMatch(m.locator);
     if (first != null) {
       final chapter = int.parse(first[1]!);
-      final parsed = _verses(m.locator, first.end);
-      if (chapter >= 1 &&
-          chapter <= 199 &&
-          parsed != null &&
-          parsed.end == m.locator.length) {
-        spans.add(
-          LibrarySpeechSpan(
-            m.start,
-            m.end,
-            _phrase(m.book, chapter, parsed.values),
-          ),
-        );
+      final parsed = _spokenCitation(m.locator, first.end, m.book, chapter);
+      if (parsed != null && parsed.end == m.locator.length) {
+        spans.add(LibrarySpeechSpan(m.start, m.end, parsed.spoken));
       }
     } else {
       final parsed = _verses(m.locator, 0);

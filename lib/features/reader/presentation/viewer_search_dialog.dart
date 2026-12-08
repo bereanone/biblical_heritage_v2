@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_settings_service.dart';
 import '../../../core/database/study_bible_database.dart';
+import '../../../core/input/dictation_text_field.dart';
 import '../../library/presentation/library_book_reader_screen.dart';
 import '../../library/data/library_catalog_service.dart';
 import '../../library/presentation/library_catalog_search_panel.dart';
+import '../../library/presentation/elibrary_highlight_results.dart';
 import '../../library/presentation/library_item_open_guard.dart';
 import '../../library/presentation/library_font_scale.dart';
 import '../data/highlight_groups_repository.dart';
+import '../data/highlights_repository.dart';
 import 'viewer_book_group_colors.dart';
 import 'reader_search_mode_picker.dart';
 import 'viewer_search_filter_widgets.dart';
@@ -19,6 +22,7 @@ import 'viewer_search_query.dart';
 import 'viewer_search_results_panel.dart';
 import 'tag_quick_apply_helper.dart';
 import '../../search/search_highlight_helper.dart';
+import '../../search/super_search_dialog.dart';
 
 double _viewerSearchDialogWidthFor(double screenWidth) {
   if (screenWidth < 700) {
@@ -37,9 +41,11 @@ Future<ViewerSearchSelection?> showViewerSearchDialog(
   ReaderSearchMode initialMode = ReaderSearchMode.bible,
   int? initialHighlightGroupId,
   bool startInHighlightMode = false,
+  bool embeddedInJournal = false,
 }) {
   return showGeneralDialog<ViewerSearchSelection>(
     context: context,
+    useRootNavigator: !embeddedInJournal,
     barrierDismissible: true,
     barrierLabel: 'Search',
     barrierColor: Colors.black54,
@@ -57,6 +63,7 @@ Future<ViewerSearchSelection?> showViewerSearchDialog(
             initialMode: initialMode,
             initialHighlightGroupId: initialHighlightGroupId,
             startInHighlightMode: startInHighlightMode,
+            embeddedInJournal: embeddedInJournal,
           ),
         ),
       ),
@@ -75,6 +82,7 @@ class ViewerSearchDialog extends StatefulWidget {
     this.initialMode = ReaderSearchMode.bible,
     this.initialHighlightGroupId,
     this.startInHighlightMode = false,
+    this.embeddedInJournal = false,
   });
 
   final double fontScale;
@@ -85,6 +93,7 @@ class ViewerSearchDialog extends StatefulWidget {
   final ReaderSearchMode initialMode;
   final int? initialHighlightGroupId;
   final bool startInHighlightMode;
+  final bool embeddedInJournal;
 
   @override
   State<ViewerSearchDialog> createState() => _ViewerSearchDialogState();
@@ -111,6 +120,7 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
   String? _currentDefaultTag;
   bool _loadingCurrentDefaultTag = true;
   var _isLoading = false;
+  int _searchRequest = 0;
   var _hasSearched = false;
   var _isBroadSearch = false;
   var _totalResultsCount = 0;
@@ -228,6 +238,12 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
       _mode = mode;
     });
     if (_mode == ReaderSearchMode.bible) {
+      if (_lookupByHighlight) {
+        if (!_hasSearched && !_isLoading) {
+          unawaited(_performSearch(persistRememberedSession: false));
+        }
+        return;
+      }
       if (_controller.text.trim().isEmpty) {
         unawaited(_loadRememberedBibleSearchSession());
       }
@@ -248,8 +264,29 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
     if (!mounted) return;
     setState(() {
       _highlightGroups = groups;
-      _selectedHighlightGroupId ??= groups.isEmpty ? null : groups.first.id;
+      if (!groups.any((group) => group.id == _selectedHighlightGroupId)) {
+        _selectedHighlightGroupId = groups.firstOrNull?.id;
+      }
     });
+    if (_lookupByHighlight && _mode == ReaderSearchMode.bible) {
+      await _performSearch(persistRememberedSession: false);
+    }
+  }
+
+  void _selectHighlightGroup(int? groupId) {
+    if (groupId == null || groupId == _selectedHighlightGroupId) return;
+    _searchRequest++;
+    setState(() {
+      _selectedHighlightGroupId = groupId;
+      _results = const [];
+      _hasSearched = false;
+      _isLoading = false;
+      _isBroadSearch = false;
+      _totalResultsCount = 0;
+    });
+    if (_mode == ReaderSearchMode.bible) {
+      unawaited(_performSearch(persistRememberedSession: false));
+    }
   }
 
   Future<void> _performSearch({
@@ -260,10 +297,13 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
     if (!_lookupByHighlight && query.isEmpty) return;
     if (_lookupByHighlight && _selectedHighlightGroupId == null) return;
 
+    final request = ++_searchRequest;
     setState(() {
       _isLoading = true;
       if (!append) {
         _hasSearched = true;
+        _bibleSearchResultsScrollIndex = null;
+        _bibleSearchResultsScrollToken = null;
       }
     });
 
@@ -281,7 +321,7 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
             limit: _pageSize,
             offset: append ? _results.length : 0,
           );
-    if (!mounted) return;
+    if (!mounted || request != _searchRequest) return;
     final rememberedSnapshot = BibleSearchSessionSnapshot(
       query: query,
       section: _selectedSection,
@@ -297,7 +337,9 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
       _totalResultsCount = search.totalCount;
       _isBroadSearch = search.totalCount > 200;
       _isLoading = false;
-      _rememberedBibleSearchSession = rememberedSnapshot;
+      if (!widget.startInHighlightMode || persistRememberedSession) {
+        _rememberedBibleSearchSession = rememberedSnapshot;
+      }
     });
     if (persistRememberedSession) {
       unawaited(
@@ -306,6 +348,16 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
         ),
       );
     }
+  }
+
+  void _stepBibleResult(int offset) {
+    final current = _bibleSearchResultsScrollIndex ?? 0;
+    final next = current + offset;
+    if (next < 0 || next >= _results.length) return;
+    setState(() {
+      _bibleSearchResultsScrollIndex = next;
+      _bibleSearchResultsScrollToken = ++_bibleSearchResultsScrollSequence;
+    });
   }
 
   Future<void> _showMissingTagDialog() async {
@@ -325,6 +377,69 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
         ],
       ),
     );
+  }
+
+  ({String verseRef, int groupId, String stamp})? _trashedBibleHighlight;
+
+  Future<void> _manageBibleHighlight(
+    PassageSearchResult result, {
+    required bool trash,
+  }) async {
+    final groupId = _selectedHighlightGroupId;
+    if (groupId == null) return;
+    final verseRef = '${result.bookName} ${result.chapter}:${result.verse}';
+    final repository = HighlightsRepository();
+    if (trash) {
+      final stamp = DateTime.now().toUtc().toIso8601String();
+      final count = await repository.setReviewHighlightsTrash(
+        verseRef: verseRef,
+        groupId: groupId,
+        stamp: stamp,
+      );
+      if (!mounted || count == 0) return;
+      setState(
+        () => _trashedBibleHighlight = (
+          verseRef: verseRef,
+          groupId: groupId,
+          stamp: stamp,
+        ),
+      );
+    } else {
+      final destination = await showDialog<HighlightGroupRecord>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Move highlight to group'),
+          children: [
+            for (final group in _highlightGroups)
+              if (group.id != groupId)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.of(context).pop(group),
+                  child: Text(group.name),
+                ),
+          ],
+        ),
+      );
+      if (!mounted || destination == null) return;
+      await repository.moveReviewHighlights(
+        verseRef: verseRef,
+        fromGroup: groupId,
+        toGroup: destination.id,
+      );
+    }
+    if (mounted) await _performSearch();
+  }
+
+  Future<void> _undoBibleHighlightTrash() async {
+    final trash = _trashedBibleHighlight;
+    if (trash == null) return;
+    setState(() => _trashedBibleHighlight = null);
+    await HighlightsRepository().setReviewHighlightsTrash(
+      verseRef: trash.verseRef,
+      groupId: trash.groupId,
+      stamp: trash.stamp,
+      restore: true,
+    );
+    if (mounted) await _performSearch();
   }
 
   Future<PassageSearchResponse> _performHighlightLookup({
@@ -355,7 +470,7 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
   ) async {
     if (!await ensureLibraryItemOpenable(context, result.item)) return;
     if (!mounted) return;
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final navigator = Navigator.of(context);
     navigator.pop();
     final session = LibraryCatalogSearchSession(
       query: searchQuery,
@@ -380,6 +495,7 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
               highlightTerms: extractLibrarySearchHighlightTerms(searchQuery),
               searchSession: session,
               onReturnToBible: widget.onReturnToBible,
+              embeddedInJournal: widget.embeddedInJournal,
             ),
           ),
         );
@@ -719,68 +835,55 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
                 ),
                 child: Column(
                   children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        topFieldPadding,
-                        horizontalPadding,
-                        fieldSpacing,
-                      ),
-                      child: _lookupByHighlight
-                          ? ViewerSearchHighlightFilterField(
-                              selectedGroup: selectedHighlightGroup,
-                              groups: _highlightGroups,
-                              compact: true,
-                              onChanged: (value) {
-                                setState(() {
-                                  _selectedHighlightGroupId = value;
-                                  _results = const [];
-                                  _hasSearched = false;
-                                  _isBroadSearch = false;
-                                  _totalResultsCount = 0;
-                                });
-                                if (value != null) {
-                                  _performSearch();
-                                }
-                              },
-                            )
-                          : TextField(
-                              controller: _controller,
-                              focusNode: _focusNode,
-                              textInputAction: TextInputAction.search,
-                              onSubmitted: (_) => _performSearch(),
-                              decoration: InputDecoration(
-                                labelText: isCompact
-                                    ? 'Search phrase'
-                                    : 'Search for a phrase (e.g., "in the beginning")',
-                                hintText: 'Use * as a wildcard',
-                                border: const OutlineInputBorder(),
-                                suffixIcon: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (_controller.text.isNotEmpty)
-                                      IconButton(
-                                        icon: const Icon(Icons.clear),
-                                        onPressed: () {
-                                          _controller.clear();
-                                          setState(() {
-                                            _results = const [];
-                                            _hasSearched = false;
-                                            _isBroadSearch = false;
-                                            _totalResultsCount = 0;
-                                            _activeSearchTerm = null;
-                                          });
-                                        },
-                                      ),
-                                    IconButton(
-                                      icon: const Icon(Icons.search),
-                                      onPressed: _performSearch,
-                                    ),
-                                  ],
+                    if (!_lookupByHighlight)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPadding,
+                          topFieldPadding,
+                          horizontalPadding,
+                          fieldSpacing,
+                        ),
+                        child: DictationTextField(
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          active: isBibleMode,
+                          dictationLabel: 'Dictate Bible search',
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: (_) => _performSearch(),
+                          decoration: InputDecoration(
+                            labelText: isCompact
+                                ? 'Search phrase'
+                                : 'Search for a phrase (e.g., "in the beginning")',
+                            hintText: 'Use * as a wildcard',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_controller.text.isNotEmpty)
+                                  IconButton(
+                                    tooltip: 'Clear Bible search',
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: () {
+                                      _controller.clear();
+                                      setState(() {
+                                        _results = const [];
+                                        _hasSearched = false;
+                                        _isBroadSearch = false;
+                                        _totalResultsCount = 0;
+                                        _activeSearchTerm = null;
+                                      });
+                                    },
+                                  ),
+                                IconButton(
+                                  tooltip: 'Search Bible',
+                                  icon: const Icon(Icons.search),
+                                  onPressed: _performSearch,
                                 ),
-                              ),
+                              ],
                             ),
-                    ),
+                          ),
+                        ),
+                      ),
                     Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: horizontalPadding,
@@ -994,6 +1097,37 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
                           style: bodyStyle,
                         ),
                       ),
+                    if (_results.length > 1 && !_isLoading)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: 'Previous Bible search hit',
+                            onPressed: (_bibleSearchResultsScrollIndex ?? 0) > 0
+                                ? () => _stepBibleResult(-1)
+                                : null,
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Text(
+                            '${(_bibleSearchResultsScrollIndex ?? 0) + 1} / $_totalResultsCount',
+                            style: bodyStyle,
+                          ),
+                          IconButton(
+                            tooltip: 'Next Bible search hit',
+                            onPressed:
+                                (_bibleSearchResultsScrollIndex ?? 0) <
+                                    _results.length - 1
+                                ? () => _stepBibleResult(1)
+                                : null,
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      ),
+                    if (_lookupByHighlight && _trashedBibleHighlight != null)
+                      TextButton(
+                        onPressed: _undoBibleHighlightTrash,
+                        child: const Text('Undo highlight trash'),
+                      ),
                     ViewerSearchResultsPanel(
                       results: _results,
                       isLoading: _isLoading,
@@ -1005,10 +1139,7 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
                       highlightTerms: highlightTerms,
                       currentTag: _currentDefaultTag,
                       isCurrentTagLoading: _loadingCurrentDefaultTag,
-                      selectedIndex:
-                          _rememberedBibleSearchSession?.hasCurrentIndex == true
-                          ? _rememberedBibleSearchSession!.currentIndex
-                          : null,
+                      selectedIndex: _bibleSearchResultsScrollIndex,
                       scrollToIndex: _bibleSearchResultsScrollIndex,
                       scrollRequestToken: _bibleSearchResultsScrollToken,
                       onLoadMore: () => _performSearch(append: true),
@@ -1046,19 +1177,57 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
                           ),
                         );
                       },
-                      onQuickApplyResult: _quickApplyBibleSearchResult,
+                      onQuickApplyResult: _lookupByHighlight
+                          ? null
+                          : _quickApplyBibleSearchResult,
+                      resultActions: !_lookupByHighlight
+                          ? null
+                          : (result) => Wrap(
+                              spacing: 8,
+                              children: [
+                                IconButton(
+                                  onPressed: _highlightGroups.length < 2
+                                      ? null
+                                      : () => _manageBibleHighlight(
+                                          result,
+                                          trash: false,
+                                        ),
+                                  tooltip: 'Move to Group',
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                IconButton(
+                                  onPressed: () => _manageBibleHighlight(
+                                    result,
+                                    trash: true,
+                                  ),
+                                  tooltip: 'Move to Trash',
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            ),
                     ),
                   ],
                 ),
               );
 
-              final libraryBody = LibraryFontScaleScope(
-                scale: widget.fontScale,
-                child: LibraryCatalogSearchPanel(
-                  onSelectItem: _openLibraryItem,
-                  onQuickApplyItem: _quickApplyLibrarySearchResult,
-                ),
-              );
+              final libraryBody = _lookupByHighlight
+                  ? switch (selectedHighlightGroup) {
+                      final group? when !isBibleMode =>
+                        ElibraryHighlightResults(
+                          key: ValueKey(group.id),
+                          group: group,
+                          groups: _highlightGroups,
+                        ),
+                      _ => const SizedBox.shrink(),
+                    }
+                  : LibraryFontScaleScope(
+                      scale: widget.fontScale,
+                      child: LibraryCatalogSearchPanel(
+                        active: !isBibleMode,
+                        onSelectItem: _openLibraryItem,
+                        onQuickApplyItem: _quickApplyLibrarySearchResult,
+                      ),
+                    );
 
               return Column(
                 children: [
@@ -1079,7 +1248,17 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
                             child: Text('Search', style: titleStyle),
                           ),
                         ),
-                        const SizedBox(width: 48),
+                        if (_lookupByHighlight)
+                          const SizedBox(width: 48)
+                        else
+                          TextButton(
+                            onPressed: () => showSuperSearchDialog(
+                              context,
+                              initialQuery: _controller.text,
+                              embeddedInJournal: widget.embeddedInJournal,
+                            ),
+                            child: const Text('Super Search'),
+                          ),
                       ],
                     ),
                   ),
@@ -1127,6 +1306,21 @@ class _ViewerSearchDialogState extends State<ViewerSearchDialog> {
                       ],
                     ),
                   ),
+                  if (_lookupByHighlight)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        topFieldPadding,
+                        horizontalPadding,
+                        fieldSpacing,
+                      ),
+                      child: ViewerSearchHighlightFilterField(
+                        selectedGroup: selectedHighlightGroup,
+                        groups: _highlightGroups,
+                        compact: true,
+                        onChanged: _selectHighlightGroup,
+                      ),
+                    ),
                   Expanded(
                     child: IndexedStack(
                       index: isBibleMode ? 0 : 1,

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -14,7 +13,9 @@ import '../../library/data/library_document_repository.dart';
 import '../../library/data/pioneer_cover_assignment_service.dart';
 import '../../reader/data/commentary_research_library_service.dart';
 import 'elibrary_folder_policy.dart';
+import 'installed_library_editions.dart';
 import 'epub_download_validator.dart';
+import 'pioneer_archive_org_download_source.dart';
 
 /// Per-title Pioneer EPUB downloader — the replacement for the retired
 /// all-in-one `pioneer.zip` install. Rather than fetching one third-party
@@ -42,14 +43,13 @@ class PioneerArchiveOrgInstallService {
 
   static const String manifestAssetKey =
       'tool/pioneer_epub_download_manifest.json';
-  static const _allowedHosts = <String>{'archive.org'};
 
   final HttpClient Function() _clientFactory;
   final Future<Database> Function() _databaseOpener;
   bool _cancelled = false;
 
   static bool isTrustedDownloadUri(Uri uri) =>
-      uri.scheme == 'https' && _allowedHosts.contains(uri.host.toLowerCase());
+      PioneerArchiveOrgDownloadSource.isTrustedDownloadUri(uri);
 
   void cancel() => _cancelled = true;
 
@@ -108,9 +108,12 @@ class PioneerArchiveOrgInstallService {
     await destinationDir.create(recursive: true);
 
     final db = await _databaseOpener();
+    final installedEditions = InstalledLibraryEditions(db);
+    final documents = LibraryDocumentRepository(db);
     final deviceId = await LocalSettingsStore.instance.ensureDeviceId();
-    final client = _clientFactory()..autoUncompress = true;
-    client.userAgent = 'StudyBible2 Pioneer Library Downloader';
+    final source = PioneerArchiveOrgDownloadSource(
+      clientFactory: _clientFactory,
+    );
 
     var installed = 0;
     var alreadyInLibrary = 0;
@@ -136,7 +139,11 @@ class PioneerArchiveOrgInstallService {
             author: author.author,
             canonicalCode: work.canonicalCode,
           );
-          if (await LibraryDocumentRepository(db).isComplete(libraryItemId)) {
+          if (await documents.isComplete(libraryItemId) ||
+              await installedEditions.hasCuratedPioneerEdition(
+                authorIdentifier: author.identifier,
+                editionCode: work.canonicalCode,
+              )) {
             alreadyInLibrary += 1;
             onProgress?.call(
               PioneerArchiveOrgInstallProgress(
@@ -149,17 +156,15 @@ class PioneerArchiveOrgInstallService {
             continue;
           }
 
-          final uri = Uri.parse(
-            'https://archive.org/download/${author.identifier}/'
-            '${Uri.encodeComponent(work.fileName)}',
+          final uri = PioneerArchiveOrgDownloadSource.uriFor(
+            identifier: author.identifier,
+            fileName: work.fileName,
           );
-          if (!isTrustedDownloadUri(uri)) {
-            failed += 1;
-            continue;
-          }
-
           try {
-            final bytes = await _download(client, uri);
+            final bytes = await source.download(
+              uri,
+              checkCancelled: _checkCancelled,
+            );
             if (bytes == null) {
               unavailable += 1;
               onProgress?.call(
@@ -245,7 +250,7 @@ class PioneerArchiveOrgInstallService {
         }
       }
     } finally {
-      client.close(force: true);
+      source.close();
     }
 
     return PioneerArchiveOrgInstallResult(
@@ -260,23 +265,8 @@ class PioneerArchiveOrgInstallService {
     return title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   }
 
-  Future<Uint8List?> _download(HttpClient client, Uri uri) async {
-    final request = await client.getUrl(uri);
-    request.followRedirects = true;
-    request.maxRedirects = 5;
-    final response = await request.close();
-    if (response.statusCode == HttpStatus.notFound) {
-      return null;
-    }
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException('HTTP ${response.statusCode} for $uri');
-    }
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in response) {
-      if (_cancelled) throw const PioneerArchiveOrgInstallCancelled();
-      builder.add(chunk);
-    }
-    return builder.takeBytes();
+  void _checkCancelled() {
+    if (_cancelled) throw const PioneerArchiveOrgInstallCancelled();
   }
 
   static String canonicalLibraryItemId({
@@ -419,7 +409,7 @@ class PioneerArchiveOrgInstallService {
           ...payload,
           'relative_path': finalRelativePath,
           'updated_at': DateTime.now().toUtc().toIso8601String(),
-          if (coverPath != null) 'cover_path': coverPath,
+          'cover_path': ?coverPath,
         },
         where: 'id = ?',
         whereArgs: <Object?>[libraryItemId],

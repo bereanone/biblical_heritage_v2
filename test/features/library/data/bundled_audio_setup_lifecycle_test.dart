@@ -4,7 +4,7 @@ import 'package:studybible2/features/library/data/bundled_audio_setup.dart';
 import 'package:studybible2/features/library/data/optional_book_companions.dart';
 
 Map<String, dynamic> fixture({int coreCount = 6}) => {
-  'packages': [
+  'packages': <Map<String, dynamic>>[
     for (var i = 0; i < coreCount; i++)
       {
         'id': 'core$i',
@@ -22,6 +22,36 @@ Map<String, dynamic> fixture({int coreCount = 6}) => {
   ],
 };
 void main() {
+  test('shelf recordings replace only the pinned older package', () {
+    const base = [
+      {'id': 'older', 'sha256': 'previous'},
+      {'id': 'other', 'sha256': 'unchanged'},
+    ];
+    const replacement = {
+      'id': 'older',
+      'sha256': 'latest',
+      'replaces_sha256': 'previous',
+    };
+    final merged = BundledAudioSetup.mergeShelfPackages(base, [replacement]);
+    expect(merged, [
+      {...replacement, 'provision_with_shelf': true},
+      base.last,
+    ]);
+    expect(
+      () => BundledAudioSetup.mergeShelfPackages(base, [
+        {...replacement, 'replaces_sha256': 'wrong revision'},
+      ]),
+      throwsFormatException,
+    );
+    expect(
+      () => BundledAudioSetup.mergeShelfPackages(base, [
+        replacement,
+        replacement,
+      ]),
+      throwsFormatException,
+    );
+  });
+
   test(
     'direct reader waits for its optional package when core setup is already running',
     () async {
@@ -40,7 +70,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       var ready = false;
       final book = setup
-          .ensureForSource(OptionalBookCompanions.worSource)
+          .ensureForSource(OptionalBookCompanions.worSource, download: true)
           .then((_) => ready = true);
       coreGate.complete();
       await core;
@@ -134,27 +164,34 @@ void main() {
       expect(setup.complete, isTrue);
     },
   );
-  test(
-    'new matching optional source installs only new package and stays ready',
-    () async {
-      final installed = <String>[];
-      final setup = BundledAudioSetup.forTesting(
-        loadManifest: () async => fixture(),
-        install: (p) async {
-          installed.add(p['id'] as String);
-        },
-      );
-      addTearDown(setup.dispose);
-      await setup.ensure(sourceHashes: {});
-      await setup.ensure(sourceHashes: {OptionalBookCompanions.worSource});
-      expect(installed.length, 7);
-      expect(installed.last, 'optional');
-      await setup.ensure(sourceHashes: {});
-      await setup.ensure(sourceHashes: {OptionalBookCompanions.worSource});
-      expect(installed.length, 7);
-      expect(setup.complete, isTrue);
-    },
-  );
+  test('matching a book offers its remote recording until requested', () async {
+    final installed = <String>[];
+    final setup = BundledAudioSetup.forTesting(
+      loadManifest: () async => fixture(),
+      install: (p) async {
+        installed.add(p['id'] as String);
+      },
+    );
+    addTearDown(setup.dispose);
+    await setup.ensure(sourceHashes: {});
+    await setup.ensure(sourceHashes: {OptionalBookCompanions.worSource});
+    expect(installed.length, 6);
+    expect(
+      await setup.hasDownloadForSource(OptionalBookCompanions.worSource),
+      isTrue,
+    );
+    expect(await setup.hasDownloadForSource('another-edition'), isFalse);
+    await setup.ensureForSource(
+      OptionalBookCompanions.worSource,
+      download: true,
+    );
+    expect(installed.length, 7);
+    expect(installed.last, 'optional');
+    await setup.ensure(sourceHashes: {});
+    await setup.ensure(sourceHashes: {OptionalBookCompanions.worSource});
+    expect(installed.length, 7);
+    expect(setup.complete, isTrue);
+  });
   test('corrected BRHC selects only the matching recorded edition', () async {
     final installed = <String>[];
     final setup = BundledAudioSetup.forTesting(
@@ -177,6 +214,38 @@ void main() {
     await setup.ensure(sourceHashes: {});
     expect(installed.length, 7);
   });
+  test(
+    'a new shelf edition auto-installs on first open and reuses verified updates',
+    () async {
+      const source =
+          '442946e3f2aa381c65277a80a50af8682a51468629258881b0f84ca1de91c114';
+      for (final alreadyInstalled in [false, true]) {
+        final selections = <String>[];
+        final setup = BundledAudioSetup.forTesting(
+          loadManifest: () async => fixture(coreCount: 1)
+            ..['packages'].add({
+              'id': 'local-pp',
+              'title': 'Patriarchs and Prophets',
+              'sha256': 'new',
+              'requires_source_sha256': source,
+              'delivery': 'assets',
+              'provision_with_shelf': true,
+            }),
+          verifyInstalled: (package) async =>
+              alreadyInstalled && package['id'] == 'local-pp',
+          install: (package) async {
+            selections.add(package['id'] as String);
+            if (package['id'] == 'core0')
+              throw StateError('Legacy server unavailable');
+          },
+        );
+        await setup.ensure();
+        expect(selections, [if (!alreadyInstalled) 'local-pp', 'core0']);
+        setup.dispose();
+      }
+    },
+  );
+
   test('retry retains already verified packages after interruption', () async {
     final installed = <String>[];
     var fail = true;
@@ -191,11 +260,11 @@ void main() {
     addTearDown(setup.dispose);
     await setup.ensure(sourceHashes: {});
     expect(setup.error, isNotNull);
-    expect(installed, ['core0', 'core1']);
+    expect(installed, ['core0', 'core1', 'core3', 'core4', 'core5']);
     fail = false;
     await setup.ensure(sourceHashes: {});
     expect(setup.error, isNull);
     expect(setup.complete, isTrue);
-    expect(installed.length, 6);
+    expect(installed, ['core0', 'core1', 'core3', 'core4', 'core5', 'core2']);
   });
 }

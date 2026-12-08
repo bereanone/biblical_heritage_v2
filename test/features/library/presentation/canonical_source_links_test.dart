@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,18 +56,15 @@ void main() {
         });
         final source = File(p.join(dir.path, 'book.html'));
         await source.writeAsString(
-          '<h2>Index</h2><p id="index-entry">See page <a href="#Page421">421</a>.</p>' +
-              List.generate(
+          '<h2>Index</h2><p id="index-entry">See page <a href="#Page421">421</a>.</p>${List.generate(
                 80,
                 (i) =>
                     '<p>Intervening paragraph $i with enough words to fill the reading view.</p>',
-              ).join() +
-              '<p id="target" data-refcode="TEST 421.1">The <span id="Page421"></span>destination paragraph is here.</p>' +
-              List.generate(
+              ).join()}<p id="target" data-refcode="TEST 421.1">The <span id="Page421"></span>destination paragraph is here.</p>${List.generate(
                 20,
                 (i) =>
                     '<p>Following paragraph $i provides room below the destination.</p>',
-              ).join(),
+              ).join()}',
         );
         await const LibraryDocumentCanonicalizer().canonicalize(
           db: db,
@@ -154,7 +150,26 @@ void main() {
         editable.renderEditable.localToGlobal(boxes.first.toRect().center),
       );
       await settle();
-      expect(find.text('The destination paragraph is here.'), findsOneWidget);
+      Finder selectableParagraph(String text) => find.byWidgetPredicate(
+        (widget) =>
+            widget is SelectableText && widget.textSpan?.toPlainText() == text,
+      );
+      final destination = selectableParagraph(
+        'The destination paragraph is here.',
+      );
+      expect(destination, findsOneWidget);
+      expect(
+        tester.widget<SelectableText>(destination).style?.fontWeight,
+        FontWeight.w700,
+      );
+      final nextParagraph = selectableParagraph(
+        'Following paragraph 0 provides room below the destination.',
+      );
+      expect(nextParagraph, findsOneWidget);
+      expect(
+        tester.widget<SelectableText>(nextParagraph).style?.fontWeight,
+        FontWeight.w400,
+      );
       final saved = (await tester.runAsync(
         () async => (await setup.db.query(
           'library_items',

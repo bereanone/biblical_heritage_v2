@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'dart:ui' as ui;
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -56,18 +55,15 @@ void main() {
         });
         final source = File(p.join(dir.path, 'book.html'));
         await source.writeAsString(
-          '<h2>Illustrations</h2><p id="index-entry"><a href="#plate">Daniel in the lions den — DAR 109</a></p>' +
-              List.generate(
+          '<h2>Illustrations</h2><p id="index-entry"><a href="#plate">Daniel in the lions den — DAR 109</a></p>${List.generate(
                 80,
                 (i) =>
                     '<p>Intervening paragraph $i with enough words to fill the reading view.</p>',
-              ).join() +
-              '<img id="plate" src="plate.png" alt="Daniel in the lions den" data-image-rotation="270"/>' +
-              List.generate(
+              ).join()}<img id="plate" src="plate.png" alt="Daniel in the lions den" data-image-rotation="270"/>${List.generate(
                 20,
                 (i) =>
                     '<p>Following paragraph $i provides room below the destination.</p>',
-              ).join(),
+              ).join()}',
         );
         final recorder = ui.PictureRecorder();
         Canvas(recorder).drawRect(

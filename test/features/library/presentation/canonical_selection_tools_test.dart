@@ -110,6 +110,108 @@ void main() {
     },
   );
 
+  testWidgets(
+    'eLibrary Define closes after copying the full entry and original citation',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      String? copiedText;
+      var failCopy = true;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (failCopy) throw PlatformException(code: 'clipboard_unavailable');
+          copiedText = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showLibrarySelectionRangeActionsSheet(
+                  context,
+                  payload: const LibrarySelectionRangeActionsPayload(
+                    referenceLabel: 'eLibrary · Book selection',
+                    previewText: "person's",
+                    enableClearMarkup: false,
+                  ),
+                  fontScale: 1,
+                ),
+                child: const Text('Open book selection'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open book selection'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Define'));
+      await tester.tap(find.text('Define'));
+
+      final wording = find.textContaining(
+        'An individual human being',
+        findRichText: true,
+      );
+      await tester.runAsync(() async {
+        for (var attempt = 0; attempt < 50; attempt++) {
+          await tester.pump(const Duration(milliseconds: 20));
+          if (wording.evaluate().isNotEmpty) break;
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Webster’s 1828'), findsOneWidget);
+      expect(wording, findsOneWidget);
+      expect(find.text('person'), findsOneWidget);
+      expect(find.text('Source and license'), findsNothing);
+      expect(find.textContaining('Digital transcription by'), findsNothing);
+      expect(
+        Theme.of(tester.element(find.byType(AlertDialog))).brightness,
+        Brightness.dark,
+      );
+      final copyButton = find.widgetWithText(
+        OutlinedButton,
+        'Copy With Citation',
+      );
+      expect(copyButton.hitTestable(), findsOneWidget);
+      final definition = tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .firstWhere((text) => text.data?.startsWith('PERSON, noun') ?? false)
+          .data;
+      await tester.tap(copyButton);
+      await tester.pumpAndSettle();
+      final retryButton = find.widgetWithText(
+        OutlinedButton,
+        'Copy failed. Retry',
+      );
+      expect(retryButton, findsOneWidget);
+      expect(find.text('Entry copied'), findsNothing);
+
+      failCopy = false;
+      await tester.tap(retryButton);
+      await tester.pumpAndSettle();
+      expect(
+        copiedText,
+        'person\n\n$definition\n\n'
+        '— Noah Webster, An American Dictionary of the English Language '
+        '(1828), “person.”',
+      );
+      expect(find.text('Entry copied'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Open book selection'), findsOneWidget);
+      expect(find.text('Range Actions'), findsNothing);
+    },
+  );
+
   test(
     'tag stores exact excerpt, citation and authored source; duplicate is skipped',
     () async {

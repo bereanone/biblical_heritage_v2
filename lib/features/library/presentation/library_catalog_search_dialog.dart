@@ -9,6 +9,7 @@ import 'library_catalog_search_panel.dart';
 import 'library_font_scale.dart';
 import 'library_item_open_guard.dart';
 import '../../reader/presentation/tag_quick_apply_helper.dart';
+import '../../search/super_search_dialog.dart';
 
 double _libraryCatalogSearchDialogWidthFor(double screenWidth) {
   if (screenWidth < 700) {
@@ -21,23 +22,32 @@ Future<void> showLibraryCatalogSearchDialog(
   BuildContext context, {
   required double fontScale,
   VoidCallback? onReturnToBible,
+  bool embeddedInJournal = false,
 }) {
   return showDialog<void>(
     context: context,
+    useRootNavigator: !embeddedInJournal,
     barrierDismissible: true,
     barrierLabel: 'eLibrary Search',
     barrierColor: Colors.black54,
     builder: (context) => LibraryFontScaleScope(
       scale: fontScale,
-      child: _LibraryCatalogSearchDialog(onReturnToBible: onReturnToBible),
+      child: _LibraryCatalogSearchDialog(
+        onReturnToBible: onReturnToBible,
+        embeddedInJournal: embeddedInJournal,
+      ),
     ),
   );
 }
 
 class _LibraryCatalogSearchDialog extends StatelessWidget {
-  const _LibraryCatalogSearchDialog({this.onReturnToBible});
+  const _LibraryCatalogSearchDialog({
+    this.onReturnToBible,
+    required this.embeddedInJournal,
+  });
 
   final VoidCallback? onReturnToBible;
+  final bool embeddedInJournal;
 
   Future<void> _openItem(
     BuildContext context,
@@ -47,7 +57,7 @@ class _LibraryCatalogSearchDialog extends StatelessWidget {
     String searchQuery,
     String collectionFilter,
   ) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
+    final navigator = Navigator.of(context);
     final resolvedItem =
         await LibraryCatalogService.instance.loadItemById(result.item.id) ??
         result.item;
@@ -84,6 +94,7 @@ class _LibraryCatalogSearchDialog extends StatelessWidget {
               highlightTerms: extractLibrarySearchHighlightTerms(searchQuery),
               searchSession: session,
               onReturnToBible: onReturnToBible,
+              embeddedInJournal: embeddedInJournal,
             ),
           ),
         );
@@ -200,7 +211,13 @@ class _LibraryCatalogSearchDialog extends StatelessWidget {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    const SizedBox(width: 48),
+                    TextButton(
+                      onPressed: () => showSuperSearchDialog(
+                        context,
+                        embeddedInJournal: embeddedInJournal,
+                      ),
+                      child: const Text('Super Search'),
+                    ),
                   ],
                 ),
               ),

@@ -3,7 +3,7 @@
 Build from completed HEAD plus the explicitly reviewed Android repair files.
 Usage: python3 tool/prepare_android_tester.py /absolute/new/staging-directory
 Then in that directory:
-ORG_GRADLE_PROJECT_testBedDebugSigning=true flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number 87
+ORG_GRADLE_PROJECT_testBedDebugSigning=true flutter build apk --release --split-per-abi --target-platform android-arm64
 All recorded Bible chapters remain bundled for complete offline functionality.
 """
 import io
@@ -15,6 +15,13 @@ from pathlib import Path
 import shutil
 
 REPAIRS = (
+    'pubspec.yaml',
+    'lib/core/app_info/app_version_info.dart',
+    'lib/core/bootstrap/bootstrap_gate.dart',
+    'lib/core/bootstrap/publisher_content.dart',
+    'lib/core/bootstrap/installed_recording_reuse.dart',
+    'android/app/src/main/kotlin/com/deanbowen/bibleappmac/OfflineLibraryPack.kt',
+    'test/core/bootstrap/publisher_archive_test.dart',
     'lib/features/library/data/library_source_type.dart',
     'lib/features/library/data/library_document_canonicalizer.dart',
     'lib/features/library/data/user_epub_import_service.dart',

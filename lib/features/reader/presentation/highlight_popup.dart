@@ -4,6 +4,8 @@ import '../../../core/theme/app_settings_service.dart';
 import '../data/highlight_groups_repository.dart';
 import '../data/highlights_repository.dart';
 import 'markup_settings_screen.dart';
+import 'reader_search_mode_picker.dart';
+import 'viewer_search_dialog.dart';
 
 Future<bool?> showHighlightPopup(
   BuildContext context, {
@@ -11,30 +13,68 @@ Future<bool?> showHighlightPopup(
   List<TokenHighlightSelection> tokenSelections =
       const <TokenHighlightSelection>[],
 }) {
-  return showDialog<bool>(
-    context: context,
-    builder: (_) =>
-        _HighlightPopup(verseRefs: verseRefs, tokenSelections: tokenSelections),
+  final repository = HighlightsRepository();
+  return showHighlightGroupPopup(
+    context,
+    referenceLabel: switch (verseRefs.length) {
+      0 => 'Selected Bible text',
+      1 => verseRefs.first,
+      _ => '${verseRefs.first} - ${verseRefs.last}',
+    },
+    onApply: (group) => tokenSelections.isNotEmpty
+        ? repository.applyHighlightToTokenRanges(
+            groupId: group.id,
+            selections: tokenSelections,
+          )
+        : repository.applyHighlightToVerseRefs(
+            groupId: group.id,
+            verseRefs: verseRefs,
+          ),
+    onRemove: () => tokenSelections.isNotEmpty
+        ? repository.removeHighlightRanges(tokenSelections)
+        : repository.removeHighlightsForVerseRefs(verseRefs),
   );
 }
 
+Future<bool?> showHighlightGroupPopup(
+  BuildContext context, {
+  required String referenceLabel,
+  required Future<void> Function(HighlightGroupRecord) onApply,
+  Future<void> Function()? onRemove,
+  ReaderSearchMode initialReviewMode = ReaderSearchMode.bible,
+}) => showDialog<bool>(
+  context: context,
+  builder: (_) => _HighlightPopup(
+    referenceLabel: referenceLabel,
+    onApply: onApply,
+    onRemove: onRemove,
+    initialReviewMode: initialReviewMode,
+  ),
+);
+
 class _HighlightPopup extends StatefulWidget {
   const _HighlightPopup({
-    required this.verseRefs,
-    required this.tokenSelections,
+    required this.referenceLabel,
+    required this.onApply,
+    this.onRemove,
+    required this.initialReviewMode,
   });
 
-  final List<String> verseRefs;
-  final List<TokenHighlightSelection> tokenSelections;
+  final String referenceLabel;
+  final Future<void> Function(HighlightGroupRecord) onApply;
+  final Future<void> Function()? onRemove;
+  final ReaderSearchMode initialReviewMode;
 
   @override
   State<_HighlightPopup> createState() => _HighlightPopupState();
 }
 
 class _HighlightPopupState extends State<_HighlightPopup> {
-  final HighlightsRepository _repository = HighlightsRepository();
+  final HighlightGroupsRepository _repository = HighlightGroupsRepository();
 
   bool _loading = true;
+  bool _saving = false;
+  int _groupLoadRevision = 0;
   List<HighlightGroupRecord> _groups = const <HighlightGroupRecord>[];
   int? _selectedGroupId;
 
@@ -51,6 +91,7 @@ class _HighlightPopupState extends State<_HighlightPopup> {
     if (!mounted) return;
     setState(() {
       _groups = groups;
+      _groupLoadRevision++;
       _selectedGroupId =
           groups.where((group) => group.id == defaultId).firstOrNull?.id ??
           groups.firstOrNull?.id;
@@ -59,39 +100,53 @@ class _HighlightPopupState extends State<_HighlightPopup> {
   }
 
   Future<void> _apply() async {
-    final groupId = _selectedGroupId;
-    if (groupId == null) return;
-    if (widget.tokenSelections.isNotEmpty) {
-      await _repository.applyHighlightToTokenRanges(
-        groupId: groupId,
-        selections: widget.tokenSelections,
-      );
-    } else {
-      await _repository.applyHighlightToVerseRefs(
-        groupId: groupId,
-        verseRefs: widget.verseRefs,
-      );
-    }
-    await AppSettingsService.instance.saveDefaultHighlightGroupId(groupId);
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
+    final group = _groups
+        .where((group) => group.id == _selectedGroupId)
+        .firstOrNull;
+    if (group == null) return;
+    await _save(() async {
+      await widget.onApply(group);
+      await AppSettingsService.instance.saveDefaultHighlightGroupId(group.id);
+    });
   }
 
-  Future<void> _remove() async {
-    if (widget.tokenSelections.isNotEmpty) {
-      await _repository.removeHighlightRanges(widget.tokenSelections);
-    } else {
-      await _repository.removeHighlightsForVerseRefs(widget.verseRefs);
+  Future<void> _save(Future<void> Function() action) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await action();
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      debugPrint('Highlight change failed: $error');
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save the highlight change.')),
+        );
+      }
     }
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _browse() async {
+    final groupId = _selectedGroupId;
+    if (groupId == null) return;
+    await showViewerSearchDialog(
+      context,
+      fontScale: 1,
+      initialMode: widget.initialReviewMode,
+      initialHighlightGroupId: groupId,
+      startInHighlightMode: true,
+    );
   }
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const MarkupSettingsScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            MarkupSettingsScreen(initialReviewMode: widget.initialReviewMode),
+      ),
     );
-    await _load();
+    if (mounted) await _load();
   }
 
   @override
@@ -108,9 +163,7 @@ class _HighlightPopupState extends State<_HighlightPopup> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  widget.verseRefs.length == 1
-                      ? widget.verseRefs.first
-                      : '${widget.verseRefs.first} - ${widget.verseRefs.last}',
+                  widget.referenceLabel,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 12),
@@ -118,12 +171,14 @@ class _HighlightPopupState extends State<_HighlightPopup> {
                   const Text('No highlight groups defined yet.'),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed: _openSettings,
+                    onPressed: _saving ? null : _openSettings,
                     child: const Text('Edit Groups'),
                   ),
                 ] else ...[
                   DropdownButtonFormField<int>(
+                    key: ValueKey(_groupLoadRevision),
                     initialValue: _selectedGroupId,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Highlight Group',
                       border: OutlineInputBorder(),
@@ -143,24 +198,31 @@ class _HighlightPopupState extends State<_HighlightPopup> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Text(group.name),
+                                Flexible(
+                                  child: Text(
+                                    group.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         )
                         .toList(growable: false),
-                    onChanged: (value) =>
-                        setState(() => _selectedGroupId = value),
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _selectedGroupId = value),
                   ),
                   const SizedBox(height: 10),
-                  Row(
+                  Wrap(
                     children: [
-                      TextButton(
-                        onPressed: _openSettings,
-                        child: const Text('Browse Group'),
+                      TextButton.icon(
+                        onPressed: _saving ? null : _browse,
+                        icon: const Icon(Icons.visibility_outlined),
+                        label: const Text('Browse Group'),
                       ),
                       TextButton(
-                        onPressed: _openSettings,
+                        onPressed: _saving ? null : _openSettings,
                         child: const Text('Edit Groups'),
                       ),
                     ],
@@ -170,15 +232,17 @@ class _HighlightPopupState extends State<_HighlightPopup> {
             ),
       actions: [
         TextButton(
-          onPressed: _groups.isEmpty ? null : _remove,
+          onPressed: _saving || widget.onRemove == null
+              ? null
+              : () => _save(widget.onRemove!),
           child: const Text('Remove'),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _groups.isEmpty || _selectedGroupId == null
+          onPressed: _saving || _groups.isEmpty || _selectedGroupId == null
               ? null
               : _apply,
           child: const Text('Apply'),

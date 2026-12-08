@@ -38,6 +38,12 @@ private struct WatchRemoteView: View {
     }
     .onAppear { updateDisplayActivity(); controlsFocused = !isLuminanceReduced }
     .onDisappear { remote.setForeground(false) }
+    .onChange(of: remote.mode) { _, _ in
+      choosingBook = false
+      choosingLibrary = false
+      pickerUnit = remote.draftLoopUnit
+      controlsFocused = !isLuminanceReduced
+    }
     .onChange(of: scenePhase) { _, _ in updateDisplayActivity() }
     .onChange(of: isLuminanceReduced) { _, _ in updateDisplayActivity() }
   }

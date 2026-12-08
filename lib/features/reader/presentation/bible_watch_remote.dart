@@ -66,9 +66,11 @@ class BibleWatchRemote {
     required int loopTargetBook,
     required int loopTargetChapter,
     required int loopTargetVerse,
+    bool readerVisible = true,
   }) async {
     if (!supported || !_attached) return;
     final state = <String, Object?>{
+      'readerVisible': readerVisible,
       'book': book,
       'chapter': chapter,
       'verse': verse,

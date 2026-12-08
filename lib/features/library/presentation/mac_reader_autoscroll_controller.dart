@@ -198,6 +198,9 @@ class MacReaderAutoScrollController extends ChangeNotifier {
   bool get isScrolling => _enabled && _signedStep != 0;
   bool get hasFrameDriver => _ticker != null;
   bool get isPixelScrolling => isScrolling && !isNarrationMode;
+  bool get isSilentAutoscrollActive => isActive && !isNarrationMode;
+  bool get isNarrationPlaying =>
+      isScrolling && _audioEnabled && !_silentScrollSession;
 
   /// Pause audio without consuming the pointer sequence used to select text.
   void pauseNarrationForInteraction() {
@@ -268,6 +271,14 @@ class MacReaderAutoScrollController extends ChangeNotifier {
     return ladder[(index + direction).clamp(0, ladder.length - 1)];
   }
 
+  /// Starts speech on an explicit playback action, even after silent scrolling.
+  void startNarration() {
+    if (_disposed || !_audioEnabled) return;
+    _silentScrollSession = false;
+    if (narrationControlsPacing) _disposeTicker();
+    setSignedStep(1);
+  }
+
   void setSignedStep(int value) {
     if (_disposed) return;
     final next = value.clamp(-_maximumStep, _maximumStep);
@@ -281,7 +292,7 @@ class MacReaderAutoScrollController extends ChangeNotifier {
     _signedStep = next;
     _consecutiveBlockedFrames = 0;
     if (next != 0 && !wasActive) _hasMovedSinceStart = false;
-    if (next != 0) _lastNonzeroStep = next;
+    if (next != 0 && !isNarrationMode) _lastNonzeroStep = next;
     if (next == 0) {
       _disposeTicker();
     } else {

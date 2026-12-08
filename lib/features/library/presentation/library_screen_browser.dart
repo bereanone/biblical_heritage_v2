@@ -6,6 +6,7 @@ class _LibraryPane extends StatelessWidget {
     required this.books,
     required this.selectedBookId,
     required this.view,
+    required this.coverSize,
     required this.onSelectBook,
     this.onLongPressBook,
     required this.isEmptyMessage,
@@ -14,6 +15,7 @@ class _LibraryPane extends StatelessWidget {
   final List<LibraryCatalogItem> books;
   final String? selectedBookId;
   final _LibraryView view;
+  final _LibraryCoverSize coverSize;
   final ValueChanged<LibraryCatalogItem> onSelectBook;
   final ValueChanged<LibraryCatalogItem>? onLongPressBook;
   final String isEmptyMessage;
@@ -35,25 +37,46 @@ class _LibraryPane extends StatelessWidget {
     }
 
     return switch (view) {
-      _LibraryView.shelf => GridView.builder(
-        key: const PageStorageKey('library-shelf'),
-        padding: const EdgeInsets.only(bottom: 12),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 170,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.73,
-        ),
-        itemCount: books.length,
-        itemBuilder: (context, index) {
-          final item = books[index];
-          return _BookCoverCard(
-            item: item,
-            selected: item.id == selectedBookId,
-            onTap: () => onSelectBook(item),
-            onLongPress: onLongPressBook == null
-                ? null
-                : () => onLongPressBook!(item),
+      _LibraryView.shelf => LayoutBuilder(
+        builder: (context, constraints) {
+          const spacing = 12.0;
+          int columns(_LibraryCoverSize size) => math.max(
+            1,
+            (constraints.maxWidth / (size.targetWidth + spacing)).ceil(),
+          );
+          final mediumColumns = columns(_LibraryCoverSize.medium);
+          final count = switch (coverSize) {
+            _LibraryCoverSize.small => math.max(
+              columns(coverSize),
+              mediumColumns + 1,
+            ),
+            _LibraryCoverSize.medium => mediumColumns,
+            _LibraryCoverSize.large => math.max(
+              1,
+              math.min(columns(coverSize), mediumColumns - 1),
+            ),
+          };
+          return GridView.builder(
+            key: const PageStorageKey('library-shelf'),
+            padding: const EdgeInsets.only(bottom: 12),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: count,
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,
+              childAspectRatio: 0.73,
+            ),
+            itemCount: books.length,
+            itemBuilder: (context, index) {
+              final item = books[index];
+              return _BookCoverCard(
+                item: item,
+                selected: item.id == selectedBookId,
+                onTap: () => onSelectBook(item),
+                onLongPress: onLongPressBook == null
+                    ? null
+                    : () => onLongPressBook!(item),
+              );
+            },
           );
         },
       ),
@@ -155,7 +178,8 @@ class _SearchField extends StatelessWidget {
       valueListenable: controller,
       builder: (context, value, _) {
         final hasText = value.text.isNotEmpty;
-        return TextField(
+        return DictationTextField(
+          dictationLabel: 'Dictate book search',
           controller: controller,
           focusNode: focusNode,
           onChanged: onChanged,
@@ -344,7 +368,7 @@ class _FileTypeFilterMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = switch (currentValue.trim().toLowerCase()) {
       'pdfs' => 'PDFs',
-      'all' => 'All',
+      'all' => 'File Type',
       _ => 'ePubs',
     };
     return _FilterMenuButton(
@@ -423,22 +447,91 @@ class _FilterMenuButton extends StatelessWidget {
   }
 }
 
+class _CoverSizeMenu extends StatelessWidget {
+  const _CoverSizeMenu({
+    required this.size,
+    required this.onSelected,
+    this.iconOnly = false,
+  });
+
+  final _LibraryCoverSize size;
+  final ValueChanged<_LibraryCoverSize> onSelected;
+  final bool iconOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icons.photo_size_select_large_outlined;
+    List<PopupMenuEntry<_LibraryCoverSize>> options(BuildContext context) => [
+      for (final option in _LibraryCoverSize.values)
+        CheckedPopupMenuItem(
+          value: option,
+          checked: option == size,
+          child: Text(option.label),
+        ),
+    ];
+
+    if (iconOnly) {
+      return PopupMenuButton<_LibraryCoverSize>(
+        tooltip: 'Cover size',
+        icon: const Icon(icon),
+        onSelected: onSelected,
+        itemBuilder: options,
+      );
+    }
+
+    final theme = Theme.of(context);
+    return PopupMenuButton<_LibraryCoverSize>(
+      tooltip: 'Cover size',
+      onSelected: onSelected,
+      itemBuilder: options,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: _librarySurfaceHighColor(theme),
+          border: Border.all(color: _libraryOutlineColor(theme)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Text(
+              size.label,
+              style: libraryControlTextStyle(
+                context,
+                theme.textTheme.labelLarge,
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SearchTextButton extends StatelessWidget {
-  const _SearchTextButton({required this.onPressed});
+  const _SearchTextButton({required this.onPressed, this.iconOnly = false});
 
   final VoidCallback onPressed;
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
+    final button = Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onPressed,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          padding: EdgeInsets.symmetric(horizontal: iconOnly ? 12 : 14),
           decoration: BoxDecoration(
             color: _librarySurfaceHighColor(theme),
             borderRadius: BorderRadius.circular(14),
@@ -454,21 +547,24 @@ class _SearchTextButton extends StatelessWidget {
                 size: 18,
                 color: theme.colorScheme.primary,
               ),
-              const SizedBox(width: 6),
-              Text(
-                'Search Text',
-                style: libraryControlTextStyle(
-                  context,
-                  theme.textTheme.labelLarge,
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.primary,
+              if (!iconOnly) ...[
+                const SizedBox(width: 6),
+                Text(
+                  'Search Text',
+                  style: libraryControlTextStyle(
+                    context,
+                    theme.textTheme.labelLarge,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
       ),
     );
+    return iconOnly ? Tooltip(message: 'Search Text', child: button) : button;
   }
 }
 

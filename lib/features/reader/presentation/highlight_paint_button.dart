@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/reader_toolbar_badge.dart';
+
 /// The same paintbrush identifies the action in the reader and color setup.
 class HighlightPaintButton extends StatelessWidget {
   const HighlightPaintButton({
     super.key,
     required this.onPressed,
     this.compact = false,
+    this.roundedToolbar = false,
   });
 
   final VoidCallback? onPressed;
   final bool compact;
+  final bool roundedToolbar;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +24,9 @@ class HighlightPaintButton extends StatelessWidget {
         label: const Text('Apply Highlight'),
       );
     }
+    final outline = roundedToolbar
+        ? ReaderToolbarBadge.outline(context, enabled: onPressed != null)
+        : null;
     return Tooltip(
       message: onPressed == null
           ? 'Select text first, then use the paintbrush to apply highlighting'
@@ -30,7 +37,12 @@ class HighlightPaintButton extends StatelessWidget {
           minimumSize: const Size(48, 44),
           maximumSize: const Size(48, 44),
           padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape:
+              outline ??
+              const RoundedRectangleBorder(
+                borderRadius: ReaderToolbarBadge.radius,
+              ),
+          side: outline?.side,
         ),
         child: const FittedBox(
           fit: BoxFit.scaleDown,

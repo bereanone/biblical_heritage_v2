@@ -12,10 +12,11 @@ Future<bool?> showHashTagDetailPopup(
   required double fontScale,
   Future<void> Function(int blockId)? onSelectBlockId,
   Future<void> Function(String tag)? onSelectTag,
+  Future<void> Function(String html)? onInsertIntoJournal,
+  String? returnLabel,
 }) {
-  final navigator = Navigator.of(context, rootNavigator: true);
   return showDialog<bool>(
-    context: navigator.context,
+    context: context,
     useRootNavigator: true,
     barrierDismissible: true,
     barrierColor: Colors.black.withValues(alpha: 0.25),
@@ -43,6 +44,8 @@ Future<bool?> showHashTagDetailPopup(
             fontScale: fontScale,
             onSelectBlockId: onSelectBlockId,
             onSelectTag: onSelectTag,
+            onInsertIntoJournal: onInsertIntoJournal,
+            returnLabel: returnLabel,
           ),
         ),
       );

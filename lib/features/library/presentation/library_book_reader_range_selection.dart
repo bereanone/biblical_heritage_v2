@@ -278,8 +278,12 @@ List<InlineSpan> linkLibraryReaderSpans(
   final nodes = <Map<String, Object?>>[
     for (final span in spans)
       if (span is TextSpan && span.children == null)
-        {'type': 'text', 'text': span.text ?? '', 'span': span,
-          if (span.recognizer != null) 'link': 'existing'}
+        {
+          'type': 'text',
+          'text': span.text ?? '',
+          'span': span,
+          if (span.recognizer != null) 'link': 'existing',
+        }
       else
         {'type': 'boundary', 'span': span},
   ];
@@ -289,13 +293,19 @@ List<InlineSpan> linkLibraryReaderSpans(
     if (original is! TextSpan || href == 'existing' || node['type'] != 'text') {
       return original;
     }
-    if (href == null) return TextSpan(text: node['text'] as String, style: original.style);
-    return TextSpan(text: node['text'] as String,
-      style: original.style?.copyWith(decoration: TextDecoration.combine([
-        if (original.style?.decoration != null) original.style!.decoration!,
-        TextDecoration.underline,
-      ])),
-      recognizer: recognizer(href), mouseCursor: SystemMouseCursors.click);
+    if (href == null)
+      return TextSpan(text: node['text'] as String, style: original.style);
+    return TextSpan(
+      text: node['text'] as String,
+      style: original.style?.copyWith(
+        decoration: TextDecoration.combine([
+          if (original.style?.decoration != null) original.style!.decoration!,
+          TextDecoration.underline,
+        ]),
+      ),
+      recognizer: recognizer(href),
+      mouseCursor: SystemMouseCursors.click,
+    );
   }).toList();
 }
 
@@ -307,6 +317,7 @@ int? hitTestLibraryInteractiveEpubTokenIndex({
   required Offset localPosition,
   required TextDirection textDirection,
   required TextAlign textAlign,
+  String displayPrefix = '',
   String? highlightQuery,
   List<String> highlightTerms = const [],
 }) {
@@ -319,6 +330,8 @@ int? hitTestLibraryInteractiveEpubTokenIndex({
   );
   final flattenedRuns = _flattenInlineTextRuns(baseSpans, baseStyle);
   final spans = <InlineSpan>[
+    if (displayPrefix.isNotEmpty)
+      TextSpan(text: displayPrefix, style: baseStyle),
     for (final run in flattenedRuns) TextSpan(text: run.text, style: run.style),
   ];
   if (spans.isEmpty) return null;
@@ -329,7 +342,8 @@ int? hitTestLibraryInteractiveEpubTokenIndex({
     textAlign: textAlign,
   )..layout(maxWidth: maxWidth);
 
-  final textOffset = painter.getPositionForOffset(localPosition).offset;
+  final textOffset =
+      painter.getPositionForOffset(localPosition).offset - displayPrefix.length;
   var tokenIndex = 0;
   var cursor = 0;
   final tokenRanges = <({int tokenIndex, int start, int end})>[];

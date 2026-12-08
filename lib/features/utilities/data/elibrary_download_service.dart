@@ -9,10 +9,12 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/bootstrap/library_root_service.dart';
 import '../../../core/bootstrap/library_root_native.dart';
+import '../../../core/database/elibrary_database.dart';
 import '../../../core/database/user_database.dart';
 import 'elibrary_install_estimate_repository.dart';
 import 'elibrary_folder_policy.dart';
 import 'epub_download_validator.dart';
+import 'installed_library_editions.dart';
 
 const bool _debugELibraryDownloadLogs = false;
 
@@ -309,6 +311,14 @@ class ELibraryDownloadService {
     final reportRoot = productionLayout
         ? p.join(destinationRoot, 'download_reports')
         : p.join(destinationRoot, 'download_reports');
+    final installedEpubs =
+        productionLayout &&
+            !dryRun &&
+            selectedFormats.contains(_DownloadFormat.epub)
+        ? await InstalledLibraryEditions(
+            await ELibraryDatabase.instance.database,
+          ).egwEpubs(destinationRoot)
+        : const <String, ({String path, String? hash, int size})>{};
     final client = HttpClient()..autoUncompress = true;
     client.userAgent = userAgent;
     final dryRunRoot = dryRun
@@ -415,6 +425,35 @@ class ELibraryDownloadService {
               report.epubDiscoveredCount += 1;
             } else {
               report.pdfDiscoveredCount += 1;
+            }
+
+            final installed = format == _DownloadFormat.epub
+                ? installedEpubs[book.code.toUpperCase()]
+                : null;
+            if (installed != null) {
+              report.skippedExistingCount += 1;
+              report.filesSkipped.add(
+                ELibraryDownloadFileRecord(
+                  title: book.title,
+                  collection: collection.label,
+                  format: format.name,
+                  sourceUrl: sourceUrl,
+                  relativePath: installed.path,
+                  fileName: p.basename(installed.path),
+                  fileSize: installed.size,
+                  sha256: installed.hash,
+                  status: 'skipped_existing',
+                  error: null,
+                ),
+              );
+              emitProgress(
+                phase: ELibraryDownloadPhase.itemSkippedUnchanged,
+                collectionLabel: collection.label,
+                collectionIdx: collectionIndex + 1,
+                currentFile: '${book.code}.${format.name}',
+                statusMessage: 'Already in your library: ${book.title}',
+              );
+              continue;
             }
 
             final relativePath = productionLayout

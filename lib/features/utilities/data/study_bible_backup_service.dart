@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -13,6 +15,8 @@ import '../../../core/bootstrap/library_root_service.dart';
 import '../../../core/bootstrap/local_settings_store.dart';
 import '../../../core/bootstrap/sandbox_bootstrap.dart';
 import '../../../core/database/user_database.dart';
+import '../../journal/data/journal_backup.dart';
+import '../../journal/data/journal_repository.dart';
 
 String _formatBytes(int value) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -140,6 +144,9 @@ class StudyBibleBackupInspectionResult {
   final List<String> warnings;
   final List<String> errors;
   final Map<String, Object?> manifest;
+
+  bool get includesJournal =>
+      includedFiles.contains(JournalBackup.archiveEntry);
 
   bool get isPass =>
       errors.isEmpty && requiredFileChecks.values.every((value) => value);
@@ -281,11 +288,19 @@ class StudyBibleBackupService {
 
   static final StudyBibleBackupService instance = StudyBibleBackupService._();
 
+  static const _iosFiles = MethodChannel('studybible/journal_files');
   static const _appName = 'Biblical Heritage';
   static const _backupFormatVersion = 2;
   static const _backupManifestPath = 'backup_manifest.json';
   static const _userDatabaseFileName = 'user.db';
   static const _localSettingsFileName = 'local_settings.json';
+  static const _journalDataType = 'journal_database';
+  static const _sqliteSidecars = ['-wal', '-shm', '-journal'];
+  static const _libraryRootSettingKeys = [
+    'library_root_path',
+    'library_root_bookmark',
+    'library_root_source',
+  ];
   static const _tableCountsFileName = 'table_counts.json';
   static const _optionalMediaPrefixes = <String>[
     'Media/',
@@ -294,6 +309,20 @@ class StudyBibleBackupService {
     'ePubs/',
     'PDFs/',
   ];
+
+  Future<void> _previousOperation = Future.value();
+
+  Future<T> _runOperation<T>(Future<T> Function() operation) async {
+    final previous = _previousOperation;
+    final completion = Completer<void>();
+    _previousOperation = completion.future;
+    try {
+      await previous;
+      return await operation();
+    } finally {
+      completion.complete();
+    }
+  }
 
   bool get supportsFolderChooser => !Platform.isIOS;
 
@@ -325,7 +354,10 @@ class StudyBibleBackupService {
     return path;
   }
 
-  Future<StudyBibleBackupResult?> createBackup() async {
+  Future<StudyBibleBackupResult?> createBackup() =>
+      _runOperation(_createBackup);
+
+  Future<StudyBibleBackupResult?> _createBackup() async {
     final selection = await LibraryRootService.instance.loadSelection();
     final rootPath = selection.path?.trim();
     final rootSource = selection.sourceLabel;
@@ -341,10 +373,23 @@ class StudyBibleBackupService {
         'studybible_backup_${createdAtUtc.microsecondsSinceEpoch}',
       ),
     );
-    final archivePath = p.join(tempParent.path, 'tmp_$archiveName');
-    await stagingDir.create(recursive: true);
+    var archiveFile = File(
+      p.join(
+        tempParent.path,
+        'tmp_${createdAtUtc.microsecondsSinceEpoch}_$archiveName',
+      ),
+    );
+    Directory? iosExportDirectory;
 
     try {
+      await stagingDir.create(recursive: true);
+      if (Platform.isIOS) {
+        final directory = await tempParent.createTemp(
+          'studybible_backup_export_',
+        );
+        iosExportDirectory = directory;
+        archiveFile = File(p.join(directory.path, archiveName));
+      }
       final sourceDbPath = await SandboxBootstrap.userDatabasePath();
       final sourceDbFile = File(sourceDbPath);
       if (!await sourceDbFile.exists() || await sourceDbFile.length() <= 0) {
@@ -408,6 +453,25 @@ class StudyBibleBackupService {
         flush: true,
       );
 
+      final journalTarget = File(
+        p.join(stagingDir.path, JournalBackup.archiveEntry),
+      );
+      final includesJournal = await JournalBackup.snapshot(journalTarget);
+      final includedFiles = [
+        _backupManifestPath,
+        _userDatabaseFileName,
+        _localSettingsFileName,
+        _tableCountsFileName,
+        if (includesJournal) JournalBackup.archiveEntry,
+      ];
+      if (includesJournal) {
+        await _verifyBackupFile(journalTarget);
+        excludedFiles.add('External Journal files and device access grants');
+        warnings.add(
+          'Reconnect saved Journal Word or PDF files after restoring.',
+        );
+      }
+
       final manifest = <String, Object?>{
         'backup_format_version': _backupFormatVersion,
         'app_name': _appName,
@@ -415,21 +479,23 @@ class StudyBibleBackupService {
         'backup_created_at_utc': createdAtUtc.toIso8601String(),
         'backup_created_at_local': createdAtLocal.toIso8601String(),
         'platform': Platform.operatingSystem,
-        'database_file_names': <String>['user.db'],
+        'database_file_names': <String>[
+          _userDatabaseFileName,
+          if (includesJournal) JournalBackup.archiveEntry,
+        ],
         'included_data_types': <String>[
           'user_database',
           'local_settings',
           'table_counts',
+          if (includesJournal) _journalDataType,
         ],
-        'included_files': <String>[
-          _backupManifestPath,
-          _userDatabaseFileName,
-          _localSettingsFileName,
-          _tableCountsFileName,
-        ],
+        'included_files': includedFiles,
         'excluded_files': excludedFiles,
         'schema_or_app_data_version': databaseVersion,
-        'required_user_database_files': <String>[_userDatabaseFileName],
+        'required_user_database_files': <String>[
+          _userDatabaseFileName,
+          if (includesJournal) JournalBackup.archiveEntry,
+        ],
         'optional_library_media_included': false,
         'optional_library_media_files': <String>[],
         'table_counts': tableCounts,
@@ -453,30 +519,35 @@ class StudyBibleBackupService {
       final encoder = ZipFileEncoder();
       await encoder.zipDirectory(
         stagingDir,
-        filename: archivePath,
+        filename: archiveFile.path,
         modified: createdAtUtc,
       );
 
-      final archiveFile = File(archivePath);
       if (!await archiveFile.exists() || await archiveFile.length() <= 0) {
         throw StateError('Backup archive was not created.');
       }
 
-      final mobileSave = Platform.isIOS || Platform.isAndroid;
-      final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: 'Save $archiveName',
-        fileName: archiveName,
-        initialDirectory: tempParent.path,
-        type: FileType.custom,
-        allowedExtensions: const <String>['zip'],
-        bytes: mobileSave ? await archiveFile.readAsBytes() : null,
-      );
+      final savedPath = Platform.isIOS
+          ? await _iosFiles.invokeMethod<String>(
+              'saveBackupArchive',
+              archiveFile.path,
+            )
+          : await FilePicker.platform.saveFile(
+              dialogTitle: 'Save $archiveName',
+              fileName: archiveName,
+              initialDirectory: tempParent.path,
+              type: FileType.custom,
+              allowedExtensions: const <String>['zip'],
+              bytes: Platform.isAndroid
+                  ? await archiveFile.readAsBytes()
+                  : null,
+            );
 
       if (savedPath == null || savedPath.trim().isEmpty) {
         return null;
       }
 
-      if (!mobileSave) {
+      if (!Platform.isIOS && !Platform.isAndroid) {
         await File(
           savedPath,
         ).writeAsBytes(await archiveFile.readAsBytes(), flush: true);
@@ -486,12 +557,7 @@ class StudyBibleBackupService {
         backupPath: savedPath,
         archiveName: archiveName,
         manifestEntryPath: _backupManifestPath,
-        includedFiles: const <String>[
-          _backupManifestPath,
-          _userDatabaseFileName,
-          _localSettingsFileName,
-          _tableCountsFileName,
-        ],
+        includedFiles: includedFiles,
         excludedFiles: excludedFiles,
         tableCounts: tableCounts,
         databaseCopyMethod: databaseCopyMethod,
@@ -509,13 +575,14 @@ class StudyBibleBackupService {
           // Best-effort cleanup only.
         }
       }
-      final archiveFile = File(archivePath);
-      if (await archiveFile.exists()) {
-        try {
+      try {
+        if (iosExportDirectory != null) {
+          await iosExportDirectory.delete(recursive: true);
+        } else if (await archiveFile.exists()) {
           await archiveFile.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
         }
+      } catch (_) {
+        // Best-effort cleanup only.
       }
     }
   }
@@ -618,6 +685,7 @@ class StudyBibleBackupService {
     var totalFileCount = 0;
     var totalSizeBytes = 0;
     var optionalMediaPresent = false;
+    var journalHasData = false;
 
     if (!await archiveFile.exists()) {
       errors.add('Backup file not found.');
@@ -658,12 +726,20 @@ class StudyBibleBackupService {
             errors.add('Archive contains an unsafe path: ${entry.name}');
             continue;
           }
+          if (entry.isSymbolicLink) {
+            errors.add('Archive contains a symbolic link: ${entry.name}');
+            continue;
+          }
           if (!entry.isFile) {
             continue;
           }
 
           totalFileCount += 1;
           totalSizeBytes += entry.size;
+          if (includedFiles.contains(normalizedPath)) {
+            errors.add('Archive contains a duplicate file: $normalizedPath');
+            continue;
+          }
           includedFiles.add(normalizedPath);
           if (_isOptionalMediaPath(normalizedPath)) {
             optionalFiles.add(normalizedPath);
@@ -682,6 +758,8 @@ class StudyBibleBackupService {
                 'backup_manifest.json does not contain a JSON object.',
               );
             }
+          } else if (normalizedPath == JournalBackup.archiveEntry) {
+            journalHasData = entry.size > 0;
           } else if (normalizedPath == _userDatabaseFileName) {
             requiredFileChecks[_userDatabaseFileName] = entry.size > 0;
           } else if (normalizedPath == _localSettingsFileName) {
@@ -747,6 +825,23 @@ class StudyBibleBackupService {
       }
     }
 
+    final manifestJournalEntries =
+        _manifestStringList(manifest, [
+          'included_files',
+          'includedFiles',
+        ]).followedBy(
+          _manifestStringList(manifest, ['required_user_database_files']),
+        );
+    final declaresJournal =
+        manifestJournalEntries.contains(JournalBackup.archiveEntry) ||
+        _manifestStringList(manifest, [
+          'included_data_types',
+          'includedDataTypes',
+        ]).contains(_journalDataType);
+    if (declaresJournal || includedFiles.contains(JournalBackup.archiveEntry)) {
+      requiredFileChecks[JournalBackup.archiveEntry] = journalHasData;
+    }
+
     if (!requiredFileChecks.values.every((value) => value)) {
       errors.add('One or more required StudyBible2 backup files are missing.');
     }
@@ -782,6 +877,10 @@ class StudyBibleBackupService {
       }
     }
 
+    if (journalHasData && !includedDataTypes.contains(_journalDataType)) {
+      includedDataTypes.add(_journalDataType);
+    }
+
     return StudyBibleBackupInspectionResult(
       archivePath: archivePath,
       archiveName: archiveName,
@@ -810,6 +909,16 @@ class StudyBibleBackupService {
   Future<StudyBibleBackupRestoreResult> restoreBackupArchive(
     String archivePath, {
     bool createSafetyBackup = false,
+  }) => _runOperation(
+    () => _restoreBackupArchive(
+      archivePath,
+      createSafetyBackup: createSafetyBackup,
+    ),
+  );
+
+  Future<StudyBibleBackupRestoreResult> _restoreBackupArchive(
+    String archivePath, {
+    required bool createSafetyBackup,
   }) async {
     final inspection = await inspectBackupArchive(archivePath);
     final restoreWarnings = <String>[...inspection.warnings];
@@ -872,61 +981,131 @@ class StudyBibleBackupService {
         throw StateError('user.db could not be restored.');
       }
 
-      final selectedRootPath = _resolveRestoreRootPath(
-        manifest: stagedManifest,
-        localSettings: stagedLocalSettings,
+      final stagedJournal = File(
+        p.join(stagingDir.path, JournalBackup.archiveEntry),
       );
-      if (selectedRootPath != null && selectedRootPath.trim().isNotEmpty) {
-        targetRootPath = p.normalize(selectedRootPath.trim());
-        await LibraryRootService.instance.ensureStructure(targetRootPath);
+      if (inspection.includesJournal) {
+        if (!await stagedJournal.exists()) {
+          throw StateError('Journal data could not be restored.');
+        }
+        for (final suffix in _sqliteSidecars) {
+          if (await File('${stagedJournal.path}$suffix').exists()) {
+            throw const FormatException(
+              'The Journal backup must be a standalone database.',
+            );
+          }
+        }
+        await JournalBackup.prepareRestore(stagedJournal);
+        restoreWarnings.add(
+          'Reconnect saved Journal Word or PDF files before updating them.',
+        );
+      }
+
+      // Recover committed WAL data in older user.db backups before any live
+      // files are changed. A copied SQLite database may need its sidecars.
+      await _prepareUserDatabaseForRestore(stagedUserDb);
+      final root = await LibraryRootService.instance
+          .accessibleLibraryRootPath();
+      targetRootPath = root;
+      final mediaTargets = <String, String>{};
+      if (inspection.optionalFiles.isNotEmpty) {
+        if (root == null) {
+          throw StateError(
+            'Reconnect the current Library Root to restore its files.',
+          );
+        }
+        final canonicalRoot = await Directory(root).resolveSymbolicLinks();
+        for (final relativePath in inspection.optionalFiles) {
+          final target = p.join(root, relativePath);
+          await _verifyMediaDestination(canonicalRoot, target);
+          mediaTargets[relativePath] = target;
+        }
       }
 
       if (createSafetyBackup) {
-        final backupResult = await createBackup();
+        final backupResult = await _createBackup();
         if (backupResult == null) {
           throw StateError('Safety backup was cancelled.');
         }
         safetyBackupPath = backupResult.backupPath;
       }
 
-      await UserDatabase.instance.close();
-
-      userDatabasePath = targetRootPath != null
-          ? p.join(targetRootPath, 'Databases', _userDatabaseFileName)
-          : await SandboxBootstrap.userDatabasePath();
-      final rootForDb = targetRootPath ?? p.dirname(userDatabasePath);
-      localSettingsPath = await _localSettingsFilePath();
-
-      await _restoreFileWithRollback(
-        sourcePath: stagedUserDb.path,
-        targetPath: userDatabasePath,
-      );
-      restoredFiles.add(userDatabasePath);
-
-      await _writeJsonAtomically(
-        path: localSettingsPath,
-        data: stagedLocalSettings,
-      );
-      LibraryRootService.instance.invalidateCachedSelection();
-      restoredFiles.add(localSettingsPath);
-
-      final optionalFilesToRestore = <String>[...inspection.optionalFiles];
-      for (final relativePath in optionalFilesToRestore) {
-        final source = File(p.join(stagingDir.path, relativePath));
-        if (!await source.exists()) continue;
-        final target = p.join(rootForDb, relativePath);
-        await LibraryRootService.instance.ensureStructure(rootForDb);
-        await _restoreFileWithRollback(
-          sourcePath: source.path,
-          targetPath: target,
-        );
-        restoredFiles.add(target);
+      final userPath = await SandboxBootstrap.userDatabasePath();
+      userDatabasePath = userPath;
+      final settingsPath = await _localSettingsFilePath();
+      localSettingsPath = settingsPath;
+      final currentSettings = await LocalSettingsStore.instance.load();
+      // The source root and its permission grant belong to the source device.
+      for (final key in _libraryRootSettingKeys) {
+        stagedLocalSettings.remove(key);
+        if (currentSettings.containsKey(key)) {
+          stagedLocalSettings[key] = currentSettings[key];
+        }
       }
+      final stagedSettings = File(
+        p.join(stagingDir.path, _localSettingsFileName),
+      );
+      await stagedSettings.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(stagedLocalSettings),
+        flush: true,
+      );
+
+      final journal = JournalRepository.instance;
+      final journalPath = inspection.includesJournal
+          ? await journal.resolvedDatabasePath()
+          : null;
+
+      Future<void> installAll() async {
+        final changes = <_RestoreFile>[];
+        Future<void> replace(
+          File source,
+          String target, {
+          bool sqlite = false,
+        }) async {
+          final change = _RestoreFile(target);
+          changes.add(change);
+          await change.install(
+            source,
+            sidecarSuffixes: sqlite ? _sqliteSidecars : [],
+          );
+        }
+
+        try {
+          await replace(stagedUserDb, userPath, sqlite: true);
+          for (final entry in mediaTargets.entries) {
+            await replace(
+              File(p.join(stagingDir.path, entry.key)),
+              entry.value,
+            );
+          }
+          await replace(stagedSettings, settingsPath);
+          if (journalPath != null) {
+            await replace(stagedJournal, journalPath, sqlite: true);
+          }
+        } catch (_) {
+          await _rollbackChanges(changes, restoreErrors);
+          rethrow;
+        }
+
+        for (final change in changes) {
+          restoredFiles.add(change.target.path);
+          await change.discardRollback();
+        }
+        LibraryRootService.instance.invalidateCachedSelection();
+      }
+
+      await UserDatabase.instance.withClosedDatabaseForRestore(() async {
+        if (journalPath == null) {
+          await installAll();
+        } else {
+          await journal.withClosedDatabaseForRestore(installAll);
+        }
+      });
 
       return StudyBibleBackupRestoreResult(
         archivePath: archivePath,
         inspection: inspection,
-        targetRootPath: targetRootPath ?? rootForDb,
+        targetRootPath: targetRootPath ?? p.dirname(userPath),
         userDatabasePath: userDatabasePath,
         localSettingsPath: localSettingsPath,
         restoredFiles: restoredFiles,
@@ -965,6 +1144,11 @@ class StudyBibleBackupService {
     required Directory destinationDir,
   }) async {
     for (final entry in archive.files) {
+      if (entry.isSymbolicLink) {
+        throw FormatException(
+          'Backup archive contains a symbolic link: ${entry.name}',
+        );
+      }
       if (!entry.isFile) {
         continue;
       }
@@ -980,130 +1164,72 @@ class StudyBibleBackupService {
     }
   }
 
-  Future<void> _restoreFileWithRollback({
-    required String sourcePath,
-    required String targetPath,
-  }) async {
-    final source = File(sourcePath);
-    final target = File(targetPath);
-    await target.parent.create(recursive: true);
-
-    final stagedFile = File('${target.path}.restore_in_progress');
-    final previousFile = File('${target.path}.restore_previous');
-    if (await stagedFile.exists()) {
-      await stagedFile.delete();
+  Future<void> _verifyMediaDestination(
+    String canonicalRoot,
+    String target,
+  ) async {
+    // The file and some subfolders may be new. Check their closest existing
+    // parent before creating directories and following a link out of the root.
+    var parent = p.dirname(target);
+    while (await FileSystemEntity.type(parent, followLinks: false) ==
+        FileSystemEntityType.notFound) {
+      parent = p.dirname(parent);
     }
-    if (await previousFile.exists()) {
-      await previousFile.delete();
-    }
-
-    await source.copy(stagedFile.path);
-    await _verifyBackupFile(stagedFile);
-
-    var movedExistingTarget = false;
-    try {
-      if (await target.exists()) {
-        await target.rename(previousFile.path);
-        movedExistingTarget = true;
-      }
-      await stagedFile.rename(target.path);
-    } catch (_) {
-      if (await stagedFile.exists()) {
-        try {
-          await stagedFile.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
-        }
-      }
-      if (movedExistingTarget && await previousFile.exists()) {
-        try {
-          if (await target.exists()) {
-            await target.delete();
-          }
-          await previousFile.rename(target.path);
-        } catch (_) {
-          // Best-effort rollback only.
-        }
-      }
-      rethrow;
-    } finally {
-      if (await previousFile.exists()) {
-        try {
-          await previousFile.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
-        }
-      }
-      if (await stagedFile.exists()) {
-        try {
-          await stagedFile.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
-        }
-      }
+    final canonicalParent = await Directory(parent).resolveSymbolicLinks();
+    if (canonicalParent != canonicalRoot &&
+        !p.isWithin(canonicalRoot, canonicalParent)) {
+      throw FileSystemException(
+        'Backup media destination is outside the Library Root',
+        target,
+      );
     }
   }
 
-  Future<void> _writeJsonAtomically({
-    required String path,
-    required Map<String, Object?> data,
-  }) async {
-    final target = File(path);
-    await target.parent.create(recursive: true);
-    final staged = File('${target.path}.restore_in_progress');
-    final previous = File('${target.path}.restore_previous');
-    if (await staged.exists()) {
-      await staged.delete();
-    }
-    if (await previous.exists()) {
-      await previous.delete();
-    }
-    await staged.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(data),
-      flush: true,
-    );
-    var movedExistingTarget = false;
+  Future<void> _prepareUserDatabaseForRestore(File staged) async {
+    SandboxBootstrap.ensureSqfliteInitializedOnce();
+    final db = await openDatabase(staged.path, singleInstance: false);
     try {
-      if (await target.exists()) {
-        await target.rename(previous.path);
-        movedExistingTarget = true;
+      final integrity = await db.rawQuery('PRAGMA integrity_check');
+      if (integrity.length != 1 || integrity.single.values.single != 'ok') {
+        throw const FormatException(
+          'The user-data backup database is damaged.',
+        );
       }
-      await staged.rename(target.path);
-    } catch (_) {
-      if (await staged.exists()) {
-        try {
-          await staged.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
-        }
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+      );
+      if (tables.isEmpty) {
+        throw const FormatException(
+          'The backup user database contains no tables.',
+        );
       }
-      if (movedExistingTarget && await previous.exists()) {
-        try {
-          if (await target.exists()) {
-            await target.delete();
-          }
-          await previous.rename(target.path);
-        } catch (_) {
-          // Best-effort rollback only.
-        }
+      final journalMode = await db.rawQuery('PRAGMA journal_mode = DELETE');
+      if (journalMode.single.values.single != 'delete') {
+        throw StateError(
+          'The backup user database could not be made standalone.',
+        );
       }
-      rethrow;
     } finally {
-      if (await previous.exists()) {
-        try {
-          await previous.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
-        }
-      }
-      if (await staged.exists()) {
-        try {
-          await staged.delete();
-        } catch (_) {
-          // Best-effort cleanup only.
-        }
+      await db.close();
+    }
+  }
+
+  Future<void> _rollbackChanges(
+    List<_RestoreFile> changes,
+    List<String> errors,
+  ) async {
+    for (final change in changes.reversed) {
+      try {
+        await change.rollback();
+      } catch (error) {
+        // Leave the original on disk when rollback cannot move it back.
+        errors.add(
+          'Could not roll back ${change.target.path}: $error. '
+          'Recovery files are in ${change.staging?.path}.',
+        );
       }
     }
+    changes.clear();
   }
 
   Future<Map<String, Object?>?> _readJsonFile(File file) async {
@@ -1123,23 +1249,11 @@ class StudyBibleBackupService {
     return p.join(supportDir.path, 'local_settings', 'app_local_state.json');
   }
 
-  String? _resolveRestoreRootPath({
-    required Map<String, Object?> manifest,
-    required Map<String, Object?> localSettings,
-  }) {
-    final manifestRoot = manifest['root_path']?.toString().trim() ?? '';
-    if (manifestRoot.isNotEmpty) {
-      return manifestRoot;
-    }
-    final settingsRoot =
-        localSettings['library_root_path']?.toString().trim() ?? '';
-    if (settingsRoot.isNotEmpty) {
-      return settingsRoot;
-    }
-    return null;
-  }
-
   String? _normalizeArchivePath(String pathName) {
+    if (p.windows.isAbsolute(pathName) ||
+        p.windows.rootPrefix(pathName).isNotEmpty) {
+      return null;
+    }
     final normalized = p.posix.normalize(pathName.replaceAll('\\', '/')).trim();
     if (normalized.isEmpty || normalized == '.' || normalized == '/') {
       return null;
@@ -1158,5 +1272,64 @@ class StudyBibleBackupService {
     return _optionalMediaPrefixes.any(
       (prefix) => normalized.startsWith(prefix),
     );
+  }
+}
+
+/// Stages a replacement on the destination volume and retains each original
+/// until the whole restore succeeds.
+class _RestoreFile {
+  _RestoreFile(String path) : target = File(path);
+
+  final File target;
+  Directory? staging;
+  bool _installed = false;
+  final _previous = <({File target, File saved})>[];
+
+  Future<void> install(
+    File source, {
+    required List<String> sidecarSuffixes,
+  }) async {
+    await target.parent.create(recursive: true);
+    final directory = staging = await target.parent.createTemp(
+      '.studybible-restore-',
+    );
+    final prepared = await source.copy(p.join(directory.path, 'incoming'));
+    for (final suffix in ['', ...sidecarSuffixes]) {
+      final destination = File('${target.path}$suffix');
+      final type = await FileSystemEntity.type(
+        destination.path,
+        followLinks: false,
+      );
+      if (type == FileSystemEntityType.notFound) continue;
+      if (type != FileSystemEntityType.file) {
+        throw FileSystemException(
+          'Restore destination is not a file',
+          destination.path,
+        );
+      }
+      final original = await destination.rename(
+        p.join(directory.path, 'original$suffix'),
+      );
+      _previous.add((target: destination, saved: original));
+    }
+    await prepared.rename(target.path);
+    _installed = true;
+  }
+
+  Future<void> rollback() async {
+    if (_installed) await target.delete();
+    for (final entry in _previous.reversed) {
+      await entry.saved.rename(entry.target.path);
+    }
+    await discardRollback();
+  }
+
+  Future<void> discardRollback() async {
+    try {
+      await staging?.delete(recursive: true);
+    } on FileSystemException {
+      // The restore is complete. An unused rollback directory can be removed
+      // later if the destination volume becomes available again.
+    }
   }
 }

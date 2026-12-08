@@ -634,27 +634,20 @@ class TagDollarMergeService {
       'legacy_tag_source_key': sourceKey,
       'legacy_item_id': legacyItemId,
       'legacy_item_type': itemType.name,
-      if (legacyCategory != null) 'legacy_category': legacyCategory,
-      if (legacyImportPackageId != null)
-        'legacy_import_package_id': legacyImportPackageId,
+      'legacy_category': ?legacyCategory,
+      'legacy_import_package_id': ?legacyImportPackageId,
       if ((contentHtml ?? '').trim().isNotEmpty) 'content_html': contentHtml,
       if ((noteText ?? '').trim().isNotEmpty) 'note_text': noteText,
-      if (sourceAuthor != null) 'source_author': sourceAuthor,
-      if (sourceWorkTitle != null) 'source_work_title': sourceWorkTitle,
-      if (sourceTitleAcronym != null)
-        'source_title_acronym': sourceTitleAcronym,
-      if (sourceChapterTitle != null)
-        'source_chapter_title': sourceChapterTitle,
-      if (sourceChapterNumber != null)
-        'source_chapter_number': sourceChapterNumber,
-      if (sourcePageNumber != null) 'source_page_number': sourcePageNumber,
-      if (sourceParagraphNumber != null)
-        'source_paragraph_number': sourceParagraphNumber,
-      if (sourceYear != null) 'source_year': sourceYear,
-      if (presentationSlideNumber != null)
-        'presentation_slide_number': presentationSlideNumber,
-      if (presentationSlideRegion != null)
-        'presentation_slide_region': presentationSlideRegion,
+      'source_author': ?sourceAuthor,
+      'source_work_title': ?sourceWorkTitle,
+      'source_title_acronym': ?sourceTitleAcronym,
+      'source_chapter_title': ?sourceChapterTitle,
+      'source_chapter_number': ?sourceChapterNumber,
+      'source_page_number': ?sourcePageNumber,
+      'source_paragraph_number': ?sourceParagraphNumber,
+      'source_year': ?sourceYear,
+      'presentation_slide_number': ?presentationSlideNumber,
+      'presentation_slide_region': ?presentationSlideRegion,
       if ((existingNoteFormatJson ?? '').trim().isNotEmpty)
         'legacy_note_format_json': existingNoteFormatJson,
     };

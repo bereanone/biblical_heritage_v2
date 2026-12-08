@@ -59,8 +59,13 @@ BibleReaderLocation resolveBibleReaderLocation({
   required BibleVisibleLocation? visibleLocation,
   required BibleVisibleLocation fallbackLocation,
   required Map<int, String> bookNamesByNumber,
+  BibleVisibleLocation? playbackLocation,
 }) {
-  final location = visibleLocation ?? fallbackLocation;
+  final location = resolveBibleActiveLocation(
+    playbackLocation: playbackLocation,
+    visibleLocation: visibleLocation,
+    fallbackLocation: fallbackLocation,
+  )!;
   return BibleReaderLocation(
     blockId: location.blockId,
     bookNumber: location.bookNumber,
@@ -70,6 +75,14 @@ BibleReaderLocation resolveBibleReaderLocation({
     verse: location.verse,
   );
 }
+
+/// The active row and its reference must agree, including while recorded
+/// narration leads the viewport. An old scroll target is not an active row.
+BibleVisibleLocation? resolveBibleActiveLocation({
+  BibleVisibleLocation? playbackLocation,
+  BibleVisibleLocation? visibleLocation,
+  BibleVisibleLocation? fallbackLocation,
+}) => playbackLocation ?? visibleLocation ?? fallbackLocation;
 
 typedef BibleLocationWriter =
     Future<void> Function(BibleVisibleLocation location);

@@ -1,3 +1,6 @@
+typedef ViewerVerseWord = ({String form, String grammar, String? reading});
+typedef ViewerVerseWordLocation = ({int blockId, int phraseIndex});
+
 class ViewerStrongsEntry {
   const ViewerStrongsEntry({
     required this.strongsId,
@@ -40,10 +43,29 @@ class ViewerAbbottSmithEntry {
 }
 
 class ViewerBdbEntry {
-  const ViewerBdbEntry({required this.text, required this.articleId});
+  const ViewerBdbEntry({
+    required this.text,
+    required this.articleId,
+    this.parts = const [],
+    this.additionalArticles = const [],
+  });
 
   final String text;
   final String articleId;
+  final List<ViewerLexiconPart> parts;
+  final List<ViewerBdbEntry> additionalArticles;
+}
+
+class ViewerStrongHebrewEntry {
+  const ViewerStrongHebrewEntry({
+    required this.definition,
+    required this.renderings,
+    required this.origin,
+  });
+
+  final String definition;
+  final String renderings;
+  final String origin;
 }
 
 class ViewerStrongsOccurrence {

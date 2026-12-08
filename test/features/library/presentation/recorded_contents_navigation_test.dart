@@ -167,6 +167,7 @@ void main() {
         'chapter': 12,
         'position_ms': 0,
         'include_margin_notes': true,
+        'reading_rate': 1.0,
       });
       await tester.runAsync(() => key.currentState!.selectForPlayback('2'));
       await tester.pump();
@@ -185,6 +186,7 @@ void main() {
         'chapter': 1,
         'position_ms': 0,
         'include_margin_notes': true,
+        'reading_rate': 1.0,
       });
       await tester.pump();
       // Paused transport navigation must also reveal its destination.
@@ -204,6 +206,7 @@ void main() {
         'chapter': 12,
         'position_ms': 0,
         'include_margin_notes': true,
+        'reading_rate': 1.0,
       });
       await tester.runAsync(() async {
         await tester.tap(find.byTooltip('Previous chapter'));

@@ -11,6 +11,8 @@ import '../../features/library/presentation/library_access_required_screen.dart'
 import 'library_root_native.dart';
 import 'library_root_service.dart';
 import 'sandbox_bootstrap.dart';
+import 'publisher_content.dart';
+import 'legacy_decision_option.dart';
 import 'startup_coordinator.dart';
 import '../../features/partners/data/ministry_enrollment_service.dart';
 
@@ -96,6 +98,7 @@ class _BootstrapGateState extends State<BootstrapGate> {
           return;
         }
       }
+      await PublisherContent.instance.prepare(_updateStatus);
       final snapshot = await StartupCoordinator.instance.initialize(
         onStatus: _updateStatus,
       );
@@ -266,6 +269,33 @@ class _BootstrapGateState extends State<BootstrapGate> {
       return _BootstrapSplash(status: _status);
     }
 
+    final error = _error;
+    if (error is OfflineLibrarySetup) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData.dark(useMaterial3: true),
+        home: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: AlertDialog(
+                title: const Text('Offline library'),
+                content: Text(error.message),
+                actions: [
+                  TextButton(
+                    onPressed: _continueToBibleOnly,
+                    child: const Text('Continue to Bible'),
+                  ),
+                  FilledButton(
+                    onPressed: _retryStartup,
+                    child: const Text('Choose library ZIP'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (snapshot.isReady ||
         snapshot.phase == StartupPhase.noLegacyFound ||
         snapshot.phase == StartupPhase.freshInstallSelected ||
@@ -275,7 +305,7 @@ class _BootstrapGateState extends State<BootstrapGate> {
 
     if (snapshot.requiresDecision) {
       return _LegacyUpgradeDecisionScreen(
-        isUpdateReview: snapshot.isUpdateReview,
+        importBlocked: snapshot.importBlocked,
         status: snapshot.message,
         errorMessage: _error?.toString() ?? snapshot.errorMessage,
         onUpgrade: () =>
@@ -388,7 +418,7 @@ class _BootstrapSplash extends StatelessWidget {
 
 class _LegacyUpgradeDecisionScreen extends StatelessWidget {
   const _LegacyUpgradeDecisionScreen({
-    required this.isUpdateReview,
+    required this.importBlocked,
     required this.status,
     required this.onUpgrade,
     required this.onFreshStart,
@@ -396,7 +426,7 @@ class _LegacyUpgradeDecisionScreen extends StatelessWidget {
     this.errorMessage,
   });
 
-  final bool isUpdateReview;
+  final bool importBlocked;
   final String status;
   final String? errorMessage;
   final VoidCallback onUpgrade;
@@ -427,8 +457,8 @@ class _LegacyUpgradeDecisionScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isUpdateReview
-                                ? 'Study data after this update'
+                            importBlocked
+                                ? 'Older data was not imported'
                                 : 'Legacy data found',
                             style: const TextStyle(
                               fontSize: 24,
@@ -450,24 +480,24 @@ class _LegacyUpgradeDecisionScreen extends StatelessWidget {
                           ],
                           const SizedBox(height: 20),
                           Text(
-                            isUpdateReview
-                                ? 'Choose Keep Current Data to continue with your existing study library. The other choices are available if you want to work with older files.'
+                            importBlocked
+                                ? 'To protect your current study data, older data can only be imported where no current study data exists. Your older files are kept unchanged. Choose Keep Current Data to continue.'
                                 : 'This device has tags, notes, or bookmarks saved by an older version of the app. Choose how to handle them:',
                             style: const TextStyle(color: Colors.white70),
                           ),
                           const SizedBox(height: 20),
-                          _LegacyDecisionOption(
-                            description:
-                                'Recommended. Backs up your existing tags, notes, and bookmarks, then upgrades them into the new format so you keep everything.',
-                            button: FilledButton(
-                              onPressed: onUpgrade,
-                              child: const Text(
-                                'Back Up and Upgrade Existing Data',
+                          if (!importBlocked)
+                            LegacyDecisionOption(
+                              description:
+                                  'Recommended. Backs up your existing tags, notes, and bookmarks, then upgrades them into the new format so you keep everything.',
+                              button: FilledButton(
+                                onPressed: onUpgrade,
+                                child: const Text(
+                                  'Back Up and Upgrade Existing Data',
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          _LegacyDecisionOption(
+                          LegacyDecisionOption(
                             description:
                                 'Backs up your old data to a file first, then opens with a clean, empty library. Your old tags/notes/bookmarks are not carried over automatically, but the backup file is kept in case you want them restored later.',
                             button: OutlinedButton(
@@ -477,10 +507,10 @@ class _LegacyUpgradeDecisionScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          _LegacyDecisionOption(
+                          LegacyDecisionOption(
+                            isLast: true,
                             description:
-                                'Open with your current study data. Remember this choice until the next app update. Older files are kept unchanged.',
+                                'Open with your current study data. Older files are kept unchanged.',
                             button: TextButton(
                               onPressed: onNotNow,
                               child: const Text('Keep Current Data'),
@@ -496,31 +526,6 @@ class _LegacyUpgradeDecisionScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _LegacyDecisionOption extends StatelessWidget {
-  const _LegacyDecisionOption({
-    required this.description,
-    required this.button,
-  });
-
-  final String description;
-  final Widget button;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        button,
-        const SizedBox(height: 4),
-        Text(
-          description,
-          style: const TextStyle(color: Colors.white54, fontSize: 13),
-        ),
-      ],
     );
   }
 }

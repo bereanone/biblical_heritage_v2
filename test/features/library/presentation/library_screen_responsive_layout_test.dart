@@ -1,28 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:studybible2/core/bootstrap/publisher_content.dart';
 import 'package:studybible2/features/library/presentation/library_screen.dart';
+import 'package:studybible2/features/library/presentation/set_up_my_library_screen.dart';
 import 'package:studybible2/features/utilities/data/pioneer_captured_html_import_folder_service.dart';
 
-// NOTE ON COVERAGE: these tests use the same `initialCapturedImportReport`
-// shortcut as library_screen_keyboard_layout_test.dart, which makes
-// LibraryScreen skip its real `_load()` (DB) call and keep `_items` empty.
-// That shortcut is required here: driving `_load()` for real inside a
-// `testWidgets` body never completes in this codebase's current
-// sqflite_common_ffi test setup (confirmed by direct probing — real DB
-// calls complete instantly under `tester.runAsync()`, i.e. on a real Zone,
-// but never complete when awaited from a widget's own initState under the
-// widget-test fake clock; `download_ellen_white_library_screen_test.dart`
-// already documents hitting the same class of issue for a different
-// screen). Because of that, behaviors that require real catalog items —
-// the alphabet filter's contents, letter selection, and the scroll-driven
-// secondary-controls collapse/restore driven by a genuinely scrollable book
-// list — cannot be exercised here and must be confirmed by the physical,
-// on-device verification pass instead. What *is* covered below is the
-// layout/branch-selection logic itself: which control set renders at a
-// given window size, that navigation is never fully hidden, and that
-// resizing/keyboard/back-navigation don't throw.
-
+// These widget checks exercise the toolbar without a catalog database.
 const _kTallDesktop = Size(1200, 1000);
 const _kShortDesktop = Size(1200, 500);
 const _kIphone = Size(390, 844);
@@ -59,77 +43,83 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final stickyToolbarFinder = find.byKey(
-    const ValueKey('library-sticky-toolbar'),
-  );
-  final secondaryControlsFinder = find.byKey(
-    const ValueKey('library-secondary-controls'),
-  );
+  final toolbar = find.byKey(const ValueKey('library-catalog-toolbar'));
   final standardLayoutFinder = find.byKey(
     const ValueKey('library-standard-layout'),
   );
 
-  testWidgets('1. tall desktop window keeps the full control set fixed and '
-      'visible, with no compact sticky toolbar', (tester) async {
-    await pumpLibrary(tester, _kTallDesktop);
-
-    expect(find.text('eLibrary'), findsOne);
-    expect(find.text('Library'), findsOne);
-    expect(find.text('All Books'), findsOne);
-    expect(find.text('Recent'), findsOne);
-    expect(find.text('Shelf'), findsOne);
-    expect(find.text('List'), findsOne);
-    expect(standardLayoutFinder, findsOne);
-    expect(stickyToolbarFinder, findsNothing);
-    expect(secondaryControlsFinder, findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets(
-    '2. deep interaction on a tall desktop window never removes navigation',
+    'Top Shelf removes repeated headings and wraps only when needed',
     (tester) async {
-      await pumpLibrary(tester, _kTallDesktop);
-
-      // Repeated rebuilds (simulating deep scroll-driven interaction/state
-      // churn) must not disturb the fixed control panel on a large window.
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-
+      await pumpLibrary(tester, const Size(1090, 694));
       expect(find.text('eLibrary'), findsOne);
-      expect(find.text('Library'), findsOne);
-      expect(find.text('All Books'), findsOne);
-      expect(find.text('Shelf'), findsOne);
-      expect(find.text('List'), findsOne);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    '3-4. compact layout renders a sticky toolbar with Books/Recent and '
-    'Shelf/List always visible, plus the secondary control panel',
-    (tester) async {
-      await pumpLibrary(tester, _kIphone);
-
-      expect(stickyToolbarFinder, findsOne);
-      expect(secondaryControlsFinder, findsOne);
+      expect(find.text('Library'), findsNothing);
+      expect(find.text('Top Shelf'), findsOne);
       expect(find.text('All Books'), findsOne);
       expect(find.text('Recent'), findsOne);
       expect(find.text('Shelf'), findsOne);
-      expect(find.text('List'), findsOne);
+      expect(find.byTooltip('Cover size'), findsOne);
+      expect(find.text('Search Text'), findsOne);
+      expect(tester.getSize(toolbar).height, lessThanOrEqualTo(108));
+      // Test fonts take more horizontal space than the installed fonts.
+      tester.view.physicalSize = const Size(1500, 694);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(toolbar).height, lessThanOrEqualTo(56));
+      expect(standardLayoutFinder, findsOne);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('core Download Books opens the setup screen with Top Shelf', (
+    tester,
+  ) async {
+    final publisher = PublisherContent.instance;
+    final previousCoreOnly = publisher.coreOnly;
+    publisher.coreOnly = true;
+    addTearDown(() => publisher.coreOnly = previousCoreOnly);
+
+    await pumpLibrary(tester, _kAndroidPhone);
+    await tester.tap(find.byTooltip('Library actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download Books'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SetUpMyLibraryScreen), findsOneWidget);
+    expect(find.text('Get Top Shelf'), findsOneWidget);
+    expect(find.text('Download Ellen White Library'), findsOneWidget);
+    expect(find.text('Pioneer Library'), findsOneWidget);
+
+    await tester.tap(find.text('Get Top Shelf'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The complete Top Shelf download is being prepared.'),
+      findsOneWidget,
+    );
+    expect(find.text('Get'), findsNothing);
+  });
+
+  testWidgets('All Books exposes collection and file filters', (tester) async {
+    await pumpLibrary(tester, _kIphone);
+    expect(find.byTooltip('Choose file type'), findsNothing);
+    await tester.tap(find.text('All Books'));
+    await tester.pumpAndSettle();
+    expect(find.text('All Collections'), findsOne);
+    expect(find.byTooltip('Choose file type'), findsOne);
+    expect(find.text('Top Shelf'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('9. Shelf and List toggle without throwing', (tester) async {
     await pumpLibrary(tester, _kTallDesktop);
 
     await tester.tap(find.text('List'));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Cover size'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Shelf'));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Cover size'), findsOne);
     expect(tester.takeException(), isNull);
   });
 
@@ -138,7 +128,7 @@ void main() {
     'sticky toolbar and tab/view controls usable',
     (tester) async {
       await pumpLibrary(tester, _kIphone);
-      expect(stickyToolbarFinder, findsOne);
+      expect(toolbar, findsOne);
 
       // LibraryBookReaderScreen is opened via a plain route push (see
       // _openBookReader), so LibraryScreen's State survives for as long as
@@ -159,32 +149,30 @@ void main() {
       navigator.pop();
       await tester.pumpAndSettle();
 
-      expect(stickyToolbarFinder, findsOne);
+      expect(toolbar, findsOne);
       expect(find.text('All Books'), findsOne);
       expect(find.text('Shelf'), findsOne);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets(
-    '11. resizing tall -> short -> tall switches between the full and '
-    'compact layouts without exceptions',
-    (tester) async {
-      await pumpLibrary(tester, _kTallDesktop);
-      expect(stickyToolbarFinder, findsNothing);
+  testWidgets('resizing tall to short to tall keeps the toolbar usable', (
+    tester,
+  ) async {
+    await pumpLibrary(tester, _kTallDesktop);
+    expect(toolbar, findsOne);
 
-      tester.view.physicalSize = _kShortDesktop;
-      await tester.pumpAndSettle();
-      expect(stickyToolbarFinder, findsOne);
-      expect(tester.takeException(), isNull);
+    tester.view.physicalSize = _kShortDesktop;
+    await tester.pumpAndSettle();
+    expect(toolbar, findsOne);
+    expect(tester.takeException(), isNull);
 
-      tester.view.physicalSize = _kTallDesktop;
-      await tester.pumpAndSettle();
-      expect(stickyToolbarFinder, findsNothing);
-      expect(find.text('All Books'), findsOne);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    tester.view.physicalSize = _kTallDesktop;
+    await tester.pumpAndSettle();
+    expect(toolbar, findsOne);
+    expect(find.text('All Books'), findsOne);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('13. phone, tablet, and desktop window sizes all render a usable '
       'layout without overflow or exceptions', (tester) async {
@@ -197,8 +185,10 @@ void main() {
     ]) {
       await pumpLibrary(tester, size);
       expect(find.text('All Books'), findsOne, reason: 'at size $size');
+      expect(find.text('Top Shelf'), findsOne);
       expect(find.text('Shelf'), findsOne, reason: 'at size $size');
       expect(find.text('List'), findsOne, reason: 'at size $size');
+      expect(find.byTooltip('Journal').hitTestable(), findsOne);
       expect(tester.takeException(), isNull, reason: 'at size $size');
     }
   });

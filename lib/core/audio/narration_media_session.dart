@@ -1,10 +1,30 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'narration_diagnostics.dart';
+
+/// The Android narration bridge already owns audio focus for this transport.
+Future<void> prepareNarrationPlayer(
+  AudioPlayer player,
+  List<Future<void>> preparation,
+) async {
+  await Future.wait([
+    ...preparation,
+    if (Platform.isAndroid)
+      player.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            contentType: AndroidContentType.speech,
+            audioFocus: AndroidAudioFocus.none,
+          ),
+        ),
+      ),
+  ]);
+}
 
 /// What the lock screen and Control Center show for spoken narration.
 @immutable
@@ -161,19 +181,24 @@ class _NoopNarrationMediaPlatform implements NarrationMediaPlatform {
 /// One app-wide owner of the system's now-playing slot. The Bible reader and
 /// the tag popup each take a [NarrationMediaLease]; the newest lease receives
 /// the lock screen buttons and interruptions, and giving it up hands them
-/// back to the previous one. Off iOS every call is a no-op.
+/// back to the previous one. Off iOS and Android every call is a no-op.
 class NarrationMediaSession with WidgetsBindingObserver {
   NarrationMediaSession({
     NarrationMediaPlatform? platform,
     bool? supported,
     bool observeLifecycle = true,
-  }) : supported = supported ?? Platform.isIOS,
-       _platform = platform ?? _defaultPlatform(supported ?? Platform.isIOS) {
+  }) : supported = supported ?? _platformSupported,
+       _platform =
+           platform ?? _defaultPlatform(supported ?? _platformSupported) {
     _platform.listen(_onEvent);
     if (this.supported && observeLifecycle) {
       WidgetsFlutterBinding.ensureInitialized().addObserver(this);
     }
   }
+
+  /// iOS: audio background mode. Android: a media-playback foreground service
+  /// (NarrationMediaBridge.kt) keeps speech alive behind a locked screen.
+  static bool get _platformSupported => Platform.isIOS || Platform.isAndroid;
 
   static NarrationMediaPlatform _defaultPlatform(bool supported) => supported
       ? MethodChannelNarrationMediaPlatform()

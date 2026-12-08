@@ -7,7 +7,7 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
   Future<void> _skipReaderChapter(bool forward) async {
     if (!mounted ||
         _bundledSkipInProgress ||
-        (_macAutoScroll?.isScrolling ?? false)) {
+        (_macAutoScroll?.isNarrationPlaying ?? false)) {
       return;
     }
     final current = _liveVisibleLocation.value;
@@ -22,7 +22,7 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
       );
       if (target == null ||
           !mounted ||
-          (_macAutoScroll?.isScrolling ?? false)) {
+          (_macAutoScroll?.isNarrationPlaying ?? false)) {
         return;
       }
       await _navigateToBlockId(target.blockId, recordHistory: true);
@@ -79,11 +79,15 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
       final names = <int, String>{
         for (final book in books) book.bookNumber: book.bookName,
       };
-      final latest = await NavigationHistoryService.instance.fetchLatest();
-      final targetBook = latest?.book ?? _bookNumber;
-      final targetChapter = latest?.chapter ?? _chapter;
-      final targetVerse = latest?.verse ?? _verse;
+      final initial = widget.initialLocation;
+      final latest = initial == null
+          ? await NavigationHistoryService.instance.fetchLatest()
+          : null;
+      final targetBook = initial?.bookNumber ?? latest?.book ?? _bookNumber;
+      final targetChapter = initial?.chapter ?? latest?.chapter ?? _chapter;
+      final targetVerse = initial?.verse ?? latest?.verse ?? _verse;
       final targetBlockId =
+          initial?.blockId ??
           latest?.blockId ??
           await db.loadBlockIdForVerse(
             bookNumber: targetBook,
@@ -291,6 +295,7 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
       alternateStrongsIds: source.alternateStrongsIds,
       onStrongsChanged: (id) => activeSource = source.withStrongsId(id),
       mappedPhrase: source.phrase,
+      mappedLocation: (blockId: source.blockId, phraseIndex: source.tokenIndex),
       morphologyTag: source.morphologyTag,
       startOnOccurrences: startOnOccurrences,
       occurrenceViewState: source.occurrenceState,
@@ -355,15 +360,17 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
     });
   }
 
-  Future<void> _openReferencePicker(BuildContext context) async {
+  Future<void> _openReferencePicker(
+    BuildContext context,
+    BibleReaderLocation displayLocation,
+  ) async {
     _resetRapidTagArmed();
     final selection = await showViewerReferencePicker(
       context,
-      initialBookNumber: _bookNumber,
-      initialChapter: _chapter,
-      initialVerse: _verse,
-      largerPhoneControls:
-          Platform.isIOS && MediaQuery.sizeOf(context).shortestSide < 600,
+      initialBookNumber: displayLocation.bookNumber,
+      initialChapter: displayLocation.chapter,
+      initialVerse: displayLocation.verse,
+      largerPhoneControls: useLargePhonePassageControls(context),
       fontScale: _fontScale,
       fontScaleListenable: _referencePickerFontScale,
     );
@@ -399,30 +406,6 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
       );
     }
     await _openBibleSearchBlock(selection.blockId);
-  }
-
-  Future<void> _navigateBibleSearchHit(int delta) async {
-    final session = _activeBibleSearchSession;
-    if (session == null || session.results.isEmpty) return;
-    if (delta > 0 && !session.hasNext) return;
-    if (delta < 0 && !session.hasPrevious) return;
-
-    final nextIndex = session.currentIndex + delta;
-    if (nextIndex < 0 || nextIndex >= session.results.length) return;
-
-    final nextSession = session.copyWithIndex(nextIndex);
-    final nextResult = session.results[nextIndex];
-    if (!mounted) return;
-    setState(() {
-      _activeBibleSearchSession = nextSession;
-      _lastSearchTerm = nextSession.query;
-    });
-    unawaited(
-      AppSettingsService.instance.saveLastBibleSearchSessionJson(
-        BibleSearchSessionSnapshot.fromSession(nextSession).toJsonString(),
-      ),
-    );
-    await _openBibleSearchBlock(nextResult.blockId);
   }
 
   Future<void> _openTopics(BuildContext context) async {
@@ -613,16 +596,21 @@ extension _BibleExplorerScreenNavigation on _BibleExplorerScreenState {
   }
 
   Future<void> _openMarkupSettings() async {
-    final apply = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
+    final result = await Navigator.of(context).push<Object>(
+      MaterialPageRoute<Object>(
         builder: (_) => MarkupSettingsScreen(
           canApplyHighlight: _rangeSelection.hasCompletedRange,
+          returnBibleReviewSelection: true,
         ),
       ),
     );
     if (!mounted) return;
     await _reloadDefaultHighlight();
-    if (apply == true && mounted && _rangeSelection.hasCompletedRange) {
+    if (!mounted) return;
+    setState(() => _highlightRefreshTick++);
+    if (result is ViewerSearchSelection) {
+      await _openBlockId(result.blockId);
+    } else if (result == true && _rangeSelection.hasCompletedRange) {
       await _applyDefaultMarkup();
     }
   }

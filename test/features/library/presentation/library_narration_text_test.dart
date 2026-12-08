@@ -34,6 +34,27 @@ void main() {
       expect(prepareLibraryNarrationText(e.value), e.value);
     }
   });
+  test('cross-chapter ranges name both chapters and preserve source spans', () {
+    const expected =
+        'Jonah chapter one verse seven through chapter two verse nine';
+    for (final citation in [
+      'Jonah 1:7–2:9',
+      'Jonah 1:7-2:9',
+      'Jonah 1:7 to 2:9',
+    ]) {
+      final source = 'Before $citation. After.';
+      final spans = librarySpeechSpans(source);
+      expect(prepareLibraryNarrationText(source), 'Before $expected. After.');
+      expect(spans, hasLength(1));
+      expect(source.substring(spans.single.start, spans.single.end), citation);
+      expect(spans.single.spoken, expected);
+    }
+    expect(prepareLibraryNarrationText('Jonah (1:7–2:9).'), '$expected.');
+    expect(
+      prepareLibraryNarrationText('Jonah 1:7–2:9; 3:1–4:2.'),
+      '$expected and chapter three verse one through chapter four verse two.',
+    );
+  });
   test('pagination and book codes are silent; meaningful brackets survive', () {
     const source =
         'First [24] paragraph. SC 23.3\n\nSecond [editorial note] paragraph. WOR138.3';
@@ -45,6 +66,9 @@ void main() {
     expect(source, contains('[24]'));
     for (final s in [
       'Mark 5:6-3',
+      'Jonah 2:9–1:7',
+      'Jonah 2:9 to 1:7',
+      'Jonah 1:7 to 2:0',
       'John 3:16a',
       'John 0:1',
       'The ratio is 5:2.',

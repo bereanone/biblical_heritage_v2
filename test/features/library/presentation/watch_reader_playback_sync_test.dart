@@ -183,7 +183,12 @@ void main() {
       WatchLibraryCatalog.playback.value = WatchLibraryPlayback.fromNative(
         native,
       );
-      await tester.pump();
+      for (var i = 0; i < 100 && find.text('Pause').evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
       expect(find.text('Pause'), findsOneWidget);
       expect(find.text('Looping chapter 2, paragraph 1'), findsOneWidget);
       expect(revealed, contains('1'));
@@ -196,16 +201,22 @@ void main() {
       await tester.pump();
       expect(find.text('Pause'), findsOneWidget);
       expect(commands.last['command'], 'start');
-      await tester.tap(find.byTooltip('Looping chapter 2, paragraph 1'));
-      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const ValueKey('elibrary-audio-loop')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.tap(find.text('Loop book'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       expect(commands.last['command'], 'loop:book');
       expect(find.text('Looping Lessons on Faith'), findsOneWidget);
       await tester.tap(find.byTooltip('Reading speed'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('1.25×'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(1.25);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close audio settings'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       expect(commands.last['command'], 'rate:1.25');
       expect(find.text('Speed 1.25×'), findsOneWidget);
       expect(
@@ -214,7 +225,9 @@ void main() {
         reason: 'Speed uses the same Watch-owned phone player',
       );
 
-      await tester.runAsync(() => key.currentState!.playFromParagraph('1'));
+      final playback = key.currentState!.playFromParagraph('1');
+      await tester.pump(const Duration(milliseconds: 10));
+      await playback;
       await tester.pump();
       expect(
         commands.where((c) => c['command'] == 'seek').last,

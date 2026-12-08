@@ -14,6 +14,7 @@ import '../data/library_catalog_service.dart';
 import '../data/library_item_availability.dart';
 import 'recorded_library_audio_controls.dart';
 import 'watch_library_playback.dart';
+import '../../reader/presentation/narration_pronunciation.dart';
 
 /// The Watch receives names and contents only. Recordings stay on the iPhone.
 class WatchLibraryCatalog {
@@ -25,6 +26,28 @@ class WatchLibraryCatalog {
 
   static void _receivePlayback(Object? value) {
     playback.value = WatchLibraryPlayback.fromNative(value);
+  }
+
+  static Future<void> visibleReader(String mode, {String? bookId}) async {
+    if (!Platform.isIOS) return;
+    initialize();
+    final current = playback.value;
+    final sameReader =
+        current?.mode == mode &&
+        (mode == 'bible' || bookId == null || current?.bookId == bookId);
+    try {
+      if (!sameReader) await WatchPlaybackHandoff.pauseReaders();
+      _receivePlayback(
+        await channel.invokeMethod<Object?>('readerVisible', {
+          'mode': mode,
+          'bookId': ?bookId,
+        }),
+      );
+    } on MissingPluginException {
+      // Older installed companion; ordinary saved playback remains available.
+    } on PlatformException catch (error) {
+      debugPrint('Watch reader selection could not synchronize: $error');
+    }
   }
 
   static Future<void> _readPlayback() async {
@@ -47,9 +70,9 @@ class WatchLibraryCatalog {
     final state = await channel.invokeMethod<Object?>('readerCommand', {
       'bookId': bookId,
       'command': command,
-      if (chapter != null) 'chapter': chapter,
+      'chapter': ?chapter,
       if (position != null) 'position_ms': position.inMilliseconds,
-      if (play != null) 'play': play,
+      'play': ?play,
     });
     _receivePlayback(state);
   }
@@ -89,7 +112,26 @@ class WatchLibraryCatalog {
     })().whenComplete(() => _pending = null);
   }
 
+  static Future<void> syncChapterPronunciations(
+    Map<String, String> rules,
+  ) async {
+    if (!Platform.isIOS) return;
+    try {
+      await channel.invokeMethod<void>('chapterPronunciations', rules);
+    } on MissingPluginException {
+      // Older native counterpart.
+    } on PlatformException catch (error) {
+      debugPrint('Watch chapter pronunciations could not synchronize: $error');
+    }
+  }
+
   static Future<void> _refresh() async {
+    final pronunciations = await AppSettingsService.instance.loadRawSetting(
+      'narration_pronunciations_v1',
+    );
+    await syncChapterPronunciations(
+      decodeNarrationPronunciations(pronunciations),
+    );
     final raw = await AppSettingsService.instance.loadRawSetting(
       'elibrary_top_shelf_v1',
     );

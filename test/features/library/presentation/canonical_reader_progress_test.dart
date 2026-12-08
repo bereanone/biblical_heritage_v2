@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -53,12 +52,11 @@ void main() {
       });
       final source = File(p.join(dir.path, 'book.html'));
       await source.writeAsString(
-        '<h2>Chapter One</h2>' +
-            List.generate(
+        '<h2>Chapter One</h2>${List.generate(
               60,
               (i) =>
                   '<p>Paragraph $i. Read these words and keep your place.</p>',
-            ).join(),
+            ).join()}',
       );
       await const LibraryDocumentCanonicalizer().canonicalize(
         db: db,

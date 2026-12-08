@@ -20,6 +20,28 @@ class _Target implements ReaderAutoScrollTarget {
 }
 
 void main() {
+  test('explicit playback leaves silent scrolling and respects Audio Off', () {
+    final controller = MacReaderAutoScrollController(
+      scrollTarget: _Target(),
+      preferences: const MacAutoscrollPreferences(audioEnabled: true),
+      narrationControlsPacing: true,
+      driveFrames: false,
+    );
+    addTearDown(controller.dispose);
+    controller.toggle(silent: true);
+    controller.stopForManualInteraction();
+    controller.startNarration();
+    expect(controller.isNarrationMode, isTrue);
+    expect(controller.isScrolling, isTrue);
+    controller.stopForManualInteraction();
+    controller.updatePreferences(
+      const MacAutoscrollPreferences(audioEnabled: false),
+    );
+    controller.startNarration();
+    expect(controller.isScrolling, isFalse);
+    expect(controller.audioEnabled, isFalse);
+  });
+
   test(
     'toolbar silent session uses arrow speed steps despite saved audio setting',
     () {
@@ -52,23 +74,29 @@ void main() {
     },
   );
 
-  test('Up from silent pause reverses the page without changing speech rate', () {
-    final target = _Target();
-    final controller = MacReaderAutoScrollController(
-      scrollTarget: target,
-      preferences: const MacAutoscrollPreferences(audioEnabled: true, speechRate: 0.75),
-      narrationControlsPacing: true,
-      driveFrames: false,
-    );
-    addTearDown(controller.dispose);
-    controller.toggle(silent: true);
-    controller.advanceUpward();
-    expect(controller.signedStep, -1);
-    expect(controller.speechRate, 0.75);
-    controller.tick(Duration.zero);
-    controller.tick(const Duration(milliseconds: 20));
-    expect(target.offset, lessThan(0));
-  });
+  test(
+    'Up from silent pause reverses the page without changing speech rate',
+    () {
+      final target = _Target();
+      final controller = MacReaderAutoScrollController(
+        scrollTarget: target,
+        preferences: const MacAutoscrollPreferences(
+          audioEnabled: true,
+          speechRate: 0.75,
+        ),
+        narrationControlsPacing: true,
+        driveFrames: false,
+      );
+      addTearDown(controller.dispose);
+      controller.toggle(silent: true);
+      controller.advanceUpward();
+      expect(controller.signedStep, -1);
+      expect(controller.speechRate, 0.75);
+      controller.tick(Duration.zero);
+      controller.tick(const Duration(milliseconds: 20));
+      expect(target.offset, lessThan(0));
+    },
+  );
 
   test('voice rate restores fine increments and bounds invalid settings', () {
     expect(

@@ -26,7 +26,7 @@ class ViewerHistorySheet extends StatelessWidget {
       child: ListView.separated(
         shrinkWrap: true,
         itemCount: entries.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final entry = entries[index];
           final when = DateTime.fromMillisecondsSinceEpoch(entry.timestamp);

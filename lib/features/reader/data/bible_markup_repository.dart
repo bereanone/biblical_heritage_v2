@@ -7,9 +7,11 @@ class BibleVerseMarkup {
   const BibleVerseMarkup({
     this.markedVerseKeys = const {},
     this.taggedVerseKeys = const {},
+    this.studyTags = const {},
   });
   final Set<String> markedVerseKeys;
   final Set<String> taggedVerseKeys;
+  final Map<String, List<String>> studyTags;
 }
 
 class BibleMarkupRepository {
@@ -27,6 +29,7 @@ class BibleMarkupRepository {
   Future<BibleVerseMarkup> loadVerseMarkup({
     required List<VerseLine> lines,
     required Map<int, String> bookNamesByNumber,
+    bool includeStudyTags = false,
   }) async {
     if (lines.isEmpty) return const BibleVerseMarkup();
 
@@ -95,7 +98,93 @@ class BibleMarkupRepository {
     return BibleVerseMarkup(
       markedVerseKeys: markedVerseKeys,
       taggedVerseKeys: taggedVerseKeys,
+      studyTags: includeStudyTags
+          ? await _loadStudyTags(db, groupsByChapter)
+          : const {},
     );
+  }
+
+  Future<List<String>> loadStudyTagsForVerse(
+    int book,
+    int chapter,
+    int verse,
+  ) async {
+    final group = _VerseChapterGroup(bookNumber: book, chapter: chapter);
+    group.verses.add(verse);
+    final db = _database ?? await UserDatabase.instance.database;
+    return (await _loadStudyTags(db, {
+          _chapterKey(book, chapter): group,
+        }))[_verseKey(book, chapter, verse)] ??
+        const [];
+  }
+
+  Future<Map<String, List<String>>> _loadStudyTags(
+    Database db,
+    Map<String, _VerseChapterGroup> groups,
+  ) async {
+    final tags = <String, Set<String>>{};
+    final hasLegacyEnd = (await db.rawQuery(
+      'PRAGMA table_info(hash_tags)',
+    )).any((column) => column['name'] == 'verse_end');
+    final legacyEnd = hasLegacyEnd
+        ? 'MAX(verse_number, COALESCE(verse_end, verse_number))'
+        : 'verse_number';
+    for (final group in groups.values) {
+      final rows = await db.rawQuery(
+        '''
+        SELECT tag AS name, verse_number AS verse_start,
+               $legacyEnd AS verse_end
+        FROM hash_tags
+        WHERE book_number = ? AND chapter_number = ?
+          AND $legacyEnd >= ?
+          AND verse_number <= ?
+          AND COALESCE(deleted_at_utc, '') = ''
+          AND COALESCE(trashed_at_utc, '') = ''
+          AND COALESCE(trashed_reason, '') = ''
+          AND COALESCE(trash_batch_id, '') = ''
+        UNION
+        SELECT g.name, i.verse_start, MAX(i.verse_start, i.verse_end)
+        FROM tag_items i JOIN tag_groups g ON g.id = i.tag_group_id
+        WHERE i.book_id = ? AND i.chapter = ?
+          AND MAX(i.verse_start, i.verse_end) >= ? AND i.verse_start <= ?
+          AND g.tag_kind = 'hash'
+          AND COALESCE(i.deleted_at, '') = '' AND COALESCE(g.deleted_at, '') = ''
+          AND COALESCE(i.trashed_at, '') = '' AND COALESCE(g.trashed_at, '') = ''
+          AND COALESCE(i.trashed_reason, '') = '' AND COALESCE(g.trashed_reason, '') = ''
+          AND COALESCE(i.trash_batch_id, '') = '' AND COALESCE(g.trash_batch_id, '') = ''
+      ''',
+        [
+          group.bookNumber,
+          group.chapter,
+          group.minVerse,
+          group.maxVerse,
+          group.bookNumber,
+          group.chapter,
+          group.minVerse,
+          group.maxVerse,
+        ],
+      );
+      for (final row in rows) {
+        final name = (row['name'] as String? ?? '').trim().replaceFirst(
+          RegExp(r'^#+'),
+          '',
+        );
+        if (name.isEmpty) continue;
+        final start = row['verse_start'] as int;
+        final end = row['verse_end'] as int;
+        for (final verse in group.verses) {
+          if (verse >= start && verse <= end) {
+            tags
+                .putIfAbsent(
+                  _verseKey(group.bookNumber, group.chapter, verse),
+                  () => {},
+                )
+                .add(name);
+          }
+        }
+      }
+    }
+    return tags.map((key, names) => MapEntry(key, names.toList()..sort()));
   }
 
   Future<List<String>> loadTagNamesForVerses(List<VerseLine> lines) async {
@@ -154,7 +243,7 @@ class BibleMarkupRepository {
     final rows = await db.rawQuery('''
       SELECT verse_ref
       FROM highlights
-      WHERE verse_ref IN ($placeholders)
+      WHERE verse_ref IN ($placeholders) AND deleted_at IS NULL
       ''', verseRefs);
     for (final row in rows) {
       final verseRef = row['verse_ref']?.toString().trim() ?? '';

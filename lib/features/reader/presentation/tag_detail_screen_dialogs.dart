@@ -6,12 +6,16 @@ class _ContentItemDialog extends StatefulWidget {
     required this.tag,
     required this.fontScale,
     this.category,
+    this.after,
+    this.afterPosition,
   });
 
   final HashTagRepository repository;
   final String tag;
   final String? category;
   final double fontScale;
+  final HashTagEntry? after;
+  final int? afterPosition;
 
   @override
   State<_ContentItemDialog> createState() => _ContentItemDialogState();
@@ -413,6 +417,7 @@ class _ContentItemDialogState extends State<_ContentItemDialog> {
         referenceCode: referenceCode,
         noteFormatJson: noteFormatJson,
         allowBlank: _media.isNotEmpty,
+        after: widget.after,
       );
       if (inserted <= 0) {
         throw StateError('No row was inserted.');
@@ -451,7 +456,7 @@ class _ContentItemDialogState extends State<_ContentItemDialog> {
       }
 
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(inserted);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -522,7 +527,9 @@ class _ContentItemDialogState extends State<_ContentItemDialog> {
     final outlineColor = TagDialogStyles.outlineColor(theme);
     return AlertDialog(
       title: Text(
-        'Add note to ${widget.tag}',
+        widget.afterPosition == null
+            ? 'Add note to ${widget.tag}'
+            : 'Add note after entry ${widget.afterPosition}',
         style: TagDialogStyles.titleTextStyle(
           theme,
           widget.fontScale,

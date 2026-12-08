@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../../core/database/study_bible_database.dart';
+import '../../journal/data/journal_repository.dart';
+import '../../journal/presentation/study_location_notes.dart';
 import '../data/bible_markup_repository.dart';
 import 'viewer_acrostic_block.dart';
 import 'viewer_heading_block.dart';
@@ -25,6 +27,8 @@ class ViewerInterlinearBody extends StatefulWidget {
     required this.settings,
     required this.onSelectVerse,
     this.onOpenCrossReferences,
+    this.onOpenStudyNotes,
+    this.studyNoteLocations = const {},
     required this.onSelectBlockId,
     this.onTapSelectedRange = _noop,
     this.rangeSelection = const ViewerRangeSelection(),
@@ -40,6 +44,8 @@ class ViewerInterlinearBody extends StatefulWidget {
   final ViewerInterlinearSettings settings;
   final ValueChanged<VerseLine> onSelectVerse;
   final ValueChanged<VerseLine>? onOpenCrossReferences;
+  final ValueChanged<VerseLine>? onOpenStudyNotes;
+  final Set<String> studyNoteLocations;
   final ValueChanged<int> onSelectBlockId;
   final VoidCallback onTapSelectedRange;
   final ViewerRangeSelection rangeSelection;
@@ -62,7 +68,7 @@ class _ViewerInterlinearBodyState extends State<ViewerInterlinearBody> {
       <String, Map<int, AcrosticRecord>>{};
   final Map<String, Map<int, List<InterlinearTokenRecord>>> _tokenCache =
       <String, Map<int, List<InterlinearTokenRecord>>>{};
-  final Map<String, Set<String>> _markupCache = <String, Set<String>>{};
+  final Map<String, BibleVerseMarkup> _markupCache = {};
   int? _lastScrolledBlockId;
   int _recenterToken = 0;
   bool _userIsScrolling = false;
@@ -163,7 +169,8 @@ class _ViewerInterlinearBodyState extends State<ViewerInterlinearBody> {
     if (cachedMarkups == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         try {
-          final markups = await BibleMarkupRepository().loadMarkedVerseKeys(
+          final markups = await BibleMarkupRepository().loadVerseMarkup(
+            includeStudyTags: widget.onOpenStudyNotes != null,
             lines: passage.lines,
             bookNamesByNumber: {
               for (final line in passage.lines)
@@ -293,9 +300,11 @@ class _ViewerInterlinearBodyState extends State<ViewerInterlinearBody> {
                 fontScale: widget.fontScale,
                 settings: widget.settings,
                 isSelected: _matchesSelectedLine(line),
-                hasUserMarkup: (cachedMarkups ?? const <String>{}).contains(
-                  '${line.bookNumber}:${line.chapter}:${line.verse}',
-                ),
+                hasUserMarkup:
+                    (cachedMarkups?.markedVerseKeys ?? const <String>{})
+                        .contains(
+                          '${line.bookNumber}:${line.chapter}:${line.verse}',
+                        ),
                 showChapterNumber:
                     previousVerseLine == null ||
                     previousVerseLine.bookNumber != line.bookNumber ||
@@ -307,6 +316,21 @@ class _ViewerInterlinearBodyState extends State<ViewerInterlinearBody> {
                 onVerseNumberTap: widget.onOpenCrossReferences == null
                     ? null
                     : () => widget.onOpenCrossReferences!(line),
+                onOpenStudyNotes:
+                    widget.onOpenStudyNotes != null &&
+                        ((cachedMarkups?.studyTags.containsKey(
+                                  '${line.bookNumber}:${line.chapter}:${line.verse}',
+                                ) ??
+                                false) ||
+                            widget.studyNoteLocations.contains(
+                              JournalContext.verseKey(
+                                line.bookNumber,
+                                line.chapter,
+                                line.verse,
+                              ),
+                            ))
+                    ? () => widget.onOpenStudyNotes!(line)
+                    : null,
                 onOpenStrongs: (strongsId) {
                   showViewerStrongsPageOne(
                     context,
@@ -481,6 +505,7 @@ class _InterlinearVerseFlow extends StatefulWidget {
     required this.showTopDivider,
     required this.onTap,
     this.onVerseNumberTap,
+    this.onOpenStudyNotes,
     required this.onOpenStrongs,
   });
 
@@ -496,6 +521,7 @@ class _InterlinearVerseFlow extends StatefulWidget {
   final bool showTopDivider;
   final VoidCallback onTap;
   final VoidCallback? onVerseNumberTap;
+  final VoidCallback? onOpenStudyNotes;
   final ValueChanged<String> onOpenStrongs;
 
   @override
@@ -552,6 +578,7 @@ class _InterlinearVerseFlowState extends State<_InterlinearVerseFlow> {
         showTopDivider: widget.showTopDivider,
         onTap: widget.onTap,
         onVerseNumberTap: widget.onVerseNumberTap,
+        onOpenStudyNotes: widget.onOpenStudyNotes,
         onOpenStrongs: widget.onOpenStrongs,
       );
     }
@@ -614,6 +641,7 @@ class _InterlinearVerseFlowState extends State<_InterlinearVerseFlow> {
           showTopDivider: widget.showTopDivider,
           onTap: widget.onTap,
           onVerseNumberTap: widget.onVerseNumberTap,
+          onOpenStudyNotes: widget.onOpenStudyNotes,
           onOpenStrongs: widget.onOpenStrongs,
         );
       },
@@ -634,6 +662,7 @@ class _InterlinearVerseContent extends StatelessWidget {
     required this.showTopDivider,
     required this.onTap,
     this.onVerseNumberTap,
+    this.onOpenStudyNotes,
     required this.onOpenStrongs,
   });
 
@@ -648,6 +677,7 @@ class _InterlinearVerseContent extends StatelessWidget {
   final bool showTopDivider;
   final VoidCallback onTap;
   final VoidCallback? onVerseNumberTap;
+  final VoidCallback? onOpenStudyNotes;
   final ValueChanged<String> onOpenStrongs;
 
   @override
@@ -727,6 +757,7 @@ class _InterlinearVerseContent extends StatelessWidget {
                 style: headerStyle,
                 fontScale: fontScale,
                 onVerseNumberTap: onVerseNumberTap,
+                onOpenStudyNotes: onOpenStudyNotes,
               ),
               const SizedBox(height: 2),
               Directionality(
@@ -767,6 +798,7 @@ class _InterlinearHeaderRow extends StatelessWidget {
     required this.style,
     required this.fontScale,
     this.onVerseNumberTap,
+    this.onOpenStudyNotes,
   });
 
   final int verse;
@@ -777,6 +809,7 @@ class _InterlinearHeaderRow extends StatelessWidget {
   final TextStyle style;
   final double fontScale;
   final VoidCallback? onVerseNumberTap;
+  final VoidCallback? onOpenStudyNotes;
 
   @override
   Widget build(BuildContext context) {
@@ -785,13 +818,20 @@ class _InterlinearHeaderRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _VerseNumberChip(
-            verse: verse,
-            chapter: chapter,
-            showChapterNumber: showChapterNumber,
-            hasUserMarkup: hasUserMarkup,
-            fontScale: fontScale,
-            onTap: onVerseNumberTap,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _VerseNumberChip(
+                verse: verse,
+                chapter: chapter,
+                showChapterNumber: showChapterNumber,
+                hasUserMarkup: hasUserMarkup,
+                fontScale: fontScale,
+                onTap: onVerseNumberTap,
+              ),
+              if (onOpenStudyNotes != null)
+                StudyLocationMarker(onPressed: onOpenStudyNotes!),
+            ],
           ),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: style)),

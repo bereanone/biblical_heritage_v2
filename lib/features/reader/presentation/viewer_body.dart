@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../../core/database/study_bible_database.dart';
+import '../../journal/data/journal_repository.dart';
 import '../data/bible_markup_repository.dart';
 import '../data/highlights_repository.dart';
 import 'viewer_acrostic_block.dart';
@@ -90,11 +92,15 @@ class ViewerBody extends StatefulWidget {
     required this.data,
     required this.bookNamesByNumber,
     required this.selectedBlockId,
+    required this.liveLocation,
+    this.playbackLocation,
     required this.fontScale,
     required this.onVisibleIdChanged,
     this.onSelectionVisibilityChanged,
     required this.onSelectVerse,
     this.onOpenCrossReferences,
+    this.onOpenStudyNotes,
+    this.studyNoteLocations = const {},
     this.onSelectVerseNumber = _noopVerseSelection,
     this.onSelectTokenLongPress,
     this.onTokenLongPressEnd,
@@ -122,12 +128,17 @@ class ViewerBody extends StatefulWidget {
   final int anchorBlockId;
   final ViewerDataController data;
   final Map<int, String> bookNamesByNumber;
+  // The selection remains a scroll target; the active row tracks the header.
   final int? selectedBlockId;
+  final ValueListenable<BibleVisibleLocation?> liveLocation;
+  final BibleVisibleLocation? playbackLocation;
   final double fontScale;
   final ValueChanged<int> onVisibleIdChanged;
   final ValueChanged<bool>? onSelectionVisibilityChanged;
   final ValueChanged<VerseLine> onSelectVerse;
   final ValueChanged<VerseLine>? onOpenCrossReferences;
+  final ValueChanged<VerseLine>? onOpenStudyNotes;
+  final Set<String> studyNoteLocations;
   final ValueChanged<VerseLine> onSelectVerseNumber;
   final void Function(VerseLine line, int tokenIndex)? onSelectTokenLongPress;
   final void Function(VerseLine line, int tokenIndex)?
@@ -795,6 +806,7 @@ class _ViewerBodyState extends State<ViewerBody> {
                 .loadVerseMarkup(
                   lines: loadedLines,
                   bookNamesByNumber: widget.bookNamesByNumber,
+                  includeStudyTags: widget.onOpenStudyNotes != null,
                 );
             _verseMarkupFetchInFlight.remove(markupRequestKey);
             if (!mounted || markupGeneration != _verseMarkupGeneration) return;
@@ -945,7 +957,9 @@ class _ViewerBodyState extends State<ViewerBody> {
                         ViewerVerseLine(
                           line: line,
                           style: bodyStyle,
-                          isSelected: selectedBlockId == blockId,
+                          isSelected: widget.anchorBlockId == blockId,
+                          liveLocation: widget.liveLocation,
+                          playbackLocation: widget.playbackLocation,
                           underlineMappedStrongs: widget.underlineMappedStrongs,
                           selectedMappedTokenIndex:
                               widget.selectedMappedBlockId == blockId
@@ -993,6 +1007,21 @@ class _ViewerBodyState extends State<ViewerBody> {
                           onVerseNumberTap: widget.onOpenCrossReferences == null
                               ? null
                               : () => widget.onOpenCrossReferences!(line),
+                          onOpenStudyNotes:
+                              widget.onOpenStudyNotes != null &&
+                                  ((cachedVerseMarkups?.studyTags.containsKey(
+                                            numericVerseKey,
+                                          ) ??
+                                          false) ||
+                                      widget.studyNoteLocations.contains(
+                                        JournalContext.verseKey(
+                                          line.bookNumber,
+                                          line.chapter,
+                                          line.verse,
+                                        ),
+                                      ))
+                              ? () => widget.onOpenStudyNotes!(line)
+                              : null,
                           onVerseNumberLongPress: () =>
                               widget.onSelectVerseNumber(line),
                           onVerseNumberLongPressMoveDetails:

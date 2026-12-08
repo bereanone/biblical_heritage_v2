@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'viewer_interlinear_settings.dart';
 
@@ -109,12 +110,35 @@ class _ViewerInterlinearSettingsScreenState
           const SizedBox(height: 12),
           Text('Language Source', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
+          Text(
+            'Greek · Scrivener’s 1894 Textus Receptus\n'
+            'Hebrew and Aramaic · Westminster Leningrad Codex',
+            style: theme.textTheme.bodyMedium,
+          ),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
-            children: const [
-              Chip(label: Text('Bible Tokens (Original Language)')),
+            children: [
+              TextButton(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://github.com/openscriptures/morphhb'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text(
+                  'Original work of the Open Scriptures Hebrew Bible',
+                ),
+              ),
+              TextButton(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://creativecommons.org/licenses/by/4.0/'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text('CC BY 4.0'),
+              ),
             ],
+          ),
+          Text(
+            'Word forms and grammar adapted for the KJV interlinear.',
+            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 18),
           Text('Word Order', style: theme.textTheme.titleMedium),

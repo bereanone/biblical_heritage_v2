@@ -141,7 +141,11 @@ class TagNoteAudioCache {
         final bakedSpeed = LocalNarrationPolicy.noteSynthesisSpeed(speed);
         final rendered = _testRender != null
             ? await _testRender!(text, bakedSpeed)
-            : await narrator!.renderClip(text: text, speed: bakedSpeed);
+            : await narrator!.renderClip(
+                text: text,
+                speed: bakedSpeed,
+                allowGeneration: prepareOnSave,
+              );
         try {
           final temporary = File('${target.path}.part');
           if (await temporary.exists()) await temporary.delete();
@@ -166,7 +170,7 @@ class TagNoteAudioCache {
   bool isCachedPath(String path) => path.contains('/tag_note_audio/');
 
   /// Called after a note is saved. Saving returns immediately; rendering is
-  /// queued on device. Playback never starts generation on a mobile cache miss.
+  /// queued on device. Playback never starts generation on a cache miss.
   void scheduleNoteText(
     String text, {
     required String entryKey,
@@ -175,7 +179,7 @@ class TagNoteAudioCache {
     final revision = (_entryRevision[entryKey] ?? 0) + 1;
     _entryRevision[entryKey] = revision;
     final lead = title?.trim() ?? '';
-    if (LocalNarrationPolicy.savedPlaybackOnly &&
+    if (LocalNarrationPolicy.limitsNotePreparation &&
         text.length + lead.length >
             LocalNarrationPolicy.maxMobileNoteCharacters) {
       debugPrint(

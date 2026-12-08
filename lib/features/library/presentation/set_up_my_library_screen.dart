@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/bootstrap/publisher_content.dart';
 import '../data/library_setup_invitation_service.dart';
 import 'add_my_own_epub_screen.dart';
 import 'download_ellen_white_library_screen.dart';
 import 'import_pioneer_library_screen.dart';
+import 'top_shelf_screen.dart';
 
 /// The single, plain-language entry point for getting books into the
 /// library. Deliberately says nothing about Library Root, EPUB structure,
@@ -31,6 +33,48 @@ class SetUpMyLibraryScreen extends StatelessWidget {
     if (context.mounted) Navigator.of(context).pop();
   }
 
+  List<_SetupChoice> _choices(BuildContext context) {
+    void open(Widget screen) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    }
+
+    return [
+      if (PublisherContent.instance.coreOnly)
+        _SetupChoice(
+          icon: Icons.auto_stories_outlined,
+          title: 'Get Top Shelf',
+          subtitle: 'Download Top Shelf books to read offline.',
+          onTap: () => open(const TopShelfScreen()),
+        ),
+      _SetupChoice(
+        icon: Icons.cloud_download_outlined,
+        title: 'Download Ellen White Library',
+        subtitle: 'Get the official writings, ready to read.',
+        onTap: () => open(const DownloadEllenWhiteLibraryScreen()),
+      ),
+      _SetupChoice(
+        icon: Icons.collections_bookmark_outlined,
+        title: 'Pioneer Library',
+        subtitle: 'Download Pioneer books or import your own collection.',
+        onTap: () => open(const ImportPioneerLibraryScreen()),
+      ),
+      _SetupChoice(
+        icon: Icons.menu_book_outlined,
+        title: 'Import Book',
+        subtitle: 'Choose a supported EPUB. PDF reading is not available yet.',
+        onTap: () => open(const AddMyOwnEpubScreen()),
+      ),
+      _SetupChoice(
+        icon: Icons.skip_next_outlined,
+        title: 'Skip for Now',
+        subtitle: 'You can always come back to this later.',
+        onTap: () => _skipForNow(context),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -39,46 +83,7 @@ class SetUpMyLibraryScreen extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 700;
-            final choices = <_SetupChoice>[
-              _SetupChoice(
-                icon: Icons.cloud_download_outlined,
-                title: 'Download Ellen White Library',
-                subtitle: 'Get the official writings, ready to read.',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DownloadEllenWhiteLibraryScreen(),
-                  ),
-                ),
-              ),
-              _SetupChoice(
-                icon: Icons.collections_bookmark_outlined,
-                title: 'Pioneer Library',
-                subtitle:
-                    'Bring in a Pioneer collection or book you already have.',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ImportPioneerLibraryScreen(),
-                  ),
-                ),
-              ),
-              _SetupChoice(
-                icon: Icons.menu_book_outlined,
-                title: 'Import Book',
-                subtitle:
-                    'Choose a supported EPUB. PDF reading is not available yet.',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AddMyOwnEpubScreen(),
-                  ),
-                ),
-              ),
-              _SetupChoice(
-                icon: Icons.skip_next_outlined,
-                title: 'Skip for Now',
-                subtitle: 'You can always come back to this later.',
-                onTap: () => _skipForNow(context),
-              ),
-            ];
+            final choices = _choices(context);
 
             final content = ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),

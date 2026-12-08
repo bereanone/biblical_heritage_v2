@@ -20,6 +20,12 @@ class ReferenceSelection {
   final int verse;
 }
 
+bool useLargePhonePassageControls(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return (platform == TargetPlatform.iOS || platform == TargetPlatform.android) &&
+      MediaQuery.sizeOf(context).shortestSide < 600;
+}
+
 Future<ReferenceSelection?> showViewerReferencePicker(
   BuildContext context, {
   required int initialBookNumber,

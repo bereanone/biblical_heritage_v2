@@ -35,7 +35,7 @@ void main() {
     await db.execute(
       'CREATE TABLE tag_groups (id TEXT, name TEXT, tag_kind TEXT, deleted_at TEXT, trashed_at TEXT)',
     );
-    await db.execute('CREATE TABLE highlights (verse_ref TEXT)');
+    await db.execute('CREATE TABLE highlights (verse_ref TEXT, deleted_at TEXT)');
   });
   tearDown(() => db.close());
   Future<BibleVerseMarkup> load() => repository.loadVerseMarkup(

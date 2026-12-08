@@ -1,9 +1,16 @@
 import '../data/library_bible_book_aliases.dart';
+import '../../reader/presentation/bible_explorer_screen.dart';
+import '../../reader/presentation/bible_visible_location_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import '../../../core/database/study_bible_database.dart';
 import '../../reader/data/commentary_reference_parser.dart';
+import '../../reader/data/highlights_repository.dart';
+import '../../reader/presentation/highlight_popup.dart';
 import '../../reader/presentation/tag_quick_apply_helper.dart';
 import '../../reader/presentation/viewer_markup_span_builder.dart';
+import 'library_book_reader_selection_menu.dart';
 
 class LibraryVerseTarget {
   const LibraryVerseTarget(this.book, this.chapter, this.verse);
@@ -298,43 +305,438 @@ Future<String> tagLibraryPopupVerses(List<LibraryPopupVerse> verses) async {
       : 'No verses were added. Please check the active hashtag.';
 }
 
-Future<void> showLibraryVersePopup(
+Future<void> showBookBibleCitation(
   BuildContext context,
   String citation,
   double fontScale,
-) => showDialog<void>(
-  context: context,
-  builder: (_) => LibraryVersePopup(citation: citation, fontScale: fontScale),
+) => showLibraryVersePopup(
+  context,
+  citation,
+  fontScale,
+  onOpenBibleVerse: (verse) async {
+    final blockId = verse.blockId;
+    if (blockId == null) return;
+    await BibleExplorerScreen.openCitedVerse(
+      context,
+      BibleVisibleLocation(
+        blockId: blockId,
+        bookNumber: verse.target.book,
+        chapter: verse.target.chapter,
+        verse: verse.target.verse,
+      ),
+      returnLabel: 'Back to book',
+    );
+  },
 );
+
+Future<void> showLibraryVersePopup(
+  BuildContext context,
+  String citation,
+  double fontScale, {
+  String? archivedText,
+  Future<void> Function(LibraryPopupVerse)? onOpenBibleVerse,
+  bool openCitedVerseOnTap = false,
+}) async {
+  final verse = await showDialog<LibraryPopupVerse>(
+    context: context,
+    builder: (dialogContext) => LibraryVersePopup(
+      citation: citation,
+      fontScale: fontScale,
+      archivedText: archivedText,
+      openCitedVerseOnTap: openCitedVerseOnTap,
+      onOpenBibleVerse: onOpenBibleVerse == null
+          ? null
+          : (verse) => Navigator.of(dialogContext).pop(verse),
+    ),
+  );
+  if (context.mounted && verse != null) await onOpenBibleVerse?.call(verse);
+}
 
 class LibraryVersePopup extends StatefulWidget {
   const LibraryVersePopup({
     super.key,
     required this.citation,
     this.fontScale = 1,
+    this.archivedText,
     this.loader = loadLibraryPopupVerses,
     this.contextLoader = loadLibraryPopupContext,
     this.tagger = tagLibraryPopupVerses,
+    this.onOpenBibleVerse,
+    this.openCitedVerseOnTap = false,
   });
   final String citation;
   final double fontScale;
+  final String? archivedText;
   final Future<List<LibraryPopupVerse>> Function(String) loader;
   final Future<List<LibraryPopupVerse>> Function(List<LibraryPopupVerse>)
   contextLoader;
   final Future<String> Function(List<LibraryPopupVerse>) tagger;
+  final ValueChanged<LibraryPopupVerse>? onOpenBibleVerse;
+  final bool openCitedVerseOnTap; // Cited verses open without context view.
   @override
   State<LibraryVersePopup> createState() => _LibraryVersePopupState();
 }
+
+typedef _PopupVerseLayout = ({
+  LibraryPopupVerse verse,
+  int offset,
+  int end,
+  List<ViewerMarkupSegment> segments,
+});
 
 class _LibraryVersePopupState extends State<LibraryVersePopup> {
   late final Future<List<LibraryPopupVerse>> _verses = widget.loader(
     widget.citation,
   );
-  bool _busy = false;
-  bool _contextBusy = false;
+  bool _busy = false, _contextBusy = false;
   bool _showContext = false;
   List<LibraryPopupVerse>? _contextVerses;
   String? _message;
+  final _textKey = GlobalKey();
+  TextSelection? _selection;
+  ({int pointer, Offset position, TextSelection selection})? _selectionTap;
+  ({PointerDownEvent event, LibraryPopupVerse verse})? _contextTap;
+  bool _menuOpen = false;
+  final _highlights = <String, List<VerseHighlightRecord>>{};
+  final _verseLinks = <int, TapGestureRecognizer>{};
+
+  @override
+  void dispose() {
+    for (final link in _verseLinks.values) {
+      link.dispose();
+    }
+    super.dispose();
+  }
+
+  EditableTextState? get _editable {
+    EditableTextState? result;
+    void visit(Element element) {
+      if (element is StatefulElement && element.state is EditableTextState) {
+        result = element.state as EditableTextState;
+      } else {
+        element.visitChildren(visit);
+      }
+    }
+
+    _textKey.currentContext?.visitChildElements(visit);
+    return result;
+  }
+
+  void _selectionDown(PointerDownEvent event) {
+    final selection = _selection;
+    final editable = _editable?.renderEditable;
+    if (event.buttons != kPrimaryButton ||
+        editable == null ||
+        selection == null ||
+        selection.isCollapsed ||
+        !selection.isValid) {
+      return;
+    }
+    final local = editable.globalToLocal(event.position);
+    if (editable
+        .getBoxesForSelection(selection)
+        .any((box) => box.toRect().contains(local))) {
+      _selectionTap = (
+        pointer: event.pointer,
+        position: event.position,
+        selection: selection,
+      );
+    }
+  }
+
+  Future<void> _openRange(
+    TextSelection selection,
+    String text,
+    List<_PopupVerseLayout> passages,
+  ) async {
+    if (_menuOpen ||
+        !selection.isValid ||
+        selection.isCollapsed ||
+        selection.end > text.length) {
+      return;
+    }
+    final selected = selection.textInside(text).trim();
+    if (selected.isEmpty) return;
+    _menuOpen = true;
+    final verses = <LibraryPopupVerse>[];
+    final highlights = <TokenHighlightSelection>[];
+    for (final passage in passages) {
+      var offset = passage.offset;
+      final words = <ViewerMarkupSegment>[];
+      for (final segment in passage.segments) {
+        final end = offset + segment.text.length;
+        if (selection.start < end &&
+            selection.end > offset &&
+            segment.wordIndex != null) {
+          words.add(segment);
+        }
+        offset = end;
+      }
+      if (words.isEmpty) continue;
+      verses.add(passage.verse);
+      if (passage.verse.blockId == null) continue;
+      final tokens = words.map((word) => word.tokenIndex).whereType<int>();
+      highlights.add(
+        TokenHighlightSelection(
+          verseRef: passage.verse.label,
+          startWord: words.first.wordIndex,
+          endWord: words.last.wordIndex,
+          startToken: tokens.firstOrNull ?? 1,
+          endToken: tokens.lastOrNull ?? 1,
+        ),
+      );
+    }
+    final reference = switch (verses.length) {
+      0 => widget.citation,
+      1 => verses.first.label,
+      _
+          when verses.first.target.book == verses.last.target.book &&
+              verses.first.target.chapter == verses.last.target.chapter =>
+        '${verses.first.label}–${verses.last.target.verse}',
+      _ => verses.map((verse) => verse.label).join('; '),
+    };
+    ContextMenuController.removeAny();
+    _updateSelection(selection);
+    try {
+      final choice = await showLibrarySelectionRangeActionsSheet(
+        context,
+        payload: LibrarySelectionRangeActionsPayload(
+          referenceLabel: '$reference · KJV',
+          previewText: selected,
+          enableClearMarkup: false,
+        ),
+        fontScale: widget.fontScale,
+        showPlayFromHere: false,
+        showRichCopy: false,
+        showBookMarkup: false,
+        showBibleHighlight: highlights.isNotEmpty,
+        onTagVerses: verses.isEmpty ? null : () => _tag(verses),
+      );
+      if (!mounted) return;
+      switch (choice) {
+        case LibrarySelectionRangeAction.copyNoCitation:
+        case LibrarySelectionRangeAction.copyWithCitation:
+          await Clipboard.setData(
+            ClipboardData(
+              text: choice == LibrarySelectionRangeAction.copyWithCitation
+                  ? '$selected\n\n$reference (KJV)'
+                  : selected,
+            ),
+          );
+          break;
+        case LibrarySelectionRangeAction.highlight:
+          final refs = highlights.map((range) => range.verseRef).toList();
+          final changed = await showHighlightPopup(
+            context,
+            verseRefs: refs,
+            tokenSelections: highlights,
+          );
+          if (changed == true && mounted) await _refreshHighlights(verses);
+          break;
+        case LibrarySelectionRangeAction.resetRange:
+          _updateSelection(TextSelection.collapsed(offset: selection.start));
+          break;
+        default:
+          break;
+      }
+    } finally {
+      _menuOpen = false;
+    }
+  }
+
+  void _updateSelection(TextSelection selection) {
+    final editable = _editable;
+    if (editable == null) return;
+    editable.userUpdateTextEditingValue(
+      editable.currentTextEditingValue.copyWith(selection: selection),
+      SelectionChangedCause.tap,
+    );
+  }
+
+  Future<void> _refreshHighlights(List<LibraryPopupVerse> verses) async {
+    final refs = verses
+        .where((verse) => verse.blockId != null)
+        .map((verse) => verse.label)
+        .toList();
+    if (refs.isEmpty) return;
+    try {
+      final records = await HighlightsRepository()
+          .loadHighlightRangesForVerseRefs(refs);
+      if (mounted) {
+        setState(() {
+          for (final ref in refs) {
+            _highlights[ref] = records[ref] ?? const [];
+          }
+        });
+      }
+    } catch (_) {
+      // Passage reading and copying remain available while markup is unavailable.
+    }
+  }
+
+  bool get _tapOpens => _showContext || widget.openCitedVerseOnTap;
+  void _openContextVerse(LibraryPopupVerse verse) {
+    if (!_tapOpens ||
+        _menuOpen ||
+        _selectionTap != null ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    widget.onOpenBibleVerse?.call(verse);
+  }
+
+  LibraryPopupVerse? _verseAt(Offset point, List<_PopupVerseLayout> passages) {
+    final editable = _editable?.renderEditable;
+    if (editable == null) return null;
+    final offset = editable.getPositionForPoint(point).offset;
+    final local = editable.globalToLocal(point);
+    for (final passage in passages) {
+      if (passage.verse.blockId == null ||
+          offset < passage.offset ||
+          offset > passage.end) {
+        continue;
+      }
+      final selection = TextSelection(
+        baseOffset: passage.offset,
+        extentOffset: passage.end,
+      );
+      if (editable
+          .getBoxesForSelection(selection)
+          .any((box) => box.toRect().contains(local))) {
+        return passage.verse;
+      }
+    }
+    return null;
+  }
+
+  Widget _reading(List<LibraryPopupVerse> verses, {String? archivedText}) {
+    final theme = Theme.of(context);
+    final night = theme.brightness == Brightness.dark;
+    final red = night ? const Color(0xFFFF3B30) : const Color(0xFFC62828);
+    final style = TextStyle(
+      fontSize: 18 * widget.fontScale,
+      color: theme.colorScheme.onSurface,
+    );
+    final canOpenVerse = _tapOpens && widget.onOpenBibleVerse != null;
+    final passages = <_PopupVerseLayout>[];
+    final spans = <InlineSpan>[];
+    var offset = 0;
+    for (final verse in verses) {
+      final heading = '${spans.isEmpty ? '' : '\n\n'}${verse.label}\n';
+      final segments = parseViewerMarkupSegments(
+        html: verse.html,
+        fallbackText: '',
+        baseStyle: style,
+        redLetterColor: red,
+        startsInRedLetter: verse.startsInRedLetter,
+        splitWords: true,
+      );
+      final span = buildViewerMarkupSpan(
+        html: verse.html,
+        fallbackText: '',
+        baseStyle: style,
+        redLetterColor: red,
+        startsInRedLetter: verse.startsInRedLetter,
+        isNightMode: night,
+        blockId: verse.blockId,
+        persistedHighlights: _highlights[verse.label] ?? const [],
+      );
+      final blockId = verse.blockId;
+      final link = canOpenVerse && blockId != null
+          ? _verseLinks.putIfAbsent(blockId, TapGestureRecognizer.new)
+          : null;
+      link?.onTap = () => _openContextVerse(verse);
+      spans.addAll([
+        TextSpan(
+          text: heading,
+          recognizer: link,
+          style: link == null
+              ? null
+              : TextStyle(
+                  color: theme.colorScheme.primary,
+                  decoration: TextDecoration.underline,
+                ),
+        ),
+        span,
+      ]);
+      offset += heading.length;
+      final end = offset + span.toPlainText().length;
+      passages.add((
+        verse: verse,
+        offset: offset,
+        end: end,
+        segments: segments,
+      ));
+      offset = end;
+    }
+    final passage = TextSpan(text: archivedText, children: spans);
+    final text = passage.toPlainText();
+    void range(TextSelection selection) =>
+        _openRange(selection, text, passages);
+    return SingleChildScrollView(
+      key: const ValueKey('library-popup-verses'),
+      child: Listener(
+        onPointerDown: (event) {
+          _selectionDown(event);
+          if (canOpenVerse &&
+              _selectionTap == null &&
+              event.buttons == kPrimaryButton) {
+            final verse = _verseAt(event.position, passages);
+            if (verse != null) _contextTap = (event: event, verse: verse);
+          }
+        },
+        onPointerMove: (event) {
+          final tap = _contextTap;
+          if (tap != null &&
+              tap.event.pointer == event.pointer &&
+              (event.position - tap.event.position).distance > 8) {
+            _contextTap = null;
+          }
+        },
+        onPointerCancel: (_) {
+          _selectionTap = null;
+          _contextTap = null;
+        },
+        onPointerUp: (event) {
+          final tap = _selectionTap;
+          final contextTap = _contextTap;
+          _selectionTap = null;
+          _contextTap = null;
+          if (tap != null &&
+              tap.pointer == event.pointer &&
+              (event.position - tap.position).distance <= 8) {
+            range(tap.selection);
+          } else if (contextTap != null &&
+              contextTap.event.pointer == event.pointer &&
+              (event.position - contextTap.event.position).distance <= 8 &&
+              event.timeStamp - contextTap.event.timeStamp <
+                  kLongPressTimeout) {
+            _openContextVerse(contextTap.verse);
+          }
+        },
+        child: SelectableText.rich(
+          passage,
+          key: _textKey,
+          style: style,
+          onSelectionChanged: (selection, _) => _selection = selection,
+          contextMenuBuilder: (context, editable) {
+            final selection = editable.currentTextEditingValue.selection;
+            return AdaptiveTextSelectionToolbar.buttonItems(
+              anchors: editable.contextMenuAnchors,
+              buttonItems: [
+                if (selection.isValid && !selection.isCollapsed)
+                  ContextMenuButtonItem(
+                    label: 'Range Actions',
+                    onPressed: () => range(selection),
+                  ),
+                ...editable.contextMenuButtonItems,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   Future<void> _toggleContext(List<LibraryPopupVerse> selected) async {
     if (_contextBusy) return;
@@ -354,6 +756,7 @@ class _LibraryVersePopupState extends State<LibraryVersePopup> {
           _contextVerses = verses;
           _showContext = true;
         });
+        await _refreshHighlights(verses);
       }
     } catch (_) {
       if (mounted) {
@@ -417,9 +820,15 @@ class _LibraryVersePopupState extends State<LibraryVersePopup> {
               onPressed: _contextBusy ? null : () => _toggleContext(verses),
             )
           : null;
-      final displayedVerses = _showContext
-          ? (_contextVerses ?? verses)
-          : verses;
+      final openVerse = verses.where((v) => v.blockId != null).firstOrNull;
+      final openInBible = widget.onOpenBibleVerse != null && openVerse != null
+          ? TextButton.icon(
+              onPressed: () => widget.onOpenBibleVerse?.call(openVerse),
+              icon: const Icon(Icons.menu_book),
+              label: const Text('Open in Bible'),
+            )
+          : null;
+      final displayedVerses = _showContext ? _contextVerses ?? verses : verses;
       return AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: Column(
@@ -445,6 +854,8 @@ class _LibraryVersePopupState extends State<LibraryVersePopup> {
               )
             else if (contextAction != null)
               Align(alignment: Alignment.centerRight, child: contextAction),
+            if (openInBible != null)
+              Align(alignment: Alignment.centerRight, child: openInBible),
             if (_message != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -465,7 +876,9 @@ class _LibraryVersePopupState extends State<LibraryVersePopup> {
         ),
         content: SizedBox(
           width: 560,
-          child: snapshot.hasError
+          child: verses.isEmpty && widget.archivedText?.isNotEmpty == true
+              ? _reading(const [], archivedText: widget.archivedText)
+              : snapshot.hasError
               ? const Text(
                   'This Bible reference could not be fully resolved in the installed Bible.',
                 )
@@ -474,46 +887,7 @@ class _LibraryVersePopupState extends State<LibraryVersePopup> {
                   height: 64,
                   child: Center(child: CircularProgressIndicator()),
                 )
-              : SingleChildScrollView(
-                  key: const ValueKey('library-popup-verses'),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final verse in displayedVerses)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: SelectableText.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: '${verse.label}\n'),
-                                verse.buildSpan(
-                                  baseStyle: TextStyle(
-                                    fontSize: 18 * widget.fontScale,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurface,
-                                  ),
-                                  redLetterColor:
-                                      Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? const Color(0xFFFF3B30)
-                                      : const Color(0xFFC62828),
-                                  isNightMode:
-                                      Theme.of(context).brightness ==
-                                      Brightness.dark,
-                                ),
-                              ],
-                            ),
-                            style: TextStyle(
-                              fontSize: 18 * widget.fontScale,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              : _reading(displayedVerses),
         ),
       );
     },

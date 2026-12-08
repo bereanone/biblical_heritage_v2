@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import '../../../../core/bootstrap/publisher_content.dart';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -38,6 +39,62 @@ bool tagCanUseQwen(TagSpeechClip clip, BibleVerseRecord verse) {
           );
 }
 
+List<Map<String, Object>> tagRecordedSegments({
+  required Map<String, Object> verse,
+  required List<Map<String, Object>> reference,
+  bool referenceAfterVerse = false,
+  Map<String, Object>? leadIn,
+}) => referenceAfterVerse
+    ? [
+        ?leadIn,
+        verse,
+        if (leadIn != null && reference.isNotEmpty) leadIn,
+        ...reference,
+      ]
+    : [...reference, verse];
+
+(double, double)? tagPromiseVerseRange({
+  required BundledChapter chapter,
+  required int verse,
+  required bool referenceAfterVerse,
+  Map<String, dynamic>? reviewed,
+}) {
+  final original = chapter.rangeForVerse(verse);
+  if (!referenceAfterVerse ||
+      reviewed == null ||
+      reviewed['sha256'] != chapter.audioSha256) {
+    return original;
+  }
+  final start = (reviewed['start'] as num).toDouble();
+  final end = (reviewed['end'] as num).toDouble();
+  return start.isFinite &&
+          end.isFinite &&
+          start >= 0 &&
+          end > start &&
+          end <= chapter.durationSeconds + .001
+      ? (start, end)
+      : original;
+}
+
+/// The exact verse-plus-reference comparison accepted for Mac Promises.
+/// Do not apply it if the chapter's source or the playback surface changes.
+({String asset, String sha256})? tagApprovedPromiseRecording(
+  BundledChapter chapter,
+  int verse,
+) {
+  if (chapter.book != 28 ||
+      chapter.chapter != 14 ||
+      verse != 4 ||
+      chapter.audioSha256 !=
+          '499e98fadd1eeb108ff8f16009f20c809ffddee10eb60d235528825bffc42731') {
+    return null;
+  }
+  return (
+    asset: 'assets/promises/hosea_14_4_approved.wav',
+    sha256: 'd3c91dee31760a38480d5f497f9240f8efad52866355db7f083ea7646b32cb32',
+  );
+}
+
 /// Extracts measured verse intervals from the shipped Qwen recording. The
 /// native exporter only decodes audio; it never changes the voice or words.
 class TagQwenAudioCache {
@@ -46,6 +103,10 @@ class TagQwenAudioCache {
   static const _channel = MethodChannel('studybible/recorded_audio');
   final _chapters = <String, BundledChapter>{};
   final _cueHashes = <String, String>{};
+  final _cueWindows = <String, (double, double)>{};
+  final _promiseRanges = <String, Map<String, dynamic>>{};
+  static const _leadInHash =
+      '6043c420a1d463d946725d1942bf8b2233f172de243ec85f2ae8f9431acdb755';
   Future<void>? _catalogLoad;
   final _inFlight = <String, Future<String>>{};
   final _assetInFlight = <String, Future<String>>{};
@@ -75,6 +136,33 @@ class TagQwenAudioCache {
     for (final row in cues['cues'] as List) {
       _cueHashes[row['name'] as String] = row['audio_sha256'] as String;
     }
+    final verseRanges =
+        jsonDecode(
+              await rootBundle.loadString('assets/promises/verse_ranges.json'),
+            )
+            as Map;
+    for (final entry in (verseRanges['ranges'] as Map).entries) {
+      _promiseRanges[entry.key as String] = Map<String, dynamic>.from(
+        entry.value as Map,
+      );
+    }
+    final windows =
+        jsonDecode(
+              await rootBundle.loadString(
+                'assets/promises/reference_cue_windows.json',
+              ),
+            )
+            as Map;
+    for (final item in (windows['cues'] as Map).entries) {
+      final row = item.value as Map;
+      // Android has separately encoded cues. Never apply foreign coordinates.
+      if (_cueHashes[item.key] == row['sha256']) {
+        _cueWindows[item.key as String] = (
+          (row['startSeconds'] as num).toDouble(),
+          (row['endSeconds'] as num).toDouble(),
+        );
+      }
+    }
   }();
 
   Future<String> _asset(String asset, String hash, Directory directory) async {
@@ -96,7 +184,7 @@ class TagQwenAudioCache {
   ) async {
     final file = File('${directory.path}/${hash}_${asset.split('/').last}');
     if (await file.exists() && await file.length() > 0) return file.path;
-    final data = await rootBundle.load(asset);
+    final data = await PublisherContent.instance.load(asset);
     final bytes = data.buffer.asUint8List(
       data.offsetInBytes,
       data.lengthInBytes,
@@ -110,7 +198,10 @@ class TagQwenAudioCache {
     return file.path;
   }
 
-  Future<String?> renderIfAvailable(TagSpeechClip clip) async {
+  Future<String?> renderIfAvailable(
+    TagSpeechClip clip, {
+    bool referenceAfterVerse = false,
+  }) async {
     if (!(Platform.isMacOS || Platform.isIOS || Platform.isAndroid) ||
         clip.kind != TagClipKind.verse ||
         clip.blockId == null) {
@@ -123,8 +214,26 @@ class TagQwenAudioCache {
       if (verse == null || !tagCanUseQwen(clip, verse)) return null;
       await _load();
       final chapter = _chapters['${verse.bookNumber}:${verse.chapter}'];
-      final range = chapter?.rangeForVerse(verse.verse);
-      if (chapter == null || range == null) return null;
+      if (chapter == null) return null;
+      if (Platform.isMacOS &&
+          referenceAfterVerse &&
+          (clip.sourceReference ?? clip.reference) != null) {
+        final approved = tagApprovedPromiseRecording(chapter, verse.verse);
+        if (approved != null) {
+          final root = await getTemporaryDirectory();
+          final directory = Directory('${root.path}/tag_qwen_audio/sources');
+          await directory.create(recursive: true);
+          return await _asset(approved.asset, approved.sha256, directory);
+        }
+      }
+      final range = tagPromiseVerseRange(
+        chapter: chapter,
+        verse: verse.verse,
+        referenceAfterVerse: referenceAfterVerse,
+        reviewed:
+            _promiseRanges['${verse.bookNumber}:${verse.chapter}:${verse.verse}'],
+      );
+      if (range == null) return null;
       final cueNames = (clip.sourceReference ?? clip.reference) == null
           ? <String>[]
           : [
@@ -141,6 +250,11 @@ class TagQwenAudioCache {
                 chapter.audioSha256,
                 range.$1,
                 range.$2,
+                if (referenceAfterVerse)
+                  'reference-after-verse-v3-half-second-lead-in',
+                if (referenceAfterVerse)
+                  for (final cue in cueNames)
+                    [_cueWindows[cue]?.$1, _cueWindows[cue]?.$2],
                 for (final cue in cueNames) _cueHashes[cue],
               ]),
             ),
@@ -155,7 +269,13 @@ class TagQwenAudioCache {
       }
       final existing = _inFlight[key];
       if (existing != null) return await existing;
-      final pending = _render(target, chapter, range, cueNames);
+      final pending = _render(
+        target,
+        chapter,
+        range,
+        cueNames,
+        referenceAfterVerse,
+      );
       _inFlight[key] = pending;
       try {
         return await pending;
@@ -175,20 +295,39 @@ class TagQwenAudioCache {
     BundledChapter chapter,
     (double, double) range,
     List<String> cues,
+    bool referenceAfterVerse,
   ) async {
     final sources = Directory('${target.parent.path}/sources');
     await sources.create(recursive: true);
-    final segments = <Map<String, Object>>[];
+    final referenceSegments = <Map<String, Object>>[];
     for (final cue in cues) {
-      segments.add({
+      final window = referenceAfterVerse ? _cueWindows[cue] : null;
+      referenceSegments.add({
+        if (window != null) 'startSeconds': window.$1,
+        if (window != null) 'endSeconds': window.$2,
         'path': await _asset('$_cueRoot/$cue.m4a', _cueHashes[cue]!, sources),
       });
     }
-    segments.add({
-      'path': await _asset(chapter.asset, chapter.audioSha256, sources),
-      'startSeconds': range.$1,
-      'endSeconds': range.$2,
-    });
+    final segments = tagRecordedSegments(
+      verse: {
+        'path': await _asset(chapter.asset, chapter.audioSha256, sources),
+        'startSeconds': range.$1,
+        'endSeconds': range.$2,
+      },
+      reference: referenceSegments,
+      referenceAfterVerse: referenceAfterVerse,
+      leadIn: referenceAfterVerse
+          ? {
+              'path': await _asset(
+                'assets/promises/lead_in.wav',
+                _leadInHash,
+                sources,
+              ),
+              'startSeconds': 0.0,
+              'endSeconds': 0.5,
+            }
+          : null,
+    );
     final part = File('${target.path}.part.wav');
     try {
       await _channel.invokeMethod<void>('exportSegments', {
@@ -199,7 +338,18 @@ class TagQwenAudioCache {
         throw StateError('Empty Qwen verse clip');
       }
       final wav = await part.readAsBytes();
-      softenTagPcmClipEdges(wav);
+      final joins = <int>[];
+      if (referenceAfterVerse &&
+          segments.every((s) => s.containsKey('endSeconds'))) {
+        var frames = 0;
+        for (final segment in segments.take(segments.length - 1)) {
+          frames +=
+              ((segment['endSeconds'] as num) * 24000).toInt() -
+              ((segment['startSeconds'] as num) * 24000).toInt();
+          joins.add(frames);
+        }
+      }
+      softenTagPcmClipEdges(wav, joinFrames: joins);
       await part.writeAsBytes(wav, flush: true);
       await part.rename(target.path);
       debugPrint(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/reader_toolbar_badge.dart';
 import 'presentation_prep/presentation_ui_helpers.dart';
 
 enum ReaderTagFamily { hash, dollar }
@@ -16,6 +17,7 @@ class ReaderTagButtons extends StatelessWidget {
     this.showDollar = true,
     this.showRapid = true,
     this.minimumButtonExtent = 40,
+    this.roundedToolbar = false,
   });
 
   final double fontScale;
@@ -27,6 +29,7 @@ class ReaderTagButtons extends StatelessWidget {
   final bool showDollar;
   final bool showRapid;
   final double minimumButtonExtent;
+  final bool roundedToolbar;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +73,7 @@ class ReaderTagButtons extends StatelessWidget {
           message: '# Tags',
           child: _GlyphButton(
             glyph: '#',
+            roundedToolbar: roundedToolbar,
             size: buttonExtent,
             glyphFontSize: glyphFontSize,
             iconColor: activeFamily == ReaderTagFamily.hash
@@ -97,6 +101,7 @@ class ReaderTagButtons extends StatelessWidget {
           message: 'Presentation Setup',
           child: _IconButton(
             icon: Icons.slideshow_outlined,
+            roundedToolbar: roundedToolbar,
             size: buttonExtent,
             iconSize: iconSize,
             iconColor: activeFamily == ReaderTagFamily.dollar
@@ -124,6 +129,7 @@ class ReaderTagButtons extends StatelessWidget {
           message: '! Rapid tag',
           child: _GlyphButton(
             glyph: '!',
+            roundedToolbar: roundedToolbar,
             size: buttonExtent,
             glyphFontSize: glyphFontSize,
             iconColor: theme.colorScheme.onPrimary,
@@ -152,6 +158,7 @@ class _GlyphButton extends StatelessWidget {
     required this.iconColor,
     required this.backgroundColor,
     required this.borderColor,
+    required this.roundedToolbar,
     required this.onPressed,
     this.elevated = false,
   });
@@ -162,6 +169,7 @@ class _GlyphButton extends StatelessWidget {
   final Color iconColor;
   final Color backgroundColor;
   final Color borderColor;
+  final bool roundedToolbar;
   final VoidCallback onPressed;
   final bool elevated;
 
@@ -173,14 +181,18 @@ class _GlyphButton extends StatelessWidget {
 
     return Material(
       color: backgroundColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: borderColor),
-      ),
+      shape: roundedToolbar
+          ? ReaderToolbarBadge.outline(context)
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: borderColor),
+            ),
       elevation: elevated ? 2 : 0,
       shadowColor: shadowColor,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: roundedToolbar
+            ? ReaderToolbarBadge.radius
+            : BorderRadius.circular(10),
         onTap: onPressed,
         child: SizedBox(
           width: size,
@@ -210,6 +222,7 @@ class _IconButton extends StatelessWidget {
     required this.iconColor,
     required this.backgroundColor,
     required this.borderColor,
+    required this.roundedToolbar,
     required this.onPressed,
     this.elevated = false,
   });
@@ -220,6 +233,7 @@ class _IconButton extends StatelessWidget {
   final Color iconColor;
   final Color backgroundColor;
   final Color borderColor;
+  final bool roundedToolbar;
   final VoidCallback onPressed;
   final bool elevated;
 
@@ -231,14 +245,18 @@ class _IconButton extends StatelessWidget {
 
     return Material(
       color: backgroundColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: borderColor),
-      ),
+      shape: roundedToolbar
+          ? ReaderToolbarBadge.outline(context)
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: borderColor),
+            ),
       elevation: elevated ? 2 : 0,
       shadowColor: shadowColor,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: roundedToolbar
+            ? ReaderToolbarBadge.radius
+            : BorderRadius.circular(10),
         onTap: onPressed,
         child: SizedBox(
           width: size,

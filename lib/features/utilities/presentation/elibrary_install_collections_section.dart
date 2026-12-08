@@ -52,7 +52,6 @@ class ELibraryInstallCollectionsSection extends StatelessWidget {
     required this.onSetPresetPdfOnly,
     required this.onSetPresetBoth,
     required this.onStartSetup,
-    required this.onCancel,
     required this.onBooksChanged,
     required this.onDevotionalsChanged,
     required this.onCommentariesChanged,
@@ -84,7 +83,6 @@ class ELibraryInstallCollectionsSection extends StatelessWidget {
   final VoidCallback onSetPresetPdfOnly;
   final VoidCallback onSetPresetBoth;
   final VoidCallback onStartSetup;
-  final VoidCallback onCancel;
   final ValueChanged<bool?> onBooksChanged;
   final ValueChanged<bool?> onDevotionalsChanged;
   final ValueChanged<bool?> onCommentariesChanged;
@@ -112,7 +110,7 @@ class ELibraryInstallCollectionsSection extends StatelessWidget {
         Text('Choose Collections', style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
         Text(
-          'Choose your eLibrary collections and formats, then use Install Selected to begin. The selection buttons only change checkmarks; they do not start a download.',
+          'Choose the collections you want to read on this device.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -134,10 +132,11 @@ class ELibraryInstallCollectionsSection extends StatelessWidget {
               label: const Text('Clear All'),
               onPressed: running ? null : onClearAllSelections,
             ),
-            ActionChip(
-              label: const Text('EPUB Only'),
-              onPressed: running ? null : onSetPresetEpubOnly,
-            ),
+            if (showPdfOptions)
+              ActionChip(
+                label: const Text('EPUB Only'),
+                onPressed: running ? null : onSetPresetEpubOnly,
+              ),
             if (showPdfOptions)
               ActionChip(
                 label: const Text('PDF Only'),
@@ -288,20 +287,21 @@ class ELibraryInstallCollectionsSection extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const Divider(height: 24),
-        CheckboxListTile(
-          value: installEpub,
-          onChanged: running ? null : onEpubChanged,
-          title: const Text('EPUB'),
-          contentPadding: EdgeInsets.zero,
-        ),
-        if (showPdfOptions)
+        if (showPdfOptions) ...[
+          const Divider(height: 24),
+          CheckboxListTile(
+            value: installEpub,
+            onChanged: running ? null : onEpubChanged,
+            title: const Text('EPUB'),
+            contentPadding: EdgeInsets.zero,
+          ),
           CheckboxListTile(
             value: installPdf,
             onChanged: running ? null : onPdfChanged,
             title: const Text('PDF'),
             contentPadding: EdgeInsets.zero,
           ),
+        ],
         const SizedBox(height: 8),
         Text(
           _installCollectionsDisclosureText,
@@ -316,11 +316,7 @@ class ELibraryInstallCollectionsSection extends StatelessWidget {
           children: [
             FilledButton(
               onPressed: running ? null : onStartSetup,
-              child: const Text('Install Selected'),
-            ),
-            OutlinedButton(
-              onPressed: running ? onCancel : null,
-              child: const Text('Cancel'),
+              child: const Text('Download selected books'),
             ),
           ],
         ),

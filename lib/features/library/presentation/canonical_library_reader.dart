@@ -1,11 +1,19 @@
+import 'compact_library_reader_header.dart';
+import 'library_selection_clipboard.dart';
+import 'library_book_cover_page.dart';
+import '../data/library_reader_cover_profile.dart';
+import 'canonical_spoken_line.dart';
+import 'canonical_contents_dialog.dart';
 import 'library_reader_help.dart';
+import '../../reader/presentation/reader_toolbar_strip.dart';
+import '../../reader/presentation/highlight_render.dart';
+import 'reader_paragraph_indent.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -21,13 +29,17 @@ import '../data/library_document_canonicalizer.dart';
 import '../data/library_source_type.dart';
 import '../data/library_document_models.dart';
 import '../data/library_citation_links.dart';
+import '../data/library_source_presentation.dart';
 import '../data/library_document_assets.dart';
 import '../data/library_document_repository.dart';
 import '../data/elibrary_markup_repository.dart';
 import '../data/library_reader_state_writer.dart';
 import '../data/library_search_navigation_target.dart';
 import '../../search/search_highlight_helper.dart';
+import '../../journal/presentation/journal_screen.dart';
 import 'canonical_local_image.dart';
+import '../data/library_numbered_sections.dart';
+import 'library_section_divider.dart';
 import 'canonical_reader_image.dart';
 import 'canonical_scroll_diagnostics.dart';
 import 'elibrary_highlight_color_picker.dart';
@@ -47,6 +59,9 @@ import 'library_verse_popup.dart';
 import 'library_book_reader_selection_menu.dart';
 import 'canonical_selection_tools.dart';
 import '../../reader/presentation/tag_quick_apply_helper.dart';
+import '../../journal/data/journal_repository.dart';
+import '../../journal/presentation/study_location_notes.dart';
+import '../../../core/navigation/app_route_observer.dart';
 import '../../reader/presentation/tag_screen_launcher.dart';
 import '../../reader/presentation/viewer_passage_models.dart';
 import '../../reader/presentation/viewer_range_selection.dart';
@@ -123,7 +138,8 @@ bool canonicalReaderSupportsLink(String sourceHref, String href) =>
     resolveLibrarySourceLinkPath(sourceHref, href) != null;
 
 String? canonicalVisibleReaderSubtitle(LibraryDocumentLocation? location) {
-  final heading = location?.heading?.plainText.trim() ?? '';
+  final heading =
+      location?.navigationLabel ?? location?.heading?.plainText.trim() ?? '';
   if (heading.isNotEmpty) return heading;
   final sectionTitle = location?.sectionTitle?.trim() ?? '';
   if (sectionTitle.isEmpty) return null;
@@ -161,6 +177,11 @@ String? canonicalInlineReferenceCode(
   LibraryDocumentBlock block, {
   required bool visible,
 }) {
+  final continuation = libraryContinuationDisplayCode(
+    metadata: block.formatted.metadata,
+    visible: visible,
+  );
+  if (continuation != null) return continuation;
   if (!visible ||
       block.isHeading ||
       block.blockType == LibraryDocumentBlockType.image ||
@@ -217,6 +238,37 @@ List<InlineSpan> canonicalMarginNoteTextSpans({
   ];
 }
 
+// Verified pairs in the managed Cross and Its Shadow EPUB. The second
+// number is an editorial chapter counter, kept in the source text so stored
+// selection, annotation and recorded-audio offsets continue to line up.
+const _cisChapterNoteCounters = {
+  '78': '23',
+  '86': '5',
+  '154': '20',
+  '280': '8',
+  '542': '29',
+  '548': '2',
+  '570': '1',
+  '615': '4',
+  '633': '22',
+  '702': '22',
+  '752': '11',
+  '753': '12',
+  '773': '12',
+  '774': '13',
+  '805': '15',
+  '898': '4',
+  '905': '11',
+};
+
+const _greatControversy1911ItemId =
+    'library_item_research_epubs_egw_egw_books_en_gc_epub';
+final _greatControversyEndnoteLink = RegExp(r'#note_(\d+)$');
+
+final _cisNoteLink = RegExp(
+  r'^(?:footnotes\.xhtml#footnote|chapter-\d+\.xhtml#footnote-ref)(\d+)$',
+);
+
 List<InlineSpan> canonicalInlineTextSpans({
   required LibraryDocumentBlock block,
   required LibraryFormattedContent formatted,
@@ -227,8 +279,14 @@ List<InlineSpan> canonicalInlineTextSpans({
   List<ElibraryMarkupRecord> markups = const [],
   GestureRecognizer? Function(String href)? linkRecognizer,
   bool Function(String book, String locator)? citationResolves,
+  bool isNightMode = false,
+  Color? readerBackground,
 }) {
   final spans = <InlineSpan>[];
+  final isCrossAndItsShadow =
+      block.libraryItemId ==
+      'library_item_research_pioneer_stephen_nelson_haskell_CIS';
+  String? nextNoteCounter;
   var offset = 0;
   final validMarkups = markups
       .where(
@@ -259,6 +317,24 @@ List<InlineSpan> canonicalInlineTextSpans({
         .map((value) => value.toString())
         .toSet();
     final href = node['link']?.toString();
+    final noteNumber = isCrossAndItsShadow && href != null
+        ? _cisNoteLink.firstMatch(href)?.group(1)
+        : null;
+    final isNoteMarker = noteNumber != null && text.trim() == noteNumber;
+    final gcNoteNumber =
+        block.libraryItemId == _greatControversy1911ItemId && href != null
+        ? _greatControversyEndnoteLink.firstMatch(href)?.group(1)
+        : null;
+    final isGcNote = gcNoteNumber != null && text.trim() == gcNoteNumber;
+    final counter = nextNoteCounter;
+    final hiddenCounter = counter == null || href != null
+        ? null
+        : RegExp(
+            '$counter(?![\\w:])',
+          ).matchAsPrefix(text, text.length - text.trimLeft().length);
+    nextNoteCounter = isNoteMarker && href!.startsWith('footnotes.xhtml#')
+        ? _cisChapterNoteCounters[noteNumber]
+        : null;
     final recognizer = href == null ? null : linkRecognizer?.call(href);
     final inlineScale = node['relative_font_scale'];
     final nodeStyle = bodyStyle.copyWith(
@@ -273,13 +349,18 @@ List<InlineSpan> canonicalInlineTextSpans({
       decoration: marks.contains('underline') || recognizer != null
           ? TextDecoration.underline
           : null,
-      fontFeatures: marks.contains('superscript')
+      letterSpacing: isGcNote ? 1.2 : null,
+      fontFeatures: isGcNote || (!isNoteMarker && marks.contains('superscript'))
           ? const <FontFeature>[FontFeature.superscripts()]
           : marks.contains('subscript')
           ? const <FontFeature>[FontFeature.subscripts()]
           : null,
     );
-    final boundaries = <int>{0, text.length};
+    final boundaries = <int>{
+      0,
+      text.length,
+      if (hiddenCounter != null) ...[hiddenCounter.start, hiddenCounter.end],
+    };
     for (final markup in validMarkups) {
       boundaries.add((markup.startCharOffset - offset).clamp(0, text.length));
       boundaries.add((markup.endCharOffset - offset).clamp(0, text.length));
@@ -288,6 +369,23 @@ List<InlineSpan> canonicalInlineTextSpans({
     for (var i = 1; i < sorted.length; i++) {
       final first = sorted[i - 1], last = sorted[i];
       if (first == last) continue;
+      if (hiddenCounter != null &&
+          first >= hiddenCounter.start &&
+          last <= hiddenCounter.end) {
+        spans.add(
+          TextSpan(
+            text: text.substring(first, last),
+            semanticsLabel: '',
+            style: const TextStyle(
+              fontSize: 0,
+              letterSpacing: 0,
+              wordSpacing: 0,
+              color: Colors.transparent,
+            ),
+          ),
+        );
+        continue;
+      }
       var style = nodeStyle;
       for (final markup in validMarkups) {
         if (markup.startCharOffset >= offset + last ||
@@ -308,7 +406,16 @@ List<InlineSpan> canonicalInlineTextSpans({
             radix: 16,
           );
           if (value != null) {
-            style = style.copyWith(backgroundColor: Color(value));
+            final renderSpec = resolveHighlightRender(
+              Color(value),
+              isNightMode,
+              layerType: HighlightLayerType.savedRange,
+              readerBackground: readerBackground,
+            );
+            style = style.copyWith(
+              backgroundColor: renderSpec.backgroundColor,
+              color: renderSpec.textColor,
+            );
           }
         }
       }
@@ -446,10 +553,12 @@ class CanonicalReaderPreparation {
   const CanonicalReaderPreparation({
     required this.repository,
     required this.sourceRoot,
+    this.loadEmbeddedImage,
   });
 
   final LibraryDocumentRepository repository;
   final Directory sourceRoot;
+  final Future<File?> Function(String)? loadEmbeddedImage;
 }
 
 typedef CanonicalReaderPrepare =
@@ -500,13 +609,12 @@ Future<CanonicalReaderPreparation?> prepareCanonicalCaptureClipperReader(
   if (await repository.isComplete(item.id) && !repairZipText) {
     return CanonicalReaderPreparation(
       repository: repository,
-      sourceRoot:
-          await LibraryDocumentAssets.restore(
-            db: db,
-            itemId: item.id,
-            libraryRoot: Directory(rootPath),
-          ) ??
-          source.parent,
+      sourceRoot: source.parent,
+      loadEmbeddedImage: await LibraryDocumentAssets.openReaderImages(
+        db: db,
+        itemId: item.id,
+        libraryRoot: Directory(rootPath),
+      ),
     );
   }
   if (!await source.exists()) return null;
@@ -519,13 +627,12 @@ Future<CanonicalReaderPreparation?> prepareCanonicalCaptureClipperReader(
   if (!outcome.isReady) return null;
   return CanonicalReaderPreparation(
     repository: LibraryDocumentRepository(db),
-    sourceRoot:
-        await LibraryDocumentAssets.restore(
-          db: db,
-          itemId: item.id,
-          libraryRoot: Directory(rootPath),
-        ) ??
-        source.parent,
+    sourceRoot: source.parent,
+    loadEmbeddedImage: await LibraryDocumentAssets.openReaderImages(
+      db: db,
+      itemId: item.id,
+      libraryRoot: Directory(rootPath),
+    ),
   );
 }
 
@@ -596,19 +703,17 @@ Future<CanonicalReaderPreparation?> prepareCanonicalEpubReader(
     if (!outcome.isReady) return null;
   }
 
-  final embeddedRoot = await LibraryDocumentAssets.restore(
-    db: db,
-    itemId: item.id,
-    libraryRoot: Directory(rootPath),
-  );
   final assetDirectory = Directory(
     p.join(source.parent.path, '_canonical_assets', item.id),
   );
   return CanonicalReaderPreparation(
     repository: repository,
-    sourceRoot:
-        embeddedRoot ??
-        (await assetDirectory.exists() ? assetDirectory : source.parent),
+    sourceRoot: await assetDirectory.exists() ? assetDirectory : source.parent,
+    loadEmbeddedImage: await LibraryDocumentAssets.openReaderImages(
+      db: db,
+      itemId: item.id,
+      libraryRoot: Directory(rootPath),
+    ),
   );
 }
 
@@ -633,10 +738,12 @@ class CanonicalLibraryReaderGate extends StatefulWidget {
     this.actionsBuilder,
     this.macosAutoscroll,
     this.onBack,
+    this.backLabel,
     this.onSearch,
     this.onLibrary,
     this.searchTarget,
     this.highlightTerms = const <String>[],
+    this.embeddedInJournal = false,
   });
 
   final LibraryCatalogItem item;
@@ -647,10 +754,12 @@ class CanonicalLibraryReaderGate extends StatefulWidget {
   final List<Widget> Function(BuildContext context)? actionsBuilder;
   final bool? macosAutoscroll;
   final VoidCallback? onBack;
+  final String? backLabel;
   final VoidCallback? onSearch;
   final VoidCallback? onLibrary;
   final LibrarySearchNavigationTarget? searchTarget;
   final List<String> highlightTerms;
+  final bool embeddedInJournal;
 
   @override
   State<CanonicalLibraryReaderGate> createState() =>
@@ -679,8 +788,14 @@ class _CanonicalLibraryReaderGateState
         future: _preparation,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+            return Scaffold(
+              appBar: AppBar(
+                leading: BackButton(
+                  onPressed: widget.onLibrary ?? widget.onBack,
+                ),
+                title: Text(widget.item.displayTitle),
+              ),
+              body: const Center(child: CircularProgressIndicator()),
             );
           }
           final preparation = snapshot.data;
@@ -738,14 +853,17 @@ class _CanonicalLibraryReaderGateState
             repository: preparation.repository,
             themeMode: widget.themeMode,
             sourceRoot: preparation.sourceRoot,
+            loadEmbeddedImage: preparation.loadEmbeddedImage,
             onThemeChanged: widget.onThemeChanged,
             actionsBuilder: widget.actionsBuilder,
             macosAutoscroll: widget.macosAutoscroll,
             onBack: widget.onBack,
+            backLabel: widget.backLabel,
             onSearch: widget.onSearch,
             onLibrary: widget.onLibrary,
             searchTarget: widget.searchTarget,
             highlightTerms: widget.highlightTerms,
+            embeddedInJournal: widget.embeddedInJournal,
           );
         },
       );
@@ -759,32 +877,38 @@ class CanonicalLibraryReaderScreen extends StatefulWidget {
     this.themeMode,
     this.motionSource,
     this.sourceRoot,
+    this.loadEmbeddedImage,
     this.proofLabel,
     this.diagnostics,
     this.onThemeChanged,
     this.actionsBuilder,
     this.macosAutoscroll,
     this.onBack,
+    this.backLabel,
     this.onSearch,
     this.onLibrary,
     this.searchTarget,
     this.highlightTerms = const <String>[],
+    this.embeddedInJournal = false,
   });
   final LibraryCatalogItem item;
   final LibraryDocumentRepository repository;
   final AppThemeMode? themeMode;
   final ReaderTiltMotionSource? motionSource;
   final Directory? sourceRoot;
+  final Future<File?> Function(String)? loadEmbeddedImage;
   final String? proofLabel;
   final CanonicalScrollDiagnostics? diagnostics;
   final ValueChanged<AppThemeMode>? onThemeChanged;
   final List<Widget> Function(BuildContext context)? actionsBuilder;
   final bool? macosAutoscroll;
   final VoidCallback? onBack;
+  final String? backLabel;
   final VoidCallback? onSearch;
   final VoidCallback? onLibrary;
   final LibrarySearchNavigationTarget? searchTarget;
   final List<String> highlightTerms;
+  final bool embeddedInJournal;
 
   @override
   State<CanonicalLibraryReaderScreen> createState() =>
@@ -822,7 +946,7 @@ class CanonicalSspProofHarness extends StatelessWidget {
 
 class _CanonicalLibraryReaderScreenState
     extends State<CanonicalLibraryReaderScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   late final LibraryDocumentController _controller;
   late final Future<void> _documentReady;
   final CallbackReaderAutoScrollTarget _scrollTarget =
@@ -846,6 +970,7 @@ class _CanonicalLibraryReaderScreenState
   int _navigationRequestRevision = 0;
   final _paragraphPlaybackKey = GlobalKey<LibrarySpeechControlsState>();
   String? _selectedRecordedCursor;
+  String? _sourceLinkTargetBlockId;
   String? _spokenBlockId;
   String? _spokenMarginNotesBlockId;
   double _fontScale = 1;
@@ -859,6 +984,29 @@ class _CanonicalLibraryReaderScreenState
   TextSelection? _selectedMarkupRange;
   Map<String, List<ElibraryMarkupRecord>> _canonicalHighlights =
       const <String, List<ElibraryMarkupRecord>>{};
+  late final _studyLocations = LibraryStudyLocations(
+    widget.item.id,
+    widget.item.relativePath,
+  );
+  PageRoute<dynamic>? _studyRoute;
+
+  void _studyMarkersChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _studyRoute) {
+      appRouteObserver.unsubscribe(this);
+      _studyRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() => unawaited(_studyLocations.reload());
 
   @override
   void initState() {
@@ -912,6 +1060,8 @@ class _CanonicalLibraryReaderScreenState
         })
         .catchError((Object _) {});
     _loadCanonicalHighlights();
+    _studyLocations.addListener(_studyMarkersChanged);
+    unawaited(_studyLocations.reload());
     AppSettingsService.instance.loadViewerFontScale().then((value) {
       if (mounted) setState(() => _fontScale = value.clamp(.75, 2.0));
     });
@@ -971,10 +1121,6 @@ class _CanonicalLibraryReaderScreenState
         bookTitle: widget.item.displayTitle,
       );
       if (savedOrder != null &&
-          canonicalSavedOrderIsSubstantive(
-            savedOrder: savedOrder,
-            openingOrder: openingOrder,
-          ) &&
           await widget.repository.containsDisplayOrder(
             widget.item.id,
             savedOrder,
@@ -1120,6 +1266,8 @@ class _CanonicalLibraryReaderScreenState
 
   @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
+    _studyLocations.dispose();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_saveCurrentLocation());
     _visibleThrottle?.cancel();
@@ -1138,7 +1286,11 @@ class _CanonicalLibraryReaderScreenState
     if (widget.searchTarget != null && !_searchTargetPositioned) return;
     // Prefer the synchronously-tracked scroll position over `_location`,
     // which is debounced by 400ms and can lag behind on quick exits.
-    final block = _controller.blockAt(_latestVisibleOrder) ?? _location?.block;
+    final selectedOrder = int.tryParse(_selectedRecordedCursor ?? '');
+    final block =
+        (selectedOrder == null ? null : _controller.blockAt(selectedOrder)) ??
+        _controller.blockAt(_latestVisibleOrder) ??
+        _location?.block;
     if (block == null) return;
     _positionSave = _positionSave.then(
       (_) => LibraryReaderStateWriter.instance.saveCurrentLocation(
@@ -1184,13 +1336,24 @@ class _CanonicalLibraryReaderScreenState
                   foreground: foreground,
                   background: background,
                   onBack: widget.onBack ?? () => Navigator.of(context).pop(),
+                  backLabel:
+                      widget.backLabel ??
+                      (widget.embeddedInJournal
+                          ? 'Back to shelf'
+                          : 'Back to Bible'),
                   onSearch: widget.onSearch,
                   onLibrary: widget.onLibrary,
+                  onJournal: widget.embeddedInJournal ? null : _openJournal,
                   menu: widget.actionsBuilder?.call(context).firstOrNull,
                 ),
               if (subtitle != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 8),
+                  padding: EdgeInsets.fromLTRB(
+                    22,
+                    usesCompactLibraryReader(context) ? 2 : 8,
+                    22,
+                    usesCompactLibraryReader(context) ? 2 : 8,
+                  ),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -1211,24 +1374,31 @@ class _CanonicalLibraryReaderScreenState
                       '${_contentsJumpOrder ?? 'initial'}',
                     ),
                     controller: _controller,
+                    sourceHash: widget.item.fileHash,
+                    coverPath: libraryFullSizeCoverPath(widget.item.coverPath),
+                    coverTitle: widget.item.displayTitle,
                     autoScrollTarget: _scrollTarget,
                     onVisibleOrderChanged: _visible,
                     textColor: foreground,
-                    onManualScroll: _usesMacAutoscroll
-                        ? () {
-                            _macAutoScroll!.stopForManualInteraction();
-                            _autoScroll.stopForManualInteraction();
-                          }
-                        : _autoScroll.stopForManualInteraction,
+                    isNightMode: isNight,
+                    readerBackground: background,
+                    onManualScroll: () {
+                      if (_selectedRecordedCursor != null) {
+                        setState(() => _selectedRecordedCursor = null);
+                      }
+                      _macAutoScroll?.stopForManualInteraction();
+                      _autoScroll.stopForManualInteraction();
+                    },
                     onReaderInteraction: () {
                       _readerFocusNode.requestFocus();
                       _macAutoScroll?.pauseNarrationForInteraction();
                     },
                     narrationBlockId: _spokenBlockId,
                     narrationMarginNotesBlockId: _spokenMarginNotesBlockId,
-                    onParagraphTap: (order) {
-                      setState(() => _selectedRecordedCursor = '$order');
-                    },
+                    onParagraphTap: _selectCurrentParagraph,
+                    currentParagraphOrder: int.tryParse(
+                      _selectedRecordedCursor ?? '',
+                    ),
                     onPlayMarginNotes: (block) =>
                         unawaited(_playCanonicalMarginNotes(block)),
                     onPlayMarginNote: (block, noteOrder, lineIndex) =>
@@ -1240,6 +1410,7 @@ class _CanonicalLibraryReaderScreenState
                           ),
                         ),
                     sourceRoot: widget.sourceRoot,
+                    loadEmbeddedImage: widget.loadEmbeddedImage,
                     diagnostics: widget.diagnostics,
                     proofCommands: _commands,
                     speechFollow: _speechFollow,
@@ -1265,6 +1436,7 @@ class _CanonicalLibraryReaderScreenState
                       for (final entry in _canonicalHighlights.entries)
                         entry.key.substring('canonical:'.length): entry.value,
                     },
+                    studyMarkerForBlock: _studyMarkerForBlock,
                     onSelectionChanged: (block, selection) {
                       if (!selection.isCollapsed) {
                         _selectedMarkupBlock = block;
@@ -1272,6 +1444,7 @@ class _CanonicalLibraryReaderScreenState
                       }
                     },
                     onOpenSelectionMenu: _openCanonicalSelectionMenu,
+                    sourceLinkTargetBlockId: _sourceLinkTargetBlockId,
                     onFollowLink: (block, href) =>
                         unawaited(_followSourceLink(block, href)),
                   ),
@@ -1279,133 +1452,100 @@ class _CanonicalLibraryReaderScreenState
               ),
               if ((Platform.isMacOS || Platform.isIOS || Platform.isAndroid) &&
                   _macAutoScroll != null)
-                LibrarySpeechControls(
-                  key: _paragraphPlaybackKey,
-                  tiltController: _autoScroll,
-                  controller: _macAutoScroll!,
-                  bookId: widget.item.id,
-                  bookSourceHash: widget.item.fileHash,
-                  title: widget.item.title,
-                  author: widget.item.author,
-                  initialCursor: () => '$_latestVisibleOrder',
-                  load: _loadSpeechItem,
-                  reveal: _revealSpeechItem,
-                  revealRecorded: (item) =>
-                      _revealSpeechItem(item, recorded: true),
-                  recordedStartCursor: '0',
-                  selectedRecordedCursor: () => _selectedRecordedCursor,
-                  onPaused: () {
-                    if (mounted) setState(() => _spokenBlockId = null);
-                  },
+                MediaQuery.removePadding(
+                  context: context,
+                  removeBottom:
+                      usesCompactLibraryReader(context) &&
+                      widget.proofLabel == null,
+                  child: LibrarySpeechControls(
+                    key: _paragraphPlaybackKey,
+                    tiltController: _autoScroll,
+                    controller: _macAutoScroll!,
+                    bookId: widget.item.id,
+                    bookSourceHash: widget.item.fileHash,
+                    title: widget.item.title,
+                    author: widget.item.author,
+                    initialCursor: () => '$_latestVisibleOrder',
+                    load: _loadSpeechItem,
+                    reveal: _revealSpeechItem,
+                    revealRecorded: (item) =>
+                        _revealSpeechItem(item, recorded: true),
+                    onRecordedPlay: () {
+                      if (_selectedRecordedCursor != null) {
+                        setState(() => _selectedRecordedCursor = null);
+                      }
+                    },
+                    recordedStartCursor: '0',
+                    selectedRecordedCursor: () => _selectedRecordedCursor,
+                    onPaused: () {
+                      if (mounted) setState(() => _spokenBlockId = null);
+                    },
+                  ),
                 ),
               if (widget.proofLabel == null)
                 SafeArea(
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const LibraryReaderHelpButton(),
-                          _CanonicalToolbarButton(
-                            icon: Icons.list_alt_outlined,
-                            label: 'Contents',
-                            onPressed: _openContents,
-                          ),
-                          const SizedBox(width: 12),
-                          // Placed immediately after Contents (ahead of
-                          // Library and Day/Night) rather than after the
-                          // zoom cluster: autoscroll is used far more often
-                          // on phones than the theme toggle, and the toolbar
-                          // row scrolls horizontally, so a low-priority
-                          // position left it hidden off-screen for most
-                          // phone widths.
-                          _usesMacAutoscroll &&
-                                  !Platform.isMacOS &&
-                                  _autoScroll.motionSource.isSupported
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ReaderTiltAutoScrollIconButton(
-                                      controller: _autoScroll,
-                                      onPressed: _toggleTiltAutoscroll,
-                                      onLongPress: _openTiltAutoscrollSettings,
-                                    ),
-                                    ReaderAutoScrollButton(
-                                      controller: _macAutoScroll!,
-                                      onPressed: _toggleSteadyAutoscroll,
-                                      onLongPress: _openMacAutoscrollSettings,
-                                    ),
-                                  ],
-                                )
-                              : _usesMacAutoscroll
-                              ? Platform.isMacOS
-                                    ? MacReaderAutoScrollButton(
-                                        controller: _macAutoScroll!,
-                                        onPressed: _toggleSteadyAutoscroll,
-                                        onLongPress: _openMacAutoscrollSettings,
-                                      )
-                                    : ReaderAutoScrollButton(
-                                        controller: _macAutoScroll!,
-                                        onPressed: () {
-                                          _macAutoScroll!.toggle();
-                                          _readerFocusNode.requestFocus();
-                                        },
-                                        onLongPress: _openMacAutoscrollSettings,
-                                      )
-                              : ReaderTiltAutoScrollIconButton(
-                                  controller: _autoScroll,
-                                  onPressed: _toggleTiltAutoscroll,
-                                  onLongPress: _openTiltAutoscrollSettings,
-                                ),
-                          const SizedBox(width: 12),
-                          _CanonicalToolbarButton(
-                            icon: Icons.library_books_outlined,
-                            label: 'Library',
-                            onPressed: widget.onLibrary,
-                          ),
-                          const SizedBox(width: 12),
-                          _CanonicalToolbarButton(
-                            key: const ValueKey('canonical-theme-toggle'),
-                            icon: isNight
-                                ? Icons.wb_sunny_outlined
-                                : Icons.nightlight_round,
-                            label: isNight ? 'Day' : 'Night',
-                            onPressed: widget.onThemeChanged == null
-                                ? null
-                                : () => widget.onThemeChanged!(
-                                    isNight
-                                        ? AppThemeMode.sepia
-                                        : AppThemeMode.night,
-                                  ),
-                          ),
-                          const SizedBox(width: 12),
-                          _CanonicalToolbarButton(
-                            icon: _showRefCodes
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            label: _showRefCodes
-                                ? 'Hide Ref Codes'
-                                : 'Show Ref Codes',
-                            onPressed: _toggleRefCodes,
-                          ),
-                          const SizedBox(width: 12),
-                          _CanonicalZoomCluster(
-                            valueLabel: '${(_fontScale * 100).round()}%',
-                            onZoomOut: () => _setFontScale(_fontScale - .1),
-                            onZoomIn: () => _setFontScale(_fontScale + .1),
-                          ),
-                          const SizedBox(width: 12),
-                          _CanonicalNavCluster(
-                            onPreviousHeading: () => _jumpHeading(false),
-                            onPageUp: () => _scrollTarget.scrollBy(-500),
-                            onPageDown: () => _scrollTarget.scrollBy(500),
-                            onNextHeading: () => _jumpHeading(true),
-                          ),
-                        ],
+                    child: ReaderToolbarStrip(
+                      keyPrefix: 'elibrary-toolbar',
+                      scrollViewKey: const ValueKey(
+                        'elibrary-secondary-toolbar-scroll',
                       ),
+                      children: [
+                        const LibraryReaderHelpButton(),
+                        _CanonicalToolbarButton(
+                          icon: Icons.list_alt_outlined,
+                          label: 'Contents',
+                          onPressed: _openContents,
+                        ),
+                        const SizedBox(width: 12),
+                        _buildReaderAutoScroll(),
+                        const SizedBox(width: 12),
+                        _CanonicalToolbarButton(
+                          icon: Icons.library_books_outlined,
+                          label: 'Library',
+                          onPressed: widget.onLibrary,
+                        ),
+                        const SizedBox(width: 12),
+                        _CanonicalToolbarButton(
+                          key: const ValueKey('canonical-theme-toggle'),
+                          icon: isNight
+                              ? Icons.wb_sunny_outlined
+                              : Icons.nightlight_round,
+                          label: isNight ? 'Day' : 'Night',
+                          onPressed: widget.onThemeChanged == null
+                              ? null
+                              : () => widget.onThemeChanged!(
+                                  isNight
+                                      ? AppThemeMode.sepia
+                                      : AppThemeMode.night,
+                                ),
+                        ),
+                        const SizedBox(width: 12),
+                        _CanonicalToolbarButton(
+                          icon: _showRefCodes
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          label: _showRefCodes
+                              ? 'Hide Ref Codes'
+                              : 'Show Ref Codes',
+                          onPressed: _toggleRefCodes,
+                        ),
+                        const SizedBox(width: 12),
+                        _CanonicalZoomCluster(
+                          valueLabel: '${(_fontScale * 100).round()}%',
+                          onZoomOut: () => _setFontScale(_fontScale - .1),
+                          onZoomIn: () => _setFontScale(_fontScale + .1),
+                        ),
+                        const SizedBox(width: 12),
+                        _CanonicalNavCluster(
+                          onPreviousHeading: () => _jumpHeading(false),
+                          onPageUp: () => _scrollTarget.scrollBy(-500),
+                          onPageDown: () => _scrollTarget.scrollBy(500),
+                          onNextHeading: () => _jumpHeading(true),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1447,6 +1587,46 @@ class _CanonicalLibraryReaderScreenState
       child: guardedScaffold,
     );
   }
+
+  Widget _buildReaderAutoScroll() =>
+      _usesMacAutoscroll &&
+          !Platform.isMacOS &&
+          _autoScroll.motionSource.isSupported
+      ? Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ReaderTiltAutoScrollIconButton(
+              controller: _autoScroll,
+              onPressed: _toggleTiltAutoscroll,
+              onLongPress: _openTiltAutoscrollSettings,
+            ),
+            ReaderAutoScrollButton(
+              controller: _macAutoScroll!,
+              onPressed: _toggleSteadyAutoscroll,
+              onLongPress: _openMacAutoscrollSettings,
+            ),
+          ],
+        )
+      : _usesMacAutoscroll
+      ? Platform.isMacOS
+            ? MacReaderAutoScrollButton(
+                controller: _macAutoScroll!,
+                onPressed: _toggleSteadyAutoscroll,
+                onLongPress: _openMacAutoscrollSettings,
+              )
+            : ReaderAutoScrollButton(
+                controller: _macAutoScroll!,
+                onPressed: () {
+                  _macAutoScroll!.toggle();
+                  _readerFocusNode.requestFocus();
+                },
+                onLongPress: _openMacAutoscrollSettings,
+              )
+      : ReaderTiltAutoScrollIconButton(
+          controller: _autoScroll,
+          onPressed: _toggleTiltAutoscroll,
+          onLongPress: _openTiltAutoscrollSettings,
+        );
 
   Future<LibrarySpeechItem?> _loadSpeechItem(String cursor) async {
     // Recorded audio indexes the whole book as soon as its controls mount.
@@ -1746,10 +1926,23 @@ class _CanonicalLibraryReaderScreenState
                 ),
               )
               .toList(growable: false);
-    return entries..sort(
-      (left, right) =>
-          left.block.displayOrder.compareTo(right.block.displayOrder),
-    );
+    return entries;
+  }
+
+  Future<void> _showInlineCover() async {
+    await _autoScroll.stop();
+    await _paragraphPlaybackKey.currentState?.pauseForInteraction();
+    await _controller.ensureNavigationWindow(0);
+    if (!mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) _commands.jumpToOrder(-1);
+  }
+
+  Future<void> _openJournal() async {
+    await _autoScroll.stop();
+    _macAutoScroll?.stopForManualInteraction();
+    await _paragraphPlaybackKey.currentState?.pauseForInteraction();
+    if (mounted) await JournalScreen.open(context);
   }
 
   Future<void> _openContents() async {
@@ -1758,72 +1951,37 @@ class _CanonicalLibraryReaderScreenState
     if (!mounted) return;
     final entries = await _loadNavigationDestinations();
     if (!mounted) return;
-    // Use the synchronously-tracked scroll position rather than `_location`,
-    // which is only updated after a 400ms debounce and can still point at
-    // the previous chapter if Contents is opened right after scrolling.
-    final current = entries
+    final sequence = canonicalReadingSequence(entries);
+    final current = sequence
         .where((entry) => entry.block.displayOrder <= _latestVisibleOrder)
         .lastOrNull;
-    final theme = Theme.of(context);
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Contents'),
-        content: SizedBox(
-          width: 420,
-          child: ListView(
-            shrinkWrap: true,
-            children: entries
-                .map(
-                  (entry) => Padding(
-                    padding: EdgeInsets.only(left: entry.depth * 16.0),
-                    child: ListTile(
-                      selected: entry.id == current?.id,
-                      selectedTileColor: theme.colorScheme.primary.withValues(
-                        alpha: 0.12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: entry.id == current?.id
-                            ? BorderSide(
-                                color: theme.colorScheme.primary,
-                                width: 3,
-                              )
-                            : BorderSide.none,
-                      ),
-                      title: Text(
-                        entry.label,
-                        style: entry.id == current?.id
-                            ? TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.primary,
-                              )
-                            : null,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        final next = entries
-                            .where(
-                              (candidate) =>
-                                  candidate.block.displayOrder >
-                                  entry.block.displayOrder,
-                            )
-                            .firstOrNull;
-                        unawaited(
-                          _jumpToBlock(
-                            entry.block,
-                            endCursor: next == null
-                                ? null
-                                : '${next.block.displayOrder}',
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                )
-                .toList(growable: false),
-          ),
-        ),
+      builder: (context) => CanonicalContentsDialog(
+        entries: entries,
+        currentId: current?.id,
+        openChaptersFirst: widget.item.id == _greatControversy1911ItemId,
+        onCoverSelected: libraryFullSizeCoverPath(widget.item.coverPath) == null
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                unawaited(_showInlineCover());
+              },
+        onSelected: (entry) {
+          Navigator.of(context).pop();
+          final next = sequence
+              .where(
+                (candidate) =>
+                    candidate.block.displayOrder > entry.block.displayOrder,
+              )
+              .firstOrNull;
+          unawaited(
+            _jumpToBlock(
+              entry.block,
+              endCursor: next == null ? null : '${next.block.displayOrder}',
+            ),
+          );
+        },
       ),
     );
   }
@@ -1835,6 +1993,7 @@ class _CanonicalLibraryReaderScreenState
   Future<void> _jumpToBlock(
     LibraryDocumentBlock block, {
     String? endCursor,
+    bool emphasizeSourceLinkTarget = false,
   }) async {
     final requestRevision = ++_navigationRequestRevision;
     await _autoScroll.stop();
@@ -1842,6 +2001,7 @@ class _CanonicalLibraryReaderScreenState
     if (!mounted || requestRevision != _navigationRequestRevision) return;
     setState(() {
       _selectedRecordedCursor = null;
+      _sourceLinkTargetBlockId = emphasizeSourceLinkTarget ? block.id : null;
       _latestVisibleOrder = block.displayOrder;
       _pendingNavigationOrder = block.displayOrder;
     });
@@ -1870,20 +2030,26 @@ class _CanonicalLibraryReaderScreenState
       );
       for (final node in formatted.nodes) {
         if (node['type'] != 'image') continue;
-        final resolved = resolveCanonicalLocalImage(
-          sourceRoot: widget.sourceRoot!,
-          source: node['source']?.toString() ?? '',
-        );
-        if (resolved.status == CanonicalLocalImageStatus.resolved) {
-          try {
-            final image = await loadCanonicalReaderImage(resolved.file!);
+        final source = node['source']?.toString() ?? '';
+        try {
+          final loader = widget.loadEmbeddedImage;
+          final file = loader == null
+              ? resolveCanonicalLocalImage(
+                  sourceRoot: widget.sourceRoot!,
+                  source: source,
+                ).file
+              : await loader(source);
+          if (file != null && mounted) {
+            final image = await loadCanonicalReaderImage(file);
             if (!mounted) return;
             await precacheImage(image.provider, context, onError: (_, _) {});
-          } on FormatException {
-            // Still navigate to the row so its visible fallback explains the failure.
-          } on FileSystemException {
-            // The image widget supplies the missing-file fallback.
           }
+        } on FormatException {
+          // Let the image widget show its fallback at the requested position.
+        } on FileSystemException {
+          // Let the image widget show its fallback at the requested position.
+        } on StateError {
+          // Let the image widget show its fallback at the requested position.
         }
         break;
       }
@@ -1904,6 +2070,33 @@ class _CanonicalLibraryReaderScreenState
     });
   }
 
+  bool _sourceAnchorRepairAttempted = false;
+
+  Future<void> _repairMissingSourceAnchors() async {
+    if (_sourceAnchorRepairAttempted) return;
+    _sourceAnchorRepairAttempted = true;
+    try {
+      final root = await LibraryRootService.instance
+          .accessibleLibraryRootPath();
+      if (root == null ||
+          root.trim().isEmpty ||
+          widget.item.relativePath.trim().isEmpty)
+        return;
+      final path = await LibraryRootService.instance.resolveRelativePath(
+        relativePath: widget.item.relativePath,
+        rootPath: root,
+      );
+      await const LibraryDocumentCanonicalizer().repairSourceAnchorAliases(
+        db: widget.repository.db,
+        libraryItemId: widget.item.id,
+        source: File(path),
+      );
+    } catch (error) {
+      // An unavailable source or unsafe match leaves the accepted book intact.
+      debugPrint('Source destination repair retained existing content: $error');
+    }
+  }
+
   Future<void> _followSourceLink(
     LibraryDocumentBlock origin,
     String href,
@@ -1913,18 +2106,27 @@ class _CanonicalLibraryReaderScreenState
       if (citation == null) return;
       _autoScroll.stopForManualInteraction();
       _macAutoScroll?.stopForManualInteraction();
-      await showLibraryVersePopup(
+      await showBookBibleCitation(
         context,
         Uri.decodeComponent(citation.path),
         _fontScale,
       );
       return;
     }
-    final target = await widget.repository.resolveSourceLink(
+    var target = await widget.repository.resolveSourceLink(
       widget.item.id,
       fromHref: origin.sourceHref ?? '',
       href: href,
     );
+    if (target == null &&
+        resolveLibrarySourceLinkPath(origin.sourceHref ?? '', href) != null) {
+      await _repairMissingSourceAnchors();
+      target = await widget.repository.resolveSourceLink(
+        widget.item.id,
+        fromHref: origin.sourceHref ?? '',
+        href: href,
+      );
+    }
     if (!mounted) return;
     if (target == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1938,12 +2140,14 @@ class _CanonicalLibraryReaderScreenState
     }
     _selectedMarkupBlock = null;
     _selectedMarkupRange = null;
-    await _jumpToBlock(target);
+    await _jumpToBlock(target, emphasizeSourceLinkTarget: true);
   }
 
   Future<void> _jumpHeading(bool forward) async {
     final current = _latestVisibleOrder;
-    final entries = await _loadNavigationDestinations();
+    final entries = canonicalReadingSequence(
+      await _loadNavigationDestinations(),
+    );
     if (!mounted) return;
     final candidates = entries
         .where(
@@ -2010,27 +2214,77 @@ class _CanonicalLibraryReaderScreenState
     final start = range.start.clamp(0, block.plainText.length);
     final end = range.end.clamp(start, block.plainText.length);
     if (end <= start) return;
-    final color = underline
-        ? '#F7D87D'
-        : await showElibraryHighlightColorPicker(context);
-    if (!mounted || color == null) return;
-    await ElibraryMarkupRepository().saveHighlight(
-      libraryItemId: widget.item.id,
-      epubHref: 'canonical:${block.id}',
-      startBlockIndex: 0,
-      startCharOffset: start,
-      endBlockIndex: 0,
-      endCharOffset: end,
-      refStart: block.sourceRefcode ?? widget.item.displayTitle,
-      refEnd: block.sourceRefcode ?? widget.item.displayTitle,
-      compactRef: block.sourceRefcode ?? widget.item.displayTitle,
-      selectedTextSnapshot: block.plainText.substring(start, end),
-      color: color,
-      markupType: underline
-          ? ElibraryMarkupRepository.underlineType
-          : ElibraryMarkupRepository.highlightType,
+    Future<void> save(String color) async {
+      final saved = await ElibraryMarkupRepository().saveHighlight(
+        libraryItemId: widget.item.id,
+        epubHref: 'canonical:${block.id}',
+        startBlockIndex: 0,
+        startCharOffset: start,
+        endBlockIndex: 0,
+        endCharOffset: end,
+        refStart: block.sourceRefcode ?? widget.item.displayTitle,
+        refEnd: block.sourceRefcode ?? widget.item.displayTitle,
+        compactRef: block.sourceRefcode ?? widget.item.displayTitle,
+        selectedTextSnapshot: block.plainText.substring(start, end),
+        color: color,
+        markupType: underline
+            ? ElibraryMarkupRepository.underlineType
+            : ElibraryMarkupRepository.highlightType,
+      );
+      if (saved == null) throw StateError('Unable to save eLibrary highlight.');
+      await _loadCanonicalHighlights();
+    }
+
+    if (underline) {
+      await save(ElibraryMarkupRepository.defaultHighlightColor);
+      return;
+    }
+
+    final removable =
+        _canonicalHighlights['canonical:${block.id}']?.any(
+          (m) =>
+              m.isHighlight &&
+              m.startCharOffset < end &&
+              m.endCharOffset > start,
+        ) ??
+        false;
+    await showElibraryHighlightGroupPicker(
+      context,
+      referenceLabel: canonicalSelectionReference(widget.item, block),
+      onApply: save,
+      onRemove: removable
+          ? () async {
+              await ElibraryMarkupRepository()
+                  .clearHighlightsOverlappingSelection(
+                    libraryItemId: widget.item.id,
+                    epubHref: 'canonical:${block.id}',
+                    startBlockIndex: 0,
+                    startCharOffset: start,
+                    endBlockIndex: 0,
+                    endCharOffset: end,
+                  );
+              await _loadCanonicalHighlights();
+            }
+          : null,
     );
-    await _loadCanonicalHighlights();
+  }
+
+  void _selectCurrentParagraph(int order) {
+    final cursor = '$order';
+    if (cursor == _selectedRecordedCursor) return;
+    setState(() {
+      _selectedRecordedCursor = cursor;
+      _spokenBlockId = null;
+      _spokenMarginNotesBlockId = null;
+    });
+    unawaited(_autoScroll.stop());
+    unawaited(_saveCurrentLocation());
+    unawaited(
+      _paragraphPlaybackKey.currentState?.selectForPlayback(
+        cursor,
+        exact: true,
+      ),
+    );
   }
 
   Future<void> _openCanonicalSelectionMenu() async {
@@ -2055,8 +2309,9 @@ class _CanonicalLibraryReaderScreenState
       ),
       fontScale: _fontScale,
       showPlayFromHere: _paragraphPlaybackKey.currentState != null,
-      showRichCopy: false,
       showUnderline: true,
+      onAddStudyNote: () =>
+          addStudyLocationNote(context, [_studyContext(block)], reference),
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -2075,24 +2330,19 @@ class _CanonicalLibraryReaderScreenState
         await _paragraphPlaybackKey.currentState?.playFromParagraph(
           cursor,
           startOffset: offset,
-          paragraphCursor: '${block.displayOrder}',
         );
         return;
       case LibrarySelectionRangeAction.copyNoCitation:
-      case LibrarySelectionRangeAction.copyWithMarkup:
-        await Clipboard.setData(
-          ClipboardData(text: buildLibrarySelectionClipboardText(selectedText)),
-        );
-        return;
       case LibrarySelectionRangeAction.copyWithCitation:
+      case LibrarySelectionRangeAction.copyWithMarkup:
       case LibrarySelectionRangeAction.copyWithMarkupAndCitation:
-        await Clipboard.setData(
-          ClipboardData(
-            text: buildLibrarySelectionClipboardText(
-              selectedText,
-              referenceLabel: reference,
-            ),
-          ),
+        await copyLibrarySelectionClipboard(
+          action: action,
+          selectedText: selectedText,
+          referenceLabel: reference,
+          buildParts: () => [canonicalLibraryClipboardPart(block, start, end)],
+          sourceBlocks: [block.plainText],
+          markups: _canonicalHighlights['canonical:${block.id}'],
         );
         return;
       case LibrarySelectionRangeAction.addHashTag:
@@ -2117,6 +2367,7 @@ class _CanonicalLibraryReaderScreenState
             final result = await apply(defaultTag);
             if (!mounted) return;
             if (result.tag != null) {
+              unawaited(_studyLocations.reload());
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
@@ -2145,6 +2396,7 @@ class _CanonicalLibraryReaderScreenState
           selectionLabelOverride: reference,
           onApplySelectionOverride: apply,
         );
+        if (mounted) unawaited(_studyLocations.reload());
         return;
       case LibrarySelectionRangeAction.highlight:
         await _highlightCanonicalSelection();
@@ -2169,6 +2421,36 @@ class _CanonicalLibraryReaderScreenState
         _selectedMarkupRange = null;
         return;
     }
+  }
+
+  JournalContext _studyContext(LibraryDocumentBlock block) =>
+      JournalContext.library(
+        widget.item.id,
+        'canonical:${block.id}',
+        canonicalSelectionReference(widget.item, block),
+      );
+
+  VoidCallback? _studyMarkerForBlock(LibraryDocumentBlock block) {
+    final location = 'canonical:${block.id}';
+    final tags = _studyLocations.tagsAt([location]);
+    if (tags.isEmpty && !_studyLocations.hasNotes(location)) return null;
+    return () {
+      _macAutoScroll?.stopForManualInteraction();
+      _autoScroll.stopForManualInteraction();
+      unawaited(
+        showStudyLocationNotes(
+          context,
+          _studyContext(block),
+          tags: tags,
+          reloadTags: () async {
+            await _studyLocations.reload();
+            return _studyLocations.tagsAt([location]);
+          },
+        ).whenComplete(() {
+          if (mounted) unawaited(_studyLocations.reload());
+        }),
+      );
+    };
   }
 }
 
@@ -2217,8 +2499,10 @@ class _CanonicalProductionHeader extends StatelessWidget {
     required this.foreground,
     required this.background,
     required this.onBack,
+    required this.backLabel,
     required this.onSearch,
     required this.onLibrary,
+    required this.onJournal,
     required this.menu,
   });
 
@@ -2226,8 +2510,10 @@ class _CanonicalProductionHeader extends StatelessWidget {
   final Color foreground;
   final Color background;
   final VoidCallback onBack;
+  final String backLabel;
   final VoidCallback? onSearch;
   final VoidCallback? onLibrary;
+  final VoidCallback? onJournal;
   final Widget? menu;
 
   @override
@@ -2238,9 +2524,11 @@ class _CanonicalProductionHeader extends StatelessWidget {
           icon: Icon(icon),
           label: Text(label),
         );
-    final back = button(Icons.arrow_back, 'Back to Bible', onBack);
+    final back = button(Icons.arrow_back, backLabel, onBack);
     final title = Text(
       'eLibrary',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
         fontFamily: 'Roboto',
         color: foreground,
@@ -2252,6 +2540,28 @@ class _CanonicalProductionHeader extends StatelessWidget {
       button(Icons.library_books_outlined, 'Library', onLibrary),
       ?menu,
     ];
+    final journal = onJournal == null
+        ? null
+        : IconButton(
+            tooltip: 'Journal',
+            onPressed: onJournal,
+            color: foreground,
+            icon: const Icon(Icons.edit_note),
+          );
+    if (usesCompactLibraryReader(context)) {
+      return SafeArea(
+        bottom: false,
+        child: CompactLibraryReaderHeader(
+          title: item.displayTitle,
+          backLabel: backLabel,
+          onBack: onBack,
+          onSearch: onSearch,
+          onLibrary: onLibrary,
+          journal: journal,
+          menu: menu,
+        ),
+      );
+    }
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -2266,11 +2576,13 @@ class _CanonicalProductionHeader extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[back, title],
+                      Row(
+                        children: <Widget>[
+                          back,
+                          const SizedBox(width: 12),
+                          Expanded(child: title),
+                          ?journal,
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Wrap(spacing: 10, runSpacing: 10, children: actions),
@@ -2283,6 +2595,7 @@ class _CanonicalProductionHeader extends StatelessWidget {
                     const SizedBox(width: 12),
                     title,
                     const Spacer(),
+                    ?journal,
                     ...actions.expand(
                       (action) => <Widget>[action, const SizedBox(width: 12)],
                     ),
@@ -2429,11 +2742,17 @@ class CanonicalLibraryDocumentBody extends StatefulWidget {
   const CanonicalLibraryDocumentBody({
     super.key,
     required this.controller,
+    this.sourceHash,
+    this.coverPath,
+    this.coverTitle = 'Book',
     required this.autoScrollTarget,
     required this.onVisibleOrderChanged,
     required this.textColor,
+    this.isNightMode = false,
+    this.readerBackground,
     this.onManualScroll,
     this.sourceRoot,
+    this.loadEmbeddedImage,
     this.diagnostics,
     this.proofCommands,
     this.speechFollow,
@@ -2450,19 +2769,28 @@ class CanonicalLibraryDocumentBody extends StatefulWidget {
     this.narrationBlockId,
     this.narrationMarginNotesBlockId,
     this.onParagraphTap,
+    this.currentParagraphOrder,
     this.onPlayMarginNotes,
     this.onPlayMarginNote,
     this.markupsByBlockId = const <String, List<ElibraryMarkupRecord>>{},
     this.onSelectionChanged,
     this.onOpenSelectionMenu,
+    this.studyMarkerForBlock,
     this.onFollowLink,
+    this.sourceLinkTargetBlockId,
   });
   final LibraryDocumentController controller;
+  final String? sourceHash;
+  final String? coverPath;
+  final String coverTitle;
   final CallbackReaderAutoScrollTarget autoScrollTarget;
   final ValueChanged<int> onVisibleOrderChanged;
   final Color textColor;
+  final bool isNightMode;
+  final Color? readerBackground;
   final VoidCallback? onManualScroll;
   final Directory? sourceRoot;
+  final Future<File?> Function(String)? loadEmbeddedImage;
   final CanonicalScrollDiagnostics? diagnostics;
   final CanonicalLibraryProofCommands? proofCommands;
   final LibrarySpeechFollowHandle? speechFollow;
@@ -2485,6 +2813,7 @@ class CanonicalLibraryDocumentBody extends StatefulWidget {
   final String? narrationBlockId;
   final String? narrationMarginNotesBlockId;
   final ValueChanged<int>? onParagraphTap;
+  final int? currentParagraphOrder;
   final ValueChanged<LibraryDocumentBlock>? onPlayMarginNotes;
   final void Function(LibraryDocumentBlock block, int noteOrder, int lineIndex)?
   onPlayMarginNote;
@@ -2492,7 +2821,9 @@ class CanonicalLibraryDocumentBody extends StatefulWidget {
   final void Function(LibraryDocumentBlock block, TextSelection selection)?
   onSelectionChanged;
   final VoidCallback? onOpenSelectionMenu;
+  final VoidCallback? Function(LibraryDocumentBlock)? studyMarkerForBlock;
   final void Function(LibraryDocumentBlock block, String href)? onFollowLink;
+  final String? sourceLinkTargetBlockId;
 
   @override
   State<CanonicalLibraryDocumentBody> createState() =>
@@ -2501,6 +2832,10 @@ class CanonicalLibraryDocumentBody extends StatefulWidget {
 
 class _CanonicalLibraryDocumentBodyState
     extends State<CanonicalLibraryDocumentBody> {
+  bool get _hasCover => widget.coverPath != null;
+  int _listIndex(int order) => order + (_hasCover ? 1 : 0);
+  int _sourceOrder(int index) => index - (_hasCover ? 1 : 0);
+
   final ItemScrollController _itemController = ItemScrollController();
   final ItemPositionsListener _positions = ItemPositionsListener.create();
   final GlobalKey _visibleListKey = GlobalKey(
@@ -2550,7 +2885,7 @@ class _CanonicalLibraryDocumentBodyState
     _initialScrollApplied = true;
     debugPrint('search_target_widget_found order=$order');
     _itemController.jumpTo(
-      index: order,
+      index: _listIndex(order),
       alignment: widget.alignFlush ? 0 : 0.08,
     );
     widget.onInitialScrollCompleted?.call();
@@ -2572,15 +2907,15 @@ class _CanonicalLibraryDocumentBodyState
       return;
     }
     _itemController.jumpTo(
-      index: order.clamp(0, widget.controller.blockCount - 1),
+      index: order < 0 && _hasCover
+          ? 0
+          : _listIndex(order.clamp(0, widget.controller.blockCount - 1)),
       alignment: 0,
     );
   }
 
   ({int order, double progress})? _pendingSpeechFollow;
   Completer<bool>? _speechFollowCompletion;
-  int? _lastSpeechOrder;
-  double _lastSpeechProgress = 0;
 
   Future<bool> _followSpeech(int order, double progress) {
     _pendingSpeechFollow = (order: order, progress: progress);
@@ -2665,9 +3000,14 @@ class _CanonicalLibraryDocumentBodyState
                 child.renderObject is RenderEditable) {
               final candidate = child.renderObject as RenderEditable;
               final raw = candidate.text?.toPlainText() ?? '';
-              if (raw.startsWith(segment.text)) {
+              final mappedOffset = canonicalRenderedSpeechOffset(
+                sourceText: segment.text,
+                renderedText: raw,
+                sourceOffset: sourceOffset,
+              );
+              if (mappedOffset != null) {
                 editable = candidate;
-                editableOffset = sourceOffset;
+                editableOffset = mappedOffset;
                 return;
               }
               if (tableRow && raw.trim().isNotEmpty) {
@@ -2728,12 +3068,6 @@ class _CanonicalLibraryDocumentBodyState
   }
 
   Future<bool> _performSpeechFollow(int order, double progress) async {
-    final backwardSeek =
-        _lastSpeechOrder != null &&
-        (order < _lastSpeechOrder! ||
-            (order == _lastSpeechOrder && progress < _lastSpeechProgress));
-    _lastSpeechOrder = order;
-    _lastSpeechProgress = progress;
     final source = widget.controller.blockAt(order);
     if (progress == 0 &&
         source?.blockType == LibraryDocumentBlockType.heading &&
@@ -2742,29 +3076,31 @@ class _CanonicalLibraryDocumentBodyState
           caseSensitive: false,
         ).hasMatch(source!.plainText)) {
       if (!_itemController.isAttached) return false;
-      _itemController.jumpTo(index: order, alignment: 0);
+      _itemController.jumpTo(index: _listIndex(order), alignment: 0);
       await WidgetsBinding.instance.endOfFrame;
       return mounted;
     }
     var items = _positions.itemPositions.value.where(
-      (item) => item.index == order,
+      (item) => _sourceOrder(item.index) == order,
     );
     final visible =
         items.isNotEmpty &&
         items.first.itemTrailingEdge > 0 &&
         items.first.itemLeadingEdge < 1;
-    if (!visible || backwardSeek) {
+    if (!visible) {
       if (!_itemController.isAttached || widget.controller.blockCount == 0) {
         return false;
       }
       _itemController.jumpTo(
-        index: order.clamp(0, widget.controller.blockCount - 1),
+        index: order < 0 && _hasCover
+            ? 0
+            : _listIndex(order.clamp(0, widget.controller.blockCount - 1)),
         alignment: librarySpeechAnchor,
       );
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return false;
       items = _positions.itemPositions.value.where(
-        (item) => item.index == order,
+        (item) => _sourceOrder(item.index) == order,
       );
     }
     final position = _position;
@@ -2779,8 +3115,10 @@ class _CanonicalLibraryDocumentBodyState
         (item.itemLeadingEdge * position.viewportDimension + progress * height);
     final followPosition = line?.position ?? position;
     _position = followPosition;
-    final delta = line?.tableRow == true
-        ? (spokenTop - line!.viewportHeight * .5)
+    // Exact rendered word/row geometry follows the spoken line in either
+    // direction. Percentage-only fallback retains its conservative behavior.
+    final delta = line != null
+        ? (spokenTop - line.viewportHeight * .5)
         : recordedSpeechFollowDelta(
             spokenTop: spokenTop,
             paragraphHeight: height,
@@ -2865,7 +3203,7 @@ class _CanonicalLibraryDocumentBodyState
   void _onPositions() {
     final samples = _positions.itemPositions.value.map(
       (item) => (
-        index: item.index,
+        index: _sourceOrder(item.index),
         leading: item.itemLeadingEdge,
         trailing: item.itemTrailingEdge,
       ),
@@ -2898,103 +3236,141 @@ class _CanonicalLibraryDocumentBodyState
   }
 
   @override
-  Widget build(BuildContext context) =>
-      NotificationListener<ScrollMetricsNotification>(
-        onNotification: (notification) {
-          _position = Scrollable.maybeOf(notification.context)?.position;
-          return false;
-        },
-        child: NotificationListener<ScrollNotification>(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        NotificationListener<ScrollMetricsNotification>(
           onNotification: (notification) {
-            final notificationContext = notification.context;
-            if (notificationContext != null) {
-              _position = Scrollable.maybeOf(notificationContext)?.position;
-            }
-            if (readerScrollNotificationIsManual(notification)) {
-              widget.onManualScroll?.call();
-            }
+            if (notification.depth != 0) return false;
+            _position = Scrollable.maybeOf(notification.context)?.position;
             return false;
           },
-          child: Listener(
-            onPointerDown: (_) => widget.onReaderInteraction?.call(),
-            child: KeyedSubtree(
-              key: const ValueKey('canonical-flat-list'),
-              child: ScrollablePositionedList.builder(
-                key: _visibleListKey,
-                itemCount: widget.controller.blockCount,
-                itemScrollController: _itemController,
-                itemPositionsListener: _positions,
-                initialScrollIndex: (widget.initialScrollOrder ?? 0).clamp(
-                  0,
-                  widget.controller.blockCount > 0
-                      ? widget.controller.blockCount - 1
-                      : 0,
-                ),
-                initialAlignment:
-                    widget.initialScrollOrder == null || widget.alignFlush
-                    ? 0
-                    : 0.08,
-                padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
-                itemBuilder: (context, order) {
-                  _position ??= Scrollable.maybeOf(context)?.position;
-                  if (_position == null || !_position!.hasPixels) {
-                    _captureVisiblePosition();
-                  }
-                  final block = widget.controller.blockAt(order);
-                  if (block == null) {
-                    widget.controller.ensureWindow(order);
-                    // Directional prefetch keeps ordinary sequential scrolling
-                    // out of this path. Do not inject a fabricated row height:
-                    // it changes the sliver geometry when real content arrives.
-                    return const SizedBox.shrink();
-                  }
-                  return Listener(
-                    onPointerUp: (_) => widget.onParagraphTap?.call(order),
-                    child: Container(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.depth != 0) return false;
+              final notificationContext = notification.context;
+              if (notificationContext != null) {
+                _position = Scrollable.maybeOf(notificationContext)?.position;
+              }
+              if (readerScrollNotificationIsManual(notification)) {
+                widget.onManualScroll?.call();
+              }
+              return false;
+            },
+            child: Listener(
+              onPointerDown: (_) => widget.onReaderInteraction?.call(),
+              child: KeyedSubtree(
+                key: const ValueKey('canonical-flat-list'),
+                child: ScrollablePositionedList.builder(
+                  key: _visibleListKey,
+                  itemCount: widget.controller.blockCount + (_hasCover ? 1 : 0),
+                  itemScrollController: _itemController,
+                  itemPositionsListener: _positions,
+                  initialScrollIndex: widget.controller.blockCount == 0
+                      ? 0
+                      : _listIndex(
+                          (widget.initialScrollOrder ?? 0).clamp(
+                            0,
+                            widget.controller.blockCount > 0
+                                ? widget.controller.blockCount - 1
+                                : 0,
+                          ),
+                        ),
+                  initialAlignment:
+                      widget.initialScrollOrder == null || widget.alignFlush
+                      ? 0
+                      : 0.08,
+                  padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
+                  itemBuilder: (context, listIndex) {
+                    if (_hasCover && listIndex == 0) {
+                      return SizedBox(
+                        key: const ValueKey('canonical-inline-cover'),
+                        height: (constraints.maxHeight - 8).clamp(
+                          100.0,
+                          double.infinity,
+                        ),
+                        child: LibraryBookCoverArtwork(
+                          path: widget.coverPath!,
+                          title: widget.coverTitle,
+                        ),
+                      );
+                    }
+                    final order = _sourceOrder(listIndex);
+                    _position ??= Scrollable.maybeOf(context)?.position;
+                    if (_position == null || !_position!.hasPixels) {
+                      _captureVisiblePosition();
+                    }
+                    final block = widget.controller.blockAt(order);
+                    if (block == null) {
+                      widget.controller.ensureWindow(order);
+                      // Directional prefetch keeps ordinary sequential scrolling
+                      // out of this path. Do not inject a fabricated row height:
+                      // it changes the sliver geometry when real content arrives.
+                      return const SizedBox.shrink();
+                    }
+                    return Container(
                       key: ValueKey(block.id),
-                      color: widget.narrationBlockId == block.id
+                      color:
+                          widget.narrationBlockId == block.id ||
+                              widget.currentParagraphOrder == order
                           ? Theme.of(
                               context,
                             ).colorScheme.primary.withValues(alpha: .16)
                           : null,
-                      child: _CanonicalBlockView(
-                        block: block,
-                        expandMarginNotes:
-                            widget.narrationMarginNotesBlockId == block.id,
-                        color: widget.textColor,
-                        sourceRoot: widget.sourceRoot,
-                        fontScale: widget.fontScale,
-                        showRefCode: widget.showRefCodes,
-                        referenceLinkingEnabled: widget.referenceLinkingEnabled,
-                        citationResolves: widget.citationResolves,
-                        highlightTerms: widget.highlightTerms,
-                        markups: widget.markupsByBlockId[block.id] ?? const [],
-                        onSelectionChanged: (selection) =>
-                            widget.onSelectionChanged?.call(block, selection),
-                        onOpenSelectionMenu: widget.onOpenSelectionMenu,
-                        onPlayMarginNotes: widget.onPlayMarginNotes == null
-                            ? null
-                            : () => widget.onPlayMarginNotes!(block),
-                        onPlayMarginNote: widget.onPlayMarginNote == null
-                            ? null
-                            : (noteOrder, lineIndex) =>
-                                  widget.onPlayMarginNote!(
-                                    block,
-                                    noteOrder,
-                                    lineIndex,
-                                  ),
-                        onFollowLink: widget.onFollowLink == null
-                            ? null
-                            : (href) => widget.onFollowLink!(block, href),
+                      child: withStudyLocationMarker(
+                        _CanonicalBlockView(
+                          sourceHash: widget.sourceHash,
+                          onParagraphTap: () =>
+                              widget.onParagraphTap?.call(order),
+                          coverReplacementPath: widget.coverPath,
+                          block: librarySourcePresentationBlock(
+                            block,
+                            sourceHash: widget.sourceHash,
+                          ),
+                          isSourceLinkTarget:
+                              widget.sourceLinkTargetBlockId == block.id,
+                          expandMarginNotes:
+                              widget.narrationMarginNotesBlockId == block.id,
+                          color: widget.textColor,
+                          isNightMode: widget.isNightMode,
+                          readerBackground: widget.readerBackground,
+                          sourceRoot: widget.sourceRoot,
+                          loadEmbeddedImage: widget.loadEmbeddedImage,
+                          fontScale: widget.fontScale,
+                          showRefCode: widget.showRefCodes,
+                          referenceLinkingEnabled:
+                              widget.referenceLinkingEnabled,
+                          citationResolves: widget.citationResolves,
+                          highlightTerms: widget.highlightTerms,
+                          markups:
+                              widget.markupsByBlockId[block.id] ?? const [],
+                          onSelectionChanged: (selection) =>
+                              widget.onSelectionChanged?.call(block, selection),
+                          onOpenSelectionMenu: widget.onOpenSelectionMenu,
+                          onPlayMarginNotes: widget.onPlayMarginNotes == null
+                              ? null
+                              : () => widget.onPlayMarginNotes!(block),
+                          onPlayMarginNote: widget.onPlayMarginNote == null
+                              ? null
+                              : (noteOrder, lineIndex) =>
+                                    widget.onPlayMarginNote!(
+                                      block,
+                                      noteOrder,
+                                      lineIndex,
+                                    ),
+                          onFollowLink: widget.onFollowLink == null
+                              ? null
+                              : (href) => widget.onFollowLink!(block, href),
+                        ),
+                        widget.studyMarkerForBlock?.call(block),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),
         ),
-      );
+  );
 }
 
 @visibleForTesting
@@ -3022,9 +3398,16 @@ canonicalMarginNoteParagraphs(Object? rawNotes) {
 class _CanonicalBlockView extends StatefulWidget {
   const _CanonicalBlockView({
     required this.block,
+    this.onParagraphTap,
+    this.sourceHash,
+    this.coverReplacementPath,
     required this.expandMarginNotes,
+    required this.isSourceLinkTarget,
     required this.color,
+    this.isNightMode = false,
+    this.readerBackground,
     required this.sourceRoot,
+    this.loadEmbeddedImage,
     required this.fontScale,
     required this.showRefCode,
     this.referenceLinkingEnabled = false,
@@ -3038,9 +3421,16 @@ class _CanonicalBlockView extends StatefulWidget {
     this.onFollowLink,
   });
   final LibraryDocumentBlock block;
+  final VoidCallback? onParagraphTap;
+  final String? sourceHash;
+  final String? coverReplacementPath;
   final bool expandMarginNotes;
+  final bool isSourceLinkTarget;
   final Color color;
+  final bool isNightMode;
+  final Color? readerBackground;
   final Directory? sourceRoot;
+  final Future<File?> Function(String)? loadEmbeddedImage;
   final double fontScale;
   final bool showRefCode;
   final bool referenceLinkingEnabled;
@@ -3061,8 +3451,31 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
   final _linkRecognizers = <String, TapGestureRecognizer>{};
   var _hasSelection = false;
   final _selectableKey = GlobalKey();
-  TextSelection? _rangeForMenu;
+  TextSelection? _tappedRange;
   final ExpansibleController _marginNotesController = ExpansibleController();
+
+  String get _displayIndent =>
+      librarySectionEpigraph(
+        sourceHash: widget.sourceHash,
+        href: widget.block.sourceHref,
+        text: widget.block.plainText,
+      )
+      ? ''
+      : libraryParagraphDisplayIndent(
+          referenceCode: widget.block.sourceRefcode,
+          sourceHash: widget.sourceHash,
+          isParagraph:
+              widget.block.blockType == LibraryDocumentBlockType.paragraph,
+          alignment: LibraryFormattedContent.fromJson(
+            widget.block.formattedContent,
+          ).alignment,
+        );
+
+  TextSelection _sourceSelection(TextSelection selection) =>
+      librarySourceSelectionFromDisplay(
+        selection,
+        prefixLength: _displayIndent.length,
+      );
 
   @override
   void initState() {
@@ -3078,37 +3491,60 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
     }
   }
 
-  void _selectTappedWordAndOpenMenu() {
+  EditableTextState? _editableText() {
     EditableTextState? editable;
     void visit(Element element) {
       if (element is StatefulElement && element.state is EditableTextState) {
         editable = element.state as EditableTextState;
-      } else {
+      } else if (editable == null) {
         element.visitChildren(visit);
       }
     }
 
     (_selectableKey.currentContext as Element?)?.visitChildren(visit);
-    final state = editable;
-    if (state == null) return;
-    final current = state.widget.controller.selection;
-    final previous = _rangeForMenu;
-    // Keep a dragged range when tapping inside it; a tap elsewhere selects
-    // the word in that paragraph, including after recorded playback pauses.
-    if (current.isCollapsed &&
-        previous != null &&
-        current.extentOffset >= previous.start &&
-        current.extentOffset < previous.end) {
-      state.userUpdateTextEditingValue(
-        state.widget.controller.value.copyWith(selection: previous),
+    return editable;
+  }
+
+  void _captureTappedRange(PointerDownEvent event) {
+    _tappedRange = null;
+    if (!event.down || widget.onOpenSelectionMenu == null || !_hasSelection)
+      return;
+    final editable = _editableText();
+    if (editable == null) return;
+    final selection = editable.currentTextEditingValue.selection;
+    if (!selection.isValid || selection.isCollapsed) return;
+    final render = editable.renderEditable;
+    final point = render.globalToLocal(event.position);
+    if (render
+        .getBoxesForSelection(selection)
+        .any((box) => box.toRect().contains(point))) {
+      _tappedRange = selection;
+    }
+  }
+
+  void _handleTextTap() {
+    final range = _tappedRange;
+    _tappedRange = null;
+    if (range == null) {
+      widget.onParagraphTap?.call();
+      return;
+    }
+    final editable = _editableText();
+    if (editable != null &&
+        editable.currentTextEditingValue.selection != range) {
+      editable.userUpdateTextEditingValue(
+        editable.currentTextEditingValue.copyWith(selection: range),
         SelectionChangedCause.tap,
       );
-    } else if (current.isCollapsed) {
-      state.renderEditable.selectWord(cause: SelectionChangedCause.tap);
     }
-    final selected = state.widget.controller.selection;
-    if (!selected.isValid || selected.isCollapsed) return;
-    widget.onSelectionChanged?.call(selected);
+    _openSelectionMenuForRange(range);
+  }
+
+  void _openSelectionMenuForRange(TextSelection selection) {
+    final sourceRange = _sourceSelection(selection);
+    if (!sourceRange.isValid || sourceRange.isCollapsed) return;
+    ContextMenuController.removeAny();
+    widget.onSelectionChanged?.call(sourceRange);
     widget.onOpenSelectionMenu?.call();
   }
 
@@ -3143,7 +3579,7 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
       }
       _linkRecognizers.clear();
       _hasSelection = false;
-      _rangeForMenu = null;
+      _tappedRange = null;
     }
   }
 
@@ -3180,6 +3616,13 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
       return const SizedBox.shrink();
     }
     if (block.blockType == LibraryDocumentBlockType.image) {
+      if (widget.coverReplacementPath != null &&
+          RegExp(
+            r'(^|/)cover\.(xhtml|html|htm)$',
+            caseSensitive: false,
+          ).hasMatch(block.sourceHref ?? '')) {
+        return const SizedBox.shrink();
+      }
       Map<String, Object?>? imageNode;
       for (final node in formatted.nodes) {
         if (node['type'] == 'image') {
@@ -3188,34 +3631,58 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
         }
       }
       final source = imageNode?['source']?.toString() ?? '';
-      final resolution = sourceRoot == null
-          ? const CanonicalLocalImageResolution(
-              status: CanonicalLocalImageStatus.rejected,
-            )
-          : resolveCanonicalLocalImage(sourceRoot: sourceRoot, source: source);
+      Widget buildImage(File? file) {
+        if (file == null) {
+          return _CanonicalImageFallback(color: color, alt: block.plainText);
+        }
+        final rotation = imageNode?['rotation_degrees'];
+        return CanonicalReaderImage(
+          file: file,
+          rotationDegrees:
+              rotation is int && const [0, 90, 180, 270].contains(rotation)
+              ? rotation
+              : 0,
+          semanticLabel: block.plainText.isEmpty ? null : block.plainText,
+          errorBuilder: (_, _, _) =>
+              _CanonicalImageFallback(color: color, alt: block.plainText),
+        );
+      }
+
+      final loader = widget.loadEmbeddedImage;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        child: resolution.status == CanonicalLocalImageStatus.resolved
-            ? CanonicalReaderImage(
-                file: resolution.file!,
-                rotationDegrees:
-                    imageNode?['rotation_degrees'] is int &&
-                        const [
-                          0,
-                          90,
-                          180,
-                          270,
-                        ].contains(imageNode?['rotation_degrees'])
-                    ? imageNode!['rotation_degrees'] as int
-                    : 0,
-                semanticLabel: block.plainText.isEmpty ? null : block.plainText,
-                errorBuilder: (_, _, _) =>
-                    _CanonicalImageFallback(color: color, alt: block.plainText),
+        child: loader != null
+            ? FutureBuilder<File?>(
+                key: ValueKey(source),
+                future: loader(source),
+                builder: (context, snapshot) =>
+                    snapshot.connectionState == ConnectionState.waiting
+                    ? const SizedBox(height: 48)
+                    : buildImage(snapshot.data),
               )
-            : _CanonicalImageFallback(color: color, alt: block.plainText),
+            : buildImage(
+                sourceRoot == null
+                    ? null
+                    : resolveCanonicalLocalImage(
+                        sourceRoot: sourceRoot,
+                        source: source,
+                      ).file,
+              ),
       );
     }
     final heading = block.blockType == LibraryDocumentBlockType.heading;
+    final numberedSection = heading
+        ? libraryNumberedSection(
+            sourceHash: widget.sourceHash,
+            anchor: block.sourceAnchor,
+            text: block.plainText,
+          )
+        : null;
+    final epigraph = librarySectionEpigraph(
+      sourceHash: widget.sourceHash,
+      href: block.sourceHref,
+      text: block.plainText,
+    );
     final outline = formatted.metadata['content_role'] == 'chapter_outline';
     final quotation = block.blockType == LibraryDocumentBlockType.quotation;
     final poem = block.blockType == LibraryDocumentBlockType.poem;
@@ -3236,10 +3703,16 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
           fontScale *
           blockFontScale,
       height: heading ? 1.3 : 1.6,
-      fontWeight: heading ? FontWeight.w800 : FontWeight.w400,
-      fontStyle: quotation ? FontStyle.italic : null,
+      fontWeight: heading
+          ? FontWeight.w800
+          : widget.isSourceLinkTarget
+          ? FontWeight.w700
+          : FontWeight.w400,
+      fontStyle: quotation || epigraph ? FontStyle.italic : null,
     );
-    final align = switch (formatted.alignment) {
+    final align = switch (numberedSection != null || epigraph
+        ? 'center'
+        : formatted.alignment) {
       'center' => TextAlign.center,
       'right' => TextAlign.right,
       'justify' => TextAlign.justify,
@@ -3353,7 +3826,7 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
         ),
       );
     }
-    return Padding(
+    final content = Padding(
       padding: EdgeInsets.only(
         top: formatted.metadata['compact_centered_paragraph'] == true
             ? 0
@@ -3375,36 +3848,63 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            SelectableText.rich(
-              key: _selectableKey,
-              TextSpan(
-                style: base,
-                children: canonicalInlineTextSpans(
-                  block: block,
-                  formatted: formatted,
-                  bodyStyle: base,
-                  referenceStyle: base.copyWith(
-                    fontSize: base.fontSize! * .72,
-                    color: color.withValues(alpha: .65),
-                    fontWeight: FontWeight.w500,
-                  ),
-                  showReferenceCode: showRefCode,
-                  highlightTerms: highlightTerms,
-                  markups: markups,
-                  linkRecognizer: widget.referenceLinkingEnabled
-                      ? _recognizer
-                      : null,
-                  citationResolves: widget.citationResolves,
+            Listener(
+              onPointerDown: _captureTappedRange,
+              onPointerCancel: (_) => _tappedRange = null,
+              child: SelectableText.rich(
+                TextSpan(
+                  style: base,
+                  children: [
+                    if (_displayIndent.isNotEmpty)
+                      TextSpan(text: _displayIndent, semanticsLabel: ''),
+                    ...canonicalInlineTextSpans(
+                      block: block,
+                      formatted: formatted,
+                      bodyStyle: base,
+                      referenceStyle: base.copyWith(
+                        fontSize: base.fontSize! * .72,
+                        color: color.withValues(alpha: .65),
+                        fontWeight: FontWeight.w500,
+                      ),
+                      showReferenceCode: showRefCode,
+                      highlightTerms: highlightTerms,
+                      markups: markups,
+                      linkRecognizer: widget.referenceLinkingEnabled
+                          ? _recognizer
+                          : null,
+                      citationResolves: widget.citationResolves,
+                      isNightMode: widget.isNightMode,
+                      readerBackground: widget.readerBackground,
+                    ),
+                  ],
                 ),
+                key: _selectableKey,
+                textAlign: align,
+                style: poem ? base.copyWith(fontFamily: 'monospace') : base,
+                onSelectionChanged: (selection, _) {
+                  _hasSelection = !selection.isCollapsed;
+                  widget.onSelectionChanged?.call(_sourceSelection(selection));
+                },
+                onTap: _handleTextTap,
+                contextMenuBuilder: (context, editable) {
+                  final selection = editable.currentTextEditingValue.selection;
+                  final sourceRange = _sourceSelection(selection);
+                  return AdaptiveTextSelectionToolbar.buttonItems(
+                    anchors: editable.contextMenuAnchors,
+                    buttonItems: [
+                      if (widget.onOpenSelectionMenu != null &&
+                          sourceRange.isValid &&
+                          !sourceRange.isCollapsed)
+                        ContextMenuButtonItem(
+                          label: 'Range Actions',
+                          onPressed: () =>
+                              _openSelectionMenuForRange(selection),
+                        ),
+                      ...editable.contextMenuButtonItems,
+                    ],
+                  );
+                },
               ),
-              textAlign: align,
-              style: poem ? base.copyWith(fontFamily: 'monospace') : base,
-              onSelectionChanged: (selection, _) {
-                _hasSelection = !selection.isCollapsed;
-                if (_hasSelection) _rangeForMenu = selection;
-                widget.onSelectionChanged?.call(selection);
-              },
-              onTap: _selectTappedWordAndOpenMenu,
             ),
             if (formatted.metadata['margin_notes'] is List &&
                 (formatted.metadata['margin_notes'] as List).isNotEmpty)
@@ -3507,6 +4007,14 @@ class _CanonicalBlockViewState extends State<_CanonicalBlockView> {
         ),
       ),
     );
+    return numberedSection == null
+        ? content
+        : LibrarySectionDivider(
+            section: numberedSection,
+            color: color,
+            fontScale: fontScale,
+            child: content,
+          );
   }
 }
 

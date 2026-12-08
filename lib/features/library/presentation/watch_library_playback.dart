@@ -11,8 +11,12 @@ class WatchLibraryPlayback {
     this.duration = Duration.zero,
     this.pending = false,
     this.readingRate = 1,
+    this.mode = 'library',
+    this.navigate = true,
   });
 
+  final String mode;
+  final bool navigate;
   final double readingRate;
   final String bookId;
   final int chapter;
@@ -46,6 +50,8 @@ class WatchLibraryPlayback {
     final rate = value['reading_rate'];
     return WatchLibraryPlayback(
       bookId: value['libraryBookID'] as String,
+      mode: value['mode'] == 'bible' ? 'bible' : 'library',
+      navigate: value['navigate'] != false,
       readingRate: rate is num && rate.isFinite
           ? (rate.toDouble().clamp(.75, 1.5) * 20).round() / 20
           : 1,

@@ -73,7 +73,7 @@ class HighlightGroupsRepository {
   Future<int> countHighlightsForGroup(int groupId) async {
     final db = await UserDatabase.instance.database;
     final rows = await db.rawQuery(
-      'SELECT COUNT(*) AS cnt FROM highlights WHERE group_id = ?',
+      'SELECT COUNT(*) AS cnt FROM highlights WHERE group_id = ? AND deleted_at IS NULL',
       [groupId],
     );
     final value = rows.first['cnt'];
@@ -87,7 +87,8 @@ class HighlightGroupsRepository {
     final rows = await db.query(
       'highlights',
       columns: ['verse_ref'],
-      where: 'group_id = ?',
+      distinct: true,
+      where: 'group_id = ? AND deleted_at IS NULL',
       whereArgs: [groupId],
       orderBy: 'verse_ref COLLATE NOCASE ASC',
     );
@@ -115,6 +116,17 @@ class HighlightGroupsRepository {
       limit: 1,
     );
     return HighlightGroupRecord.fromMap(rows.first);
+  }
+
+  Future<void> renameGroup(int id, String name) async {
+    final db = await UserDatabase.instance.database;
+    final userId = await ensureUserId();
+    await db.update(
+      'highlight_groups',
+      {'name': name},
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [id, userId],
+    );
   }
 
   Future<void> deleteGroup(int id) async {

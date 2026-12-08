@@ -6,6 +6,17 @@ import 'watch_library_playback.dart';
 /// An existing book route replaces itself, preserving its Bible/theme callbacks.
 class WatchLibraryReaderNavigation {
   static final _readers = <Object, Future<bool> Function(String)>{};
+  static final _bibles = <Object, Future<bool> Function()>{};
+  static void registerBible(Object owner, Future<bool> Function() open) =>
+      _bibles[owner] = open;
+  static void unregisterBible(Object owner) => _bibles.remove(owner);
+  static Future<bool> openBible() async {
+    for (final open in List.of(_bibles.values).reversed) {
+      if (await open()) return true;
+    }
+    return false;
+  }
+
   static void register(Object owner, Future<bool> Function(String) open) =>
       _readers[owner] = open;
   static void unregister(Object owner) => _readers.remove(owner);
@@ -23,9 +34,11 @@ class WatchLibraryReaderCoordinator with WidgetsBindingObserver {
   WatchLibraryReaderCoordinator({
     required this.playback,
     required this.openBook,
+    this.openBible,
   });
   final ValueListenable<WatchLibraryPlayback?> playback;
   final Future<void> Function(String) openBook;
+  final Future<void> Function()? openBible;
   String? _lastBook;
   bool _disposed = false;
   int _revision = 0;
@@ -50,28 +63,41 @@ class WatchLibraryReaderCoordinator with WidgetsBindingObserver {
 
   void _changed() {
     final state = playback.value;
-    if (state == null || !state.nativePlayback) {
+    if (state == null ||
+        !state.navigate ||
+        (state.mode == 'library' && !state.nativePlayback)) {
       _lastBook = null;
       _revision++;
       return;
     }
-    if (state.bookId.isEmpty || state.bookId == _lastBook) return;
+    final destination = state.mode == 'bible'
+        ? 'bible'
+        : 'library:${state.bookId}';
+    if ((state.mode == 'library' && state.bookId.isEmpty) ||
+        destination == _lastBook) {
+      return;
+    }
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
-    _lastBook = state.bookId;
+    _lastBook = destination;
     final revision = ++_revision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed && revision == _revision) {
-        unawaited(_open(state.bookId, revision));
+        unawaited(_open(state, revision));
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  Future<void> _open(String bookId, int revision) async {
+  Future<void> _open(WatchLibraryPlayback state, int revision) async {
     try {
-      if (await WatchLibraryReaderNavigation.open(bookId)) return;
-      if (!_disposed && revision == _revision) await openBook(bookId);
+      if (state.mode == 'bible') {
+        if (await WatchLibraryReaderNavigation.openBible()) return;
+        if (!_disposed && revision == _revision) await openBible?.call();
+      } else {
+        if (await WatchLibraryReaderNavigation.open(state.bookId)) return;
+        if (!_disposed && revision == _revision) await openBook(state.bookId);
+      }
     } catch (error) {
       if (revision == _revision) _lastBook = null;
       debugPrint('Watch-selected book could not open: $error');

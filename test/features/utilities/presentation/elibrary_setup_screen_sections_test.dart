@@ -9,93 +9,6 @@ import 'package:studybible2/features/utilities/presentation/library_indexing_pro
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('usable legacy or implicit roots map to ready storage text', () {
-    final selection = LibraryRootSelection(
-      path:
-          '/var/mobile/Containers/Data/Application/ABC/Documents/BiblicalHeritage/v2',
-      exists: true,
-      needsReconnect: false,
-      source: LibraryRootSource.legacyImplicit,
-    );
-
-    expect(isUsableLibraryRootSelection(selection), isTrue);
-    expect(libraryStorageStatusText(selection), '✓ Library is ready');
-    expect(
-      libraryStorageHelperText(selection),
-      'Downloaded and imported books are stored in the app\'s library.',
-    );
-    expect(
-      libraryStorageStatusText(selection),
-      isNot('Library storage needs attention'),
-    );
-  });
-
-  test('missing library roots still map to attention text', () {
-    final selection = LibraryRootSelection(
-      path:
-          '/var/mobile/Containers/Data/Application/ABC/Documents/BiblicalHeritage/v2',
-      exists: false,
-      needsReconnect: true,
-      source: LibraryRootSource.legacyImplicit,
-    );
-
-    expect(isUsableLibraryRootSelection(selection), isFalse);
-    expect(
-      libraryStorageStatusText(selection),
-      'Library storage needs attention',
-    );
-    expect(
-      libraryStorageHelperText(selection),
-      'Open Manage Storage to choose or repair the library location.',
-    );
-  });
-
-  testWidgets('library storage section shows a friendly ready state', (
-    tester,
-  ) async {
-    var manageCount = 0;
-    var refreshCount = 0;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ELibraryStorageSection(
-            statusLabel: '✓ Library is ready',
-            helperText:
-                'Downloaded and imported books are stored in the app\'s library.',
-            disableActions: false,
-            onManageStorage: () => manageCount += 1,
-            onRefreshStatus: () => refreshCount += 1,
-            manualIndexing: false,
-            manualIndexStatus: null,
-            manualIndexCompleted: 0,
-            manualIndexTotal: 0,
-            manualIndexCurrentTitle: null,
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('✓ Library is ready'), findsOneWidget);
-    expect(
-      find.text(
-        'Downloaded and imported books are stored in the app\'s library.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('/var/mobile/Containers'), findsNothing);
-    expect(find.text('Manage Storage'), findsOneWidget);
-    expect(find.text('Repair Search and Contents'), findsNothing);
-    expect(find.text('Refresh Status'), findsOneWidget);
-
-    await tester.tap(find.text('Manage Storage'));
-    await tester.tap(find.text('Refresh Status'));
-    await tester.pump();
-
-    expect(manageCount, 1);
-    expect(refreshCount, 1);
-  });
-
   testWidgets('capture imports section shows a friendly ready state', (
     tester,
   ) async {
@@ -274,7 +187,6 @@ void main() {
                   onSetPresetPdfOnly: () => pdfOnlyCount += 1,
                   onSetPresetBoth: () => bothCount += 1,
                   onStartSetup: () => startCount += 1,
-                  onCancel: _noop,
                   onBooksChanged: (value) => booksValue = value,
                   onDevotionalsChanged: _noopBool,
                   onCommentariesChanged: _noopBool,
@@ -298,8 +210,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Install Selected'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Download selected books'), findsOneWidget);
       expect(find.text('EPUB'), findsOneWidget);
       expect(find.text('PDF'), findsOneWidget);
       expect(find.text('EGW Books'), findsOneWidget);
@@ -335,7 +246,7 @@ void main() {
         find.widgetWithText(ActionChip, 'EPUB + PDF'),
       );
       final installSelectedButton = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Install Selected'),
+        find.widgetWithText(FilledButton, 'Download selected books'),
       );
       final booksTile = tester.widget<CheckboxListTile>(
         find.widgetWithText(CheckboxListTile, 'EGW Books'),
@@ -411,7 +322,6 @@ void main() {
                   onSetPresetPdfOnly: _noop,
                   onSetPresetBoth: _noop,
                   onStartSetup: _noop,
-                  onCancel: _noop,
                   onBooksChanged: _noopBool,
                   onDevotionalsChanged: _noopBool,
                   onCommentariesChanged: _noopBool,
@@ -434,67 +344,6 @@ void main() {
       expect(find.text('Selected download: 124 files • 82 MB'), findsOneWidget);
     },
   );
-
-  testWidgets('install collections cancel remains wired while running', (
-    tester,
-  ) async {
-    var cancelCount = 0;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ListView(
-            children: [
-              ELibraryInstallCollectionsSection(
-                running: true,
-                selectionWarning: null,
-                installBooks: false,
-                installDevotionals: false,
-                installCommentaries: false,
-                installMiscCollections: false,
-                installPamphlets: false,
-                installPeriodicals: false,
-                installManuscriptReleases: false,
-                installEpub: false,
-                installPdf: false,
-                collectionEstimateLines: List<String>.filled(
-                  7,
-                  '0 files found • size unknown',
-                ),
-                selectedDownloadSummary:
-                    'Selected download: 0 files found • size unknown',
-                onSelectAllCollectionsAndFormats: _noop,
-                onClearAllSelections: _noop,
-                onSetPresetEpubOnly: _noop,
-                onSetPresetPdfOnly: _noop,
-                onSetPresetBoth: _noop,
-                onStartSetup: _noop,
-                onCancel: () => cancelCount += 1,
-                onBooksChanged: _noopBool,
-                onDevotionalsChanged: _noopBool,
-                onCommentariesChanged: _noopBool,
-                onMiscCollectionsChanged: _noopBool,
-                onPamphletsChanged: _noopBool,
-                onPeriodicalsChanged: _noopBool,
-                onManuscriptReleasesChanged: _noopBool,
-                onEpubChanged: _noopBool,
-                onPdfChanged: _noopBool,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final cancelButtonFinder = find.widgetWithText(OutlinedButton, 'Cancel');
-    final cancelButton = tester.widget<OutlinedButton>(cancelButtonFinder);
-    expect(cancelButton.onPressed, isNotNull);
-
-    cancelButton.onPressed!();
-    await tester.pump();
-
-    expect(cancelCount, 1);
-  });
 
   testWidgets('advanced section stays collapsed until expanded', (
     tester,

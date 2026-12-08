@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'reader_toolbar_strip.dart';
+import '../../promises/presentation/promises_button.dart';
 
 import '../../../core/theme/app_theme_mode.dart';
+import '../../../core/theme/reader_toolbar_badge.dart';
 import '../../library/presentation/mac_reader_autoscroll_controller.dart';
 import '../../library/presentation/mac_reader_autoscroll_controls.dart';
 import '../../library/presentation/reader_tilt_autoscroll_controller.dart';
@@ -17,8 +22,12 @@ class ViewerBottomBar extends StatelessWidget {
     required this.interlinearEnabled,
     this.readerAllowsAutoscroll = true,
     required this.onToggleInterlinear,
+    this.interlinearLabel = 'Toggle Interlinear Mode',
     required this.onMode,
     this.onMemory,
+    this.onPromises,
+    this.onAdultLesson,
+    this.usePhoneShortcutLayout = false,
     required this.onHistory,
     required this.onLibrary,
     required this.onDecreaseFont,
@@ -41,8 +50,12 @@ class ViewerBottomBar extends StatelessWidget {
   final bool interlinearEnabled;
   final bool readerAllowsAutoscroll;
   final VoidCallback onToggleInterlinear;
+  final String interlinearLabel;
   final VoidCallback onMode;
   final VoidCallback? onMemory;
+  final VoidCallback? onPromises;
+  final VoidCallback? onAdultLesson;
+  final bool usePhoneShortcutLayout;
   final VoidCallback onHistory;
   final VoidCallback onLibrary;
   final VoidCallback onDecreaseFont;
@@ -58,7 +71,7 @@ class ViewerBottomBar extends StatelessWidget {
   final VoidCallback? onToggleMacAutoScroll;
   final VoidCallback? onOpenMacAutoScrollSettings;
 
-  Widget _autoScrollButton({bool compact = false}) {
+  Widget _autoScrollButton({bool compact = false, bool roundedBadge = false}) {
     final macController = macAutoScrollController;
     if (macController != null) {
       if (tiltAutoScrollController.motionSource.isSupported) {
@@ -68,6 +81,7 @@ class ViewerBottomBar extends StatelessWidget {
           onLongPress: onOpenTiltAutoScrollSettings,
           enabled: readerAllowsAutoscroll,
           compact: compact,
+          roundedBadge: roundedBadge,
         );
       }
       return MacReaderAutoScrollButton(
@@ -75,6 +89,7 @@ class ViewerBottomBar extends StatelessWidget {
         onPressed: onToggleMacAutoScroll!,
         onLongPress: onOpenMacAutoScrollSettings!,
         enabled: readerAllowsAutoscroll,
+        roundedBadge: roundedBadge,
       );
     }
     return ReaderTiltAutoScrollIconButton(
@@ -83,6 +98,214 @@ class ViewerBottomBar extends StatelessWidget {
       onLongPress: onOpenTiltAutoScrollSettings,
       enabled: tiltAutoScrollController.motionSource.isSupported,
       compact: compact,
+      roundedBadge: roundedBadge,
+    );
+  }
+
+  Widget _shortcutToolbar(
+    Color buttonColor,
+    double sidePadding,
+    VoidCallback openPromises, {
+    required bool spreadControls,
+  }) {
+    const gap = SizedBox(width: 6);
+    List<Widget> cluster(List<Widget> controls) => spreadControls
+        ? controls
+        : [Row(mainAxisSize: MainAxisSize.min, children: controls)];
+
+    // Equal-width side controls and equal flexible regions hold Commentary
+    // at the exact midpoint. Secondary controls scroll within each side.
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: sidePadding),
+          child: Row(
+            children: [
+              _BottomIconButton(
+                tooltip: 'History',
+                icon: Icons.history_rounded,
+                color: buttonColor,
+                compact: false,
+                outlineSurface: backgroundColor,
+                onPressed: onHistory,
+              ),
+              _shortcutToolbarStrip(
+                spreadControls: spreadControls,
+                reverse: true,
+                children: [
+                  ...cluster([
+                    if (!spreadControls) gap,
+                    _ReaderFontScaleControl(
+                      decrease: canDecreaseFont ? onDecreaseFont : null,
+                      increase: canIncreaseFont ? onIncreaseFont : null,
+                    ),
+                    if (!spreadControls) gap,
+                    _autoScrollButton(roundedBadge: true),
+                    if (!spreadControls) gap,
+                  ]),
+                  ...cluster([
+                    PromisesButton(onPressed: openPromises),
+                    if (onAdultLesson case final openLesson?)
+                      _lessonButton(openLesson),
+                  ]),
+                  if (!spreadControls) gap,
+                ],
+              ),
+              _BottomIconButton(
+                tooltip: 'Commentary',
+                icon: Icons.menu_book_outlined,
+                color: buttonColor,
+                compact: false,
+                outlineSurface: backgroundColor,
+                onPressed: onCommentary,
+              ),
+              _shortcutToolbarStrip(
+                spreadControls: spreadControls,
+                children: [
+                  if (!spreadControls) gap,
+                  _LibraryButton(
+                    compact: false,
+                    onPressed: onLibrary,
+                    roundedBadge: true,
+                  ),
+                  ...cluster([
+                    if (!spreadControls) gap,
+                    _InterlinearToggleButton(
+                      label: interlinearLabel,
+                      compact: false,
+                      outlineSurface: backgroundColor,
+                      bookNumber: bookNumber,
+                      interlinearEnabled: interlinearEnabled,
+                      baseColor: buttonColor,
+                      onToggleInterlinear: onToggleInterlinear,
+                    ),
+                    _ThemeToggleButton(
+                      compact: false,
+                      outlineSurface: backgroundColor,
+                      themeMode: themeMode,
+                      onToggleThemeMode: onToggleThemeMode,
+                    ),
+                    if (onMemory case final openMemory?)
+                      _MemoryButton(
+                        color: buttonColor,
+                        outlineSurface: backgroundColor,
+                        onPressed: openMemory,
+                      ),
+                    if (!spreadControls) gap,
+                  ]),
+                ],
+              ),
+              _BottomIconButton(
+                tooltip: 'Mode',
+                icon: Icons.settings_rounded,
+                color: buttonColor,
+                compact: false,
+                outlineSurface: backgroundColor,
+                onPressed: onMode,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _lessonButton(VoidCallback onPressed) => IconButton(
+    tooltip: 'Sabbath School Lesson',
+    onPressed: onPressed,
+    icon: const ReaderToolbarBadge(child: Text('L')),
+  );
+
+  Widget _phoneShortcutToolbar(Color color, VoidCallback openPromises) =>
+      ReaderToolbarStrip(
+        preferredEndKey: 'reader.phone_toolbar.settings_end',
+        scrollViewKey: const ValueKey('phone-toolbar-scroll'),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        children: [
+          _BottomIconButton(
+            tooltip: 'History',
+            icon: Icons.history_rounded,
+            color: color,
+            compact: true,
+            outlineSurface: backgroundColor,
+            onPressed: onHistory,
+          ),
+          _ReaderFontScaleControl(
+            decrease: canDecreaseFont ? onDecreaseFont : null,
+            increase: canIncreaseFont ? onIncreaseFont : null,
+          ),
+          _autoScrollButton(roundedBadge: true),
+          PromisesButton(onPressed: openPromises),
+          _BottomIconButton(
+            tooltip: 'Commentary',
+            icon: Icons.menu_book_outlined,
+            color: color,
+            compact: true,
+            outlineSurface: backgroundColor,
+            onPressed: onCommentary,
+          ),
+          if (onAdultLesson case final openLesson?) _lessonButton(openLesson),
+          _LibraryButton(
+            compact: true,
+            onPressed: onLibrary,
+            roundedBadge: true,
+          ),
+          _InterlinearToggleButton(
+            label: interlinearLabel,
+            bookNumber: bookNumber,
+            interlinearEnabled: interlinearEnabled,
+            compact: true,
+            baseColor: color,
+            outlineSurface: backgroundColor,
+            onToggleInterlinear: onToggleInterlinear,
+          ),
+          _ThemeToggleButton(
+            themeMode: themeMode,
+            compact: true,
+            outlineSurface: backgroundColor,
+            onToggleThemeMode: onToggleThemeMode,
+          ),
+          if (onMemory case final openMemory?)
+            _MemoryButton(
+              color: color,
+              outlineSurface: backgroundColor,
+              onPressed: openMemory,
+            ),
+          _BottomIconButton(
+            tooltip: 'Mode',
+            icon: Icons.settings_rounded,
+            color: color,
+            compact: true,
+            outlineSurface: backgroundColor,
+            onPressed: onMode,
+          ),
+        ],
+      );
+
+  Widget _shortcutToolbarStrip({
+    bool reverse = false,
+    required bool spreadControls,
+    required List<Widget> children,
+  }) {
+    return Expanded(
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          reverse: reverse,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: spreadControls
+                  ? MainAxisAlignment.spaceEvenly
+                  : MainAxisAlignment.spaceBetween,
+              children: children,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -92,6 +315,17 @@ class ViewerBottomBar extends StatelessWidget {
         Theme.of(context).iconTheme.color ??
         Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.87);
 
+    if (usePhoneShortcutLayout &&
+        MediaQuery.sizeOf(context).width < 560 &&
+        onPromises != null) {
+      return BottomAppBar(
+        color: backgroundColor,
+        height: 56,
+        padding: EdgeInsets.zero,
+        child: _phoneShortcutToolbar(buttonColor, onPromises!),
+      );
+    }
+
     return BottomAppBar(
       color: backgroundColor,
       child: LayoutBuilder(
@@ -99,6 +333,17 @@ class ViewerBottomBar extends StatelessWidget {
           final isWide = constraints.maxWidth >= 700;
           final isCompact = constraints.maxWidth < 440;
           final sidePadding = isCompact ? 4.0 : 8.0;
+
+          final openPromises = onPromises;
+          if (openPromises != null) {
+            return _shortcutToolbar(
+              buttonColor,
+              sidePadding,
+              openPromises,
+              spreadControls:
+                  usePhoneShortcutLayout && constraints.maxWidth >= 760,
+            );
+          }
 
           if (!isWide) {
             if (isCompact) {
@@ -157,6 +402,7 @@ class ViewerBottomBar extends StatelessWidget {
                         _LibraryButton(compact: true, onPressed: onLibrary),
                         const SizedBox(width: 2),
                         _InterlinearToggleButton(
+                          label: interlinearLabel,
                           bookNumber: bookNumber,
                           interlinearEnabled: interlinearEnabled,
                           compact: true,
@@ -272,6 +518,7 @@ class ViewerBottomBar extends StatelessWidget {
                             child: Row(
                               children: [
                                 _InterlinearToggleButton(
+                                  label: interlinearLabel,
                                   bookNumber: bookNumber,
                                   interlinearEnabled: interlinearEnabled,
                                   compact: true,
@@ -383,6 +630,7 @@ class ViewerBottomBar extends StatelessWidget {
                             _LibraryButton(compact: true, onPressed: onLibrary),
                             const SizedBox(width: 2),
                             _InterlinearToggleButton(
+                              label: interlinearLabel,
                               bookNumber: bookNumber,
                               interlinearEnabled: interlinearEnabled,
                               compact: true,
@@ -498,6 +746,7 @@ class ViewerBottomBar extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _InterlinearToggleButton(
+                            label: interlinearLabel,
                             bookNumber: bookNumber,
                             interlinearEnabled: interlinearEnabled,
                             compact: isCompact,

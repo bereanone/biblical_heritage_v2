@@ -13,6 +13,7 @@ import 'package:studybible2/features/library/data/library_acquisition_orchestrat
 import 'package:studybible2/features/library/data/library_document_repository.dart';
 import 'package:studybible2/features/library/data/user_epub_import_service.dart';
 import 'package:studybible2/features/library/presentation/library_acquisition_status_text.dart';
+import 'package:studybible2/features/utilities/data/elibrary_migration_service.dart';
 
 Future<void> _installPathProviderMocks({
   required Directory supportDir,
@@ -193,6 +194,27 @@ void main() {
       if (dir.existsSync()) await dir.delete(recursive: true);
     }
   });
+
+  test(
+    'only legacy books prompt migration after a current EPUB import',
+    () async {
+      final importedBook = File(
+        p.join(libraryRootDir.path, 'ePubs', 'MyBooks', 'My Own Book.epub'),
+      );
+      await importedBook.parent.create(recursive: true);
+      await importedBook.writeAsBytes(_wellFormedEpubBytes());
+
+      final migration = LegacyELibraryMigrationService.instance;
+      expect(await migration.hasMigrationCandidates(), isFalse);
+
+      final oldBook = File(
+        p.join(libraryRootDir.path, 'Research', 'Old Book.epub'),
+      );
+      await oldBook.parent.create(recursive: true);
+      await oldBook.writeAsBytes(_wellFormedEpubBytes());
+      expect(await migration.hasMigrationCandidates(), isTrue);
+    },
+  );
 
   test(
     '12. a valid picked EPUB is copied, validated, and prepared without ever '

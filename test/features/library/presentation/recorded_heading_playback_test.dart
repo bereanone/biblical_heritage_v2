@@ -15,6 +15,7 @@ import '../../../support/fake_audioplayers_platform.dart';
 class TrackingPlayer implements AudioplayersPlatformInterface {
   final events = StreamController<AudioEvent>.broadcast();
   final seeks = <Duration>[];
+  final sources = <String>[];
   int resumes = 0;
   @override
   Stream<AudioEvent> getEventStream(String playerId) => events.stream;
@@ -29,6 +30,7 @@ class TrackingPlayer implements AudioplayersPlatformInterface {
     bool? isLocal,
     String? mimeType,
   }) async {
+    sources.add(url);
     scheduleMicrotask(
       () => events.add(
         const AudioEvent(eventType: AudioEventType.prepared, isPrepared: true),
@@ -75,6 +77,9 @@ void main() {
         await UserDatabase.instance.close();
         await AppSettingsService.instance.loadRawSetting('heading_test_setup');
       });
+      const finalParagraph =
+          'Now the righteousness of God is manifested. The second sentence matters.';
+      final secondSentence = finalParagraph.indexOf('The second');
       const items = [
         LibrarySpeechItem(
           cursor: '589',
@@ -96,7 +101,7 @@ void main() {
         LibrarySpeechItem(
           cursor: '592',
           nextCursor: '593',
-          text: 'Now the righteousness of God is manifested.',
+          text: finalParagraph,
         ),
         LibrarySpeechItem(
           cursor: '593',
@@ -123,10 +128,18 @@ void main() {
           'Living by the Word',
           File('${dir.path}/chapter1.mp3'),
           cues: [
-            const RecordedLibraryAudioCue(
-              Duration(seconds: 5),
-              'Now the righteousness of God is manifested.',
+            RecordedLibraryAudioCue(
+              const Duration(seconds: 5),
+              finalParagraph,
               sourceCursor: '592',
+              phrases: [
+                RecordedLibraryAudioCue(
+                  const Duration(seconds: 3),
+                  'The',
+                  sourceOffset: secondSentence,
+                  sourceEndOffset: secondSentence + 3,
+                ),
+              ],
             ),
           ],
         ),
@@ -168,7 +181,7 @@ void main() {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 5)),
           );
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 5));
         }
         expect(
           done,
@@ -182,7 +195,7 @@ void main() {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 5)),
         );
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 5));
       }
       Future<void> play(String cursor, {int offset = 0}) async {
         selected = cursor;
@@ -213,8 +226,9 @@ void main() {
         findsOneWidget,
         reason: 'Genuine missing audio remains diagnosable.',
       );
-      await play('592');
+      await play('592', offset: 4);
       expect(player.resumes, 3);
+      expect(find.textContaining('Word timing is unavailable'), findsNothing);
       expect(
         find.textContaining('No recorded audio'),
         findsNothing,
@@ -242,6 +256,59 @@ void main() {
         findsNothing,
         reason: 'Chapter controls clear stale feedback.',
       );
+      // A stale selection from the next chapter cannot override a selected word
+      // at the end of the previous chapter.
+      final loop = find.byKey(const ValueKey('elibrary-audio-loop'));
+      await tester.tap(loop);
+      await tester.pump();
+      selected = '595';
+      await complete(
+        key.currentState!.playFromParagraph('592', startOffset: secondSentence),
+      );
+      expect(find.text('Looping chapter 1'), findsOneWidget);
+      expect(player.seeks.last, const Duration(milliseconds: 7920));
+      expect(player.sources.last, endsWith('chapter1.mp3'));
+
+      // The first body paragraph has a different cue from its chapter title.
+      selected = '592';
+      final resumesBeforeSelection = player.resumes;
+      await complete(key.currentState!.selectForPlayback('595', exact: true));
+      expect(player.resumes, resumesBeforeSelection);
+      final position = await tester.runAsync(
+        () => AppSettingsService.instance.loadRawSetting(
+          'library_recorded_audio_position:heading-playback',
+        ),
+      );
+      expect(position, contains('"chapter":2'));
+      expect(position, contains('"position_ms":3000'));
+      await tester.tap(find.text('Play'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      expect(player.sources.last, endsWith('chapter2.mp3'));
+      expect(player.seeks.last, const Duration(seconds: 3));
+      expect(player.resumes, resumesBeforeSelection + 1);
+      expect(find.text('Looping chapter 2'), findsOneWidget);
+
+      await tester.longPress(loop);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Loop paragraph'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Looping chapter 2, paragraph 1'), findsOneWidget);
+
+      await complete(
+        key.currentState!.playFromParagraph('592', startOffset: secondSentence),
+      );
+      expect(player.seeks.last, const Duration(milliseconds: 7920));
+      expect(find.text('Looping chapter 1, paragraph 1'), findsOneWidget);
+      player.events.add(const AudioEvent(eventType: AudioEventType.complete));
+      await tester.pump();
+      expect(player.seeks.last, const Duration(seconds: 5));
+      expect(find.text('Looping chapter 1, paragraph 1'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));

@@ -20,6 +20,13 @@ Future<void> showStudyBibleAboutDialog(BuildContext context) async {
         "Care is taken to review biblical-name pronunciations with reference to the Dictionary of Scripture Proper Names, with Their Pronunciation and Meanings, in Oxford University Press's Helps to the Study of the Bible, as reproduced by the Christian Classics Ethereal Library. Additional references consulted include Hermann Michaelis and Daniel Jones, A Phonetic Dictionary of the English Language (1913), and the Zondervan Pictorial Encyclopedia of the Bible, accessed through Bible Gateway. Established pronunciation variants may occur, and synthesized narration may occasionally contain errors.\n\n"
         'Cross-reference data derived from the OpenBible.info Bible Cross References dataset, licensed under Creative Commons Attribution 4.0.\n'
         'https://www.openbible.info/labs/cross-references/\n\n'
+        'Webster’s 1828\n'
+        'Noah Webster, An American Dictionary of the English Language (1828). '
+        'Digital transcription by Akai Tsurugi, adapted to plain text by '
+        'Biblical Heritage. The digital edition is licensed under CC BY-SA 4.0 '
+        'and provided as is.\n'
+        'https://akaitsurugi.org/library/tools/webster1828\n'
+        'https://creativecommons.org/licenses/by-sa/4.0/\n\n'
         'Help: open Utilities for setup tools, then Bible Explorer for study controls and tutorials.',
       ),
       actions: [

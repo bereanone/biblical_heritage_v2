@@ -1,0 +1,26 @@
+{
+  "name": "studybible-journal-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test --test-concurrency=1 editor.test.mjs group_clipboard.test.mjs layout.test.mjs shape_picture.test.mjs shape_controls.test.mjs original_html_tools.test.mjs original_html.test.mjs format_painter.test.mjs paragraph_spacing.test.mjs paragraph_spacing_layout.test.mjs original_html_material.test.mjs journal_navigation.test.mjs saved_styles_layout.test.mjs color_sampler.test.mjs file_shortcuts.test.mjs tag_entries.test.mjs find_special.test.mjs find_panel.test.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.31.3",
+    "@tiptap/extension-bold": "3.31.3",
+    "@tiptap/pm": "3.31.3",
+    "@tiptap/starter-kit": "3.31.3",
+    "@tiptap/extension-text-align": "3.31.3",
+    "@tiptap/extension-text-style": "3.31.3",
+    "@tiptap/extension-table": "3.31.3",
+    "@tiptap/extension-highlight": "3.31.3",
+    "@tiptap/extension-subscript": "3.31.3",
+    "@tiptap/extension-superscript": "3.31.3",
+    "dompurify": "3.4.16"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsdom": "26.1.0"
+  }
+}

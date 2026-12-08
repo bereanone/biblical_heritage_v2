@@ -24,7 +24,6 @@ class LegacyELibraryMigrationService {
   Future<bool> hasMigrationCandidates() async {
     final rootPath = await _writableLibraryRootPath();
     if (rootPath == null) return false;
-
     final scannedRoots = <String>[
       p.join(rootPath, 'ePubs'),
       p.join(rootPath, 'PDFs'),
@@ -326,7 +325,8 @@ class LegacyELibraryMigrationService {
   }
 
   bool _shouldSkipDirectory(String path) {
-    if (ELibraryFolderPolicy.shouldSkipUserImportPath(path)) {
+    if (ELibraryFolderPolicy.shouldSkipUserImportPath(path) ||
+        ELibraryFolderPolicy.isUserImportedEpubFolderPath(path)) {
       return true;
     }
     final normalized = p.normalize(path).toLowerCase();

@@ -125,10 +125,10 @@ void main() {
       await UserDatabase.instance.close();
       LibraryRootService.instance.invalidateCachedSelection();
 
+      // An update after a completed upgrade keeps data without asking.
       final startup = await StartupCoordinator.instance.initialize();
-      expect(startup.isUpdateReview, isTrue);
-      await StartupCoordinator.instance.keepCurrentData();
-      expect((await StartupCoordinator.instance.initialize()).isReady, isTrue);
+      expect(startup.isReady, isTrue);
+      expect(startup.requiresDecision, isFalse);
       expect(await SandboxBootstrap.userDatabasePath(), expectedPath);
       expect(
         (await HistoryLogService.instance.fetchHistory()).map(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import '../bootstrap/publisher_content.dart';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -18,10 +19,12 @@ class BundledLibraryContent {
     required String libraryRoot,
     AssetBundle? assets,
     Set<String>? onlyItemIds,
+    Set<String> excludeItemIds = const {},
+    String manifestKey = manifestAsset,
   }) async {
-    final bundle = assets ?? rootBundle;
+    final bundle = assets ?? PublisherContent.instance;
     final manifest =
-        jsonDecode(await bundle.loadString(manifestAsset))
+        jsonDecode(await bundle.loadString(manifestKey))
             as Map<String, dynamic>;
     final revision = manifest['revision'] as String;
     final allBooks = (manifest['books'] as List).cast<Map>();
@@ -32,7 +35,9 @@ class BundledLibraryContent {
     }
     final books = allBooks
         .where(
-          (book) => onlyItemIds == null || onlyItemIds.contains(book['id']),
+          (book) =>
+              !excludeItemIds.contains(book['id']) &&
+              (onlyItemIds == null || onlyItemIds.contains(book['id'])),
         )
         .toList();
     final prefixes = [
@@ -40,7 +45,8 @@ class BundledLibraryContent {
         if (book['resource_prefix'] is String)
           book['resource_prefix'] as String,
     ];
-    if (onlyItemIds != null && prefixes.length != books.length) {
+    final restrictResources = onlyItemIds != null || excludeItemIds.isNotEmpty;
+    if (restrictResources && prefixes.length != books.length) {
       throw const FormatException(
         'Selected publisher book has no resource boundary',
       );
@@ -53,10 +59,11 @@ class BundledLibraryContent {
         raw['id'] as String: raw['revision'] as String? ?? revision,
     };
     final resources = <String, Map<String, dynamic>>{};
+    final pending = <String, Map<String, dynamic>>{};
     for (final raw in manifest['resources'] as List) {
       final row = raw as Map<String, dynamic>;
       final relative = row['destination'] as String;
-      if (onlyItemIds != null && !prefixes.any(relative.startsWith)) continue;
+      if (restrictResources && !prefixes.any(relative.startsWith)) continue;
       // Bundles own only this subtree, never Databases, notes, or user imports.
       if (!relative.startsWith('Research/ManagedBundles/') ||
           p.isAbsolute(relative) ||
@@ -67,44 +74,25 @@ class BundledLibraryContent {
       if (!p.isWithin(p.normalize(libraryRoot), output)) {
         throw const FormatException('Managed resource escapes library root');
       }
-      final data = await bundle.load(row['asset'] as String);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
-      if (bytes.length != row['bytes'] ||
-          sha256.convert(bytes).toString() != row['sha256']) {
-        throw const FormatException(
-          'Bundled book resource failed integrity check',
-        );
-      }
-      if (resources.containsKey(output))
+      if (resources.containsKey(output)) {
         throw const FormatException('Duplicate bundled resource destination');
-      resources[output] = row;
-    }
-    // Validate every resource before touching the filesystem or catalog.
-    for (final entry in resources.entries) {
-      final file = File(entry.key);
-      if (await file.exists() &&
-          sha256.convert(await file.readAsBytes()).toString() ==
-              entry.value['sha256'])
-        continue;
-      // Keep only one resource in memory; the illustrated BRHC source is large.
-      final data = await bundle.load(entry.value['asset'] as String);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
-      if (bytes.length != entry.value['bytes'] ||
-          sha256.convert(bytes).toString() != entry.value['sha256']) {
-        throw const FormatException(
-          'Bundled resource changed after validation',
-        );
       }
-      await file.parent.create(recursive: true);
-      final temporary = File('${file.path}.installing');
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(file.path);
+      resources[output] = row;
+      final installed = File(output);
+      if (await installed.exists() &&
+          await installed.length() == row['bytes'] &&
+          (await sha256.bind(installed.openRead()).first).toString() ==
+              row['sha256']) {
+        continue;
+      }
+      await _validatedResource(bundle, row);
+      pending[output] = row;
+    }
+    // Validate source bytes for every missing or changed item before updating.
+    for (final entry in pending.entries) {
+      final file = File(entry.key);
+      // Keep only one resource in memory; the illustrated BRHC source is large.
+      await _installResource(bundle, entry.value, file);
     }
     // iOS can relocate the sandbox after an update. Restore only missing
     // publisher covers from the already validated resources, without replacing
@@ -154,19 +142,41 @@ class BundledLibraryContent {
       ))
         return 0;
     }
-    final catalogData = await bundle.load(manifest['catalog_asset'] as String);
-    final catalogBytes = catalogData.buffer.asUint8List(
-      catalogData.offsetInBytes,
-      catalogData.lengthInBytes,
-    );
-    if (sha256.convert(catalogBytes).toString() != manifest['catalog_sha256']) {
-      throw const FormatException('Bundled catalog failed integrity check');
-    }
-    final temp = await Directory.systemTemp.createTemp('studybible-content-');
+    final catalogKey = manifest['catalog_asset'] as String;
+    final publisherFile = assets == null
+        ? PublisherContent.instance.installedFile(catalogKey)
+        : null;
+    Directory? stagedDirectory;
+    File? stagedFile;
     Database? source;
     try {
-      final file = File(p.join(temp.path, 'catalog.db'));
-      await file.writeAsBytes(catalogBytes, flush: true);
+      if (publisherFile == null) {
+        if (Platform.isAndroid &&
+            assets == null &&
+            catalogKey == 'assets/bundled_library/catalog.db') {
+          final stagedPath = await const MethodChannel(
+            'studybible/publisher_assets',
+          ).invokeMethod<String>('stageLibraryCatalog');
+          if (stagedPath == null)
+            throw const BundledLibraryPreparationException();
+          stagedFile = File(stagedPath);
+        } else {
+          stagedDirectory = await Directory.systemTemp.createTemp(
+            'studybible-content-',
+          );
+          stagedFile = File(p.join(stagedDirectory.path, 'catalog.db'));
+          final data = await bundle.load(catalogKey);
+          await stagedFile.writeAsBytes(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+            flush: true,
+          );
+        }
+      }
+      final file = publisherFile ?? stagedFile!;
+      if ((await sha256.bind(file.openRead()).first).toString() !=
+          manifest['catalog_sha256']) {
+        throw const FormatException('Bundled catalog failed integrity check');
+      }
       source = await openReadOnlyDatabase(file.path, singleInstance: false);
       return await BundledLibraryCatalogUpdate.apply(
         destination: destination,
@@ -178,8 +188,69 @@ class BundledLibraryContent {
       );
     } finally {
       await source?.close();
-      await temp.delete(recursive: true);
+      if (stagedDirectory != null) {
+        await stagedDirectory.delete(recursive: true);
+      } else if (stagedFile != null && await stagedFile.exists()) {
+        await stagedFile.delete();
+      }
     }
+  }
+
+  /// An optional shelf can contain hundreds of megabytes in one illustrated
+  /// EPUB. Verify and copy its downloaded file without reading it into memory.
+  static Future<({File? source, List<int>? bytes})> _validatedResource(
+    AssetBundle bundle,
+    Map<String, dynamic> row,
+  ) async {
+    final asset = row['asset'] as String;
+    final source = bundle is PublisherContent
+        ? bundle.installedFile(asset)
+        : null;
+    if (source != null) {
+      if (await source.length() != row['bytes'] ||
+          (await sha256.bind(source.openRead()).first).toString() !=
+              row['sha256']) {
+        throw const FormatException(
+          'Bundled book resource failed integrity check',
+        );
+      }
+      return (source: source, bytes: null);
+    }
+    final data = await bundle.load(asset);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    if (bytes.length != row['bytes'] ||
+        sha256.convert(bytes).toString() != row['sha256']) {
+      throw const FormatException(
+        'Bundled book resource failed integrity check',
+      );
+    }
+    return (source: null, bytes: bytes);
+  }
+
+  static Future<void> _installResource(
+    AssetBundle bundle,
+    Map<String, dynamic> row,
+    File destination,
+  ) async {
+    final resource = await _validatedResource(bundle, row);
+    await destination.parent.create(recursive: true);
+    final temporary = File('${destination.path}.installing');
+    if (resource.source case final source?) {
+      await source.copy(temporary.path);
+      if ((await sha256.bind(temporary.openRead()).first).toString() !=
+          row['sha256']) {
+        await temporary.delete();
+        throw const FormatException(
+          'Bundled resource changed after validation',
+        );
+      }
+    } else {
+      await temporary.writeAsBytes(resource.bytes!, flush: true);
+    }
+    await temporary.rename(destination.path);
   }
 }
 

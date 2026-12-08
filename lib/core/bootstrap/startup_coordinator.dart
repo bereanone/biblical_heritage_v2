@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../database/elibrary_database.dart';
 import '../database/user_database.dart';
+import 'legacy_import_guard.dart';
 import 'library_root_service.dart';
 import 'library_root_native.dart';
 import 'local_settings_store.dart';
@@ -40,7 +41,7 @@ class StartupSnapshot {
     this.backupPath,
     this.importReportPath,
     this.errorMessage,
-    this.isUpdateReview = false,
+    this.importBlocked = false,
   });
 
   final StartupPhase phase;
@@ -49,7 +50,9 @@ class StartupSnapshot {
   final String? backupPath;
   final String? importReportPath;
   final String? errorMessage;
-  final bool isUpdateReview;
+  /// The user asked to import older data and it was refused to protect
+  /// current study data. Nothing was changed.
+  final bool importBlocked;
 
   bool get isReady => phase == StartupPhase.ready;
   bool get requiresDecision => phase == StartupPhase.legacyFoundWaitingForUser;
@@ -70,8 +73,8 @@ class StartupCoordinator {
     'keep_current_data',
   };
 
-  // Separate from migration history: acknowledging one build must not hide
-  // the choices after a later update, or be lost when history is recovered.
+  // Records the last build that completed a startup choice. Updates no
+  // longer re-ask; this is bookkeeping only, kept apart from migration history.
   static const _reviewedVersionKey = 'startup_reviewed_version';
 
   Future<String> _installedVersion() async {
@@ -177,19 +180,7 @@ class StartupCoordinator {
     final migrationKey = migrationState['migration_key']?.toString().trim();
 
     if (_readyStatuses.contains(migrationStatus)) {
-      final version = await _installedVersion();
-      final settings = await LocalSettingsStore.instance.load();
-      if (settings[_reviewedVersionKey] != version) {
-        return StartupSnapshot(
-          phase: StartupPhase.legacyFoundWaitingForUser,
-          message:
-              'Choose how to handle your study data for this update. '
-              'We will ask again only after another app update.',
-          migrationKey: migrationKey,
-          backupPath: migrationState['backup_path']?.toString(),
-          isUpdateReview: true,
-        );
-      }
+      // Updates keep current study data automatically; no choice screen.
       onStatus?.call('Preparing user database...');
       await _ensureFreshV2Database(deviceId: deviceId);
       onStatus?.call('Recording startup state...');
@@ -425,8 +416,15 @@ class StartupCoordinator {
     }
   }
 
-  Future<StartupSnapshot> backUpAndUpgrade() async {
-    return _completeSelection(_runSelection(importLegacyData: true));
+  /// Imports older data only when no current study data exists. The check
+  /// and the import run with exclusive database access, so nothing else in
+  /// the app can create or open user.db in between.
+  Future<StartupSnapshot> backUpAndUpgrade() {
+    return UserDatabase.instance.withExclusiveAccess(() async {
+      final blocked = await LegacyImportGuard.blockReason();
+      if (blocked != null) return LegacyImportGuard.blockedSnapshot(blocked);
+      return _completeSelection(_runSelection(importLegacyData: true));
+    });
   }
 
   Future<StartupSnapshot> startFreshButKeepLegacyBackup() async {
@@ -989,16 +987,9 @@ class StartupCoordinator {
   Future<Database> _openV2Database({required String deviceId}) =>
       UserDatabase.instance.database;
 
-  Future<void> _resetV2DatabaseFiles() async {
-    final path = await SandboxBootstrap.userDatabasePath();
-    final candidates = [path, '$path-wal', '$path-shm', '$path-journal'];
-    for (final candidate in candidates) {
-      final file = File(candidate);
-      if (await file.exists()) {
-        await file.delete();
-      }
-    }
-  }
+  // Never deletes: the import may only build a database where none exists.
+  Future<void> _resetV2DatabaseFiles() =>
+      LegacyImportGuard.ensureNoCurrentDatabase();
 
   Future<List<File>> _discoverLegacyWritableFiles() async {
     final paths = <String>{

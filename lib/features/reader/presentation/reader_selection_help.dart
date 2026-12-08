@@ -6,15 +6,23 @@ const readerSelectionHelp =
     'and drag it again without opening a menu.\n\n'
     'Tap or click inside the selected text to open Range Actions. Tap or click '
     'outside the selected text and its handles to deselect it.\n\n'
-    'Tap Paint (the paintbrush button) to apply the current highlight color '
-    'to the selected text. The color sample labeled Color Setup opens setup; '
-    'it does not paint the text. In setup, choose a default highlight group '
-    'using its check-circle button. To create a group, choose a color, enter a name, '
-    'tap Add, then choose its check-circle button. '
-    'If text is selected, Apply Highlight returns to the Bible and paints it. '
+    'In the Bible, tap Paint (the paintbrush button) to apply your default '
+    'color to selected text. Colors opens Color Setup & Management. '
+    'If text is selected, Apply Highlight returns to the Bible and highlights it. '
     'Going back without applying keeps the selection.\n\n'
-    'Highlight also remains available in Range Actions. Clear Markup removes '
-    'the markup and clears the selection.';
+    'In either reader, choose Highlight in Range Actions to pick a group, '
+    'then tap Apply. Remove clears highlighting in the selected range, '
+    'and Cancel leaves it as it was. Clear Markup in Range Actions removes markup '
+    'from the selected text.\n\n'
+    'To create a group, choose a color and tap Add. If you leave the name blank, '
+    'the group gets a name such as Default Blue. The pencil renames a group '
+    'and keeps its highlights. The check circle makes it the default. '
+    'The previews show how the color looks in sepia and night mode. '
+    'The trash button removes a group with no Bible highlights. eLibrary passages keep their saved color.\n\n'
+    'Tap the eye next to a group, or Browse Group in the highlight picker, '
+    'to open Search with that color selected. Use the Bible and eLibrary '
+    'switch to see matching highlights in either place. You can also '
+    'choose another color in Search.';
 
 Future<void> showReaderSelectionHelp(BuildContext context) => showDialog<void>(
   context: context,

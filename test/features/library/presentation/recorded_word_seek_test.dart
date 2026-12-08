@@ -1,3 +1,4 @@
+import 'package:studybible2/features/library/presentation/recorded_source_coordinates.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:studybible2/features/library/presentation/library_speech_queue.dart';
@@ -5,6 +6,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/features/library/presentation/recorded_library_audio_controls.dart';
 
 void main() {
+  test(
+    'reader whitespace and page markers retain exact repeated-word identity',
+    () {
+      const cue = 'Word again word [10] then last.';
+      const reader = 'Word\n\nagain word then last.';
+      final c = RecordedSourceCoordinates(cue, reader);
+      expect(c.readerToCue(reader.indexOf('then')), cue.indexOf('then'));
+      expect(c.cueToReader(cue.indexOf('last')), reader.indexOf('last'));
+      expect(
+        c.readerToCue(reader.lastIndexOf('word')),
+        cue.lastIndexOf('word'),
+      );
+      expect(
+        RecordedSourceCoordinates(cue, 'Different words').readerToCue(5),
+        isNull,
+      );
+    },
+  );
+  test('recorded passage maps to its unique span inside a joined paragraph', () {
+    const cueText = 'Word again word [10] then last.';
+    const readerText = 'Earlier passage. Word again word then last. Later passage.';
+    final c = RecordedSourceCoordinates(cueText, readerText);
+    expect(c.compatible, isTrue);
+    expect(c.cueToReader(0), readerText.indexOf('Word'));
+    expect(c.cueToReader(cueText.lastIndexOf('word')), readerText.lastIndexOf('word'));
+    expect(c.readerToCue(readerText.lastIndexOf('word')), cueText.lastIndexOf('word'));
+    expect(c.readerToCue(0), isNull);
+    expect(c.readerToCue(readerText.length), isNull);
+    expect(c.cueToReader(cueText.length), readerText.indexOf('last') + 4);
+  });
+  test('ambiguous or changed passages never borrow another word position', () {
+    expect(RecordedSourceCoordinates('same words', 'same words then same words').compatible, isFalse);
+    expect(RecordedSourceCoordinates('the correct passage', 'before the altered passage after').cueToReader(4), isNull);
+  });
   const cue = RecordedLibraryAudioCue(
     Duration(seconds: 12),
     'word again word',

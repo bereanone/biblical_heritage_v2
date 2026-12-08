@@ -1,0 +1,10 @@
+name: studybible_code_health
+publish_to: none
+environment:
+  sdk: '>=3.11.1 <4.0.0'
+dependencies:
+  analyzer: 10.2.0
+  path: 1.9.1
+dev_dependencies:
+  test: 1.29.0
+  lints: 6.0.0

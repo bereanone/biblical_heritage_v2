@@ -32,7 +32,7 @@ class ReaderNarrationButton extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final audioEnabled = controller.audioEnabled;
-      final playing = audioEnabled && controller.isScrolling;
+      final playing = controller.isNarrationPlaying;
       return Tooltip(
         message: audioEnabled
             ? (playing ? pauseLabel : playLabel)
@@ -52,14 +52,14 @@ class ReaderNarrationButton extends StatelessWidget {
                   // Recheck after rebuilding: a settings change must not be undone
                   // by a stale transport callback.
                   if (!controller.audioEnabled) return;
-                  if (controller.isScrolling) {
+                  if (controller.isNarrationPlaying) {
                     if (onPause != null) {
                       onPause!();
                     } else {
                       controller.setSignedStep(0);
                     }
                   } else {
-                    controller.setSignedStep(1);
+                    controller.startNarration();
                   }
                   onChanged?.call();
                 },

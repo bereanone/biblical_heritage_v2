@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import '../features/reader/presentation/bible_explorer_screen.dart';
+import '../features/sabbath_school/data/adult_lesson_repository.dart';
 import '../features/library/presentation/watch_library_catalog.dart';
 import '../features/library/presentation/watch_library_reader_coordinator.dart';
 import '../features/library/presentation/library_book_reader_screen.dart';
@@ -6,6 +9,10 @@ import '../features/library/data/library_catalog_service.dart';
 import '../features/purchases/data/android_purchase_service.dart';
 import '../features/purchases/presentation/android_access_gate.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../features/journal/data/journal_repository.dart';
+import '../features/journal/presentation/journal_screen.dart';
+import '../features/journal/presentation/journal_incoming_file.dart';
 import '../core/app_info/store_update_notice.dart';
 import '../features/purchases/data/apple_purchase_service.dart';
 import '../features/purchases/presentation/apple_access_gate.dart';
@@ -38,15 +45,28 @@ class _StudyBibleAppState extends State<StudyBibleApp> {
   AppThemeMode _themeMode = AppThemeMode.sepia;
   AppVisualSettings? _visualSettings;
   bool _loadedTheme = false;
+  AppLifecycleListener? _lessonUpdates;
+  StreamSubscription<void>? _journalWordImports;
 
   @override
   void initState() {
     super.initState();
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android)) {
+      final lessons = AdultLessonRepository.instance;
+      unawaited(lessons.syncIfEnabled());
+      _lessonUpdates = AppLifecycleListener(
+        onResume: () => unawaited(lessons.syncIfEnabled()),
+      );
+    }
     WatchLibraryCatalog.initialize();
     _watchLibraryReader = WatchLibraryReaderCoordinator(
       playback: WatchLibraryCatalog.playback,
       openBook: _openWatchLibraryBook,
-    )..start();
+      openBible: _openWatchBible,
+    );
     SynthesisThermalGate.instance.waitingForTemperature.addListener(
       _temperatureChanged,
     );
@@ -57,6 +77,9 @@ class _StudyBibleAppState extends State<StudyBibleApp> {
 
   @override
   void dispose() {
+    unawaited(_journalWordImports?.cancel());
+    _lessonUpdates?.dispose();
+    if (_lessonUpdates != null) AdultLessonRepository.instance.stopUpdates();
     _watchLibraryReader.dispose();
     SynthesisThermalGate.instance.waitingForTemperature.removeListener(
       _temperatureChanged,
@@ -68,10 +91,30 @@ class _StudyBibleAppState extends State<StudyBibleApp> {
     super.dispose();
   }
 
+  Future<void> _openWatchBible() async {
+    final navigator = _navigator.currentState;
+    if (!mounted ||
+        navigator == null ||
+        WatchLibraryCatalog.playback.value?.mode != 'bible') {
+      return;
+    }
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => BibleExplorerScreen(
+            themeMode: _themeMode,
+            onThemeChanged: _setThemeMode,
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openWatchLibraryBook(String bookId) async {
     final item = await LibraryCatalogService.instance.loadItemById(bookId);
     if (!mounted ||
         item == null ||
+        WatchLibraryCatalog.playback.value?.mode != 'library' ||
         WatchLibraryCatalog.playback.value?.bookId != bookId) {
       return;
     }
@@ -84,7 +127,13 @@ class _StudyBibleAppState extends State<StudyBibleApp> {
             item: item,
             themeMode: _themeMode,
             onThemeChanged: _setThemeMode,
-            onReturnToBible: () => navigator.pop(),
+            onReturnToBible: () async {
+              await WatchLibraryCatalog.visibleReader('bible');
+              if (!await WatchLibraryReaderNavigation.openBible()) {
+                navigator.pop();
+                await _openWatchBible();
+              }
+            },
           ),
         ),
       ),
@@ -140,6 +189,68 @@ class _StudyBibleAppState extends State<StudyBibleApp> {
       _visualSettings = settings;
       _loadedTheme = true;
     });
+    // Keep the latest native destination while preferences load. Navigate only
+    // after the entry route and root Navigator exist, including a cold wake.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _watchLibraryReader.start();
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        _journalWordImports =
+            const EventChannel('studybible/journal_word_import')
+                .receiveBroadcastStream()
+                .asyncMap(_openJournalWordFile)
+                .listen(null, onError: _showJournalWordImportError);
+      }
+    });
+  }
+
+  Future<void> _openJournalWordFile(Object? event) async {
+    if (!mounted || event is! Map) return;
+    final error = event['error'];
+    if (error is String) {
+      _showJournalWordImportError(error);
+      return;
+    }
+    try {
+      final imported = await readIncomingJournalFile(
+        _navigator.currentContext,
+        event,
+      );
+      if (!mounted || imported == null) return;
+      final source = imported.document;
+      final note = await JournalRepository.instance.create(
+        title: source.title,
+        html: source.html,
+        position: source.position,
+        links: source.links,
+        annotations: source.annotations,
+        wordOriginal: !imported.converted && event['original'] is Map
+            ? jsonEncode(event['original'])
+            : null,
+        originalSnapshot: imported.converted ? null : source.encode(),
+        pageSetup: source.pageSetup,
+      );
+      final navigator = _navigator.currentState;
+      if (mounted && navigator != null) {
+        unawaited(JournalScreen.openStudyNote(navigator.context, note.id));
+      }
+    } catch (error) {
+      _showJournalWordImportError(
+        error is FormatException
+            ? error.message
+            : 'Could not import the Word document into Journal.',
+      );
+    }
+  }
+
+  void _showJournalWordImportError(Object error) {
+    _audioMessages.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(
+          error is String ? error : 'Could not open the Word document.',
+        ),
+      ),
+    );
   }
 
   Future<void> _setThemeMode(AppThemeMode mode) async {

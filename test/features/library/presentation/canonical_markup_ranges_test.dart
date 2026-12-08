@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/features/library/data/elibrary_markup_repository.dart';
 import 'package:studybible2/features/library/data/library_document_models.dart';
 import 'package:studybible2/features/library/presentation/canonical_library_reader.dart';
+import 'package:studybible2/features/reader/presentation/highlight_render.dart';
 
 void main() {
   ElibraryMarkupRecord mark(int start, int end, String text, String kind) =>
@@ -104,7 +105,13 @@ void main() {
       ).cast<TextSpan>();
       final two = spans.firstWhere((s) => s.text == 'two');
       expect(two.style?.decoration, TextDecoration.underline);
-      expect(two.style?.backgroundColor, const Color(0xFF00FF00));
+      expect(
+        two.style?.backgroundColor,
+        resolveHighlightRender(
+          const Color(0xFF00FF00),
+          false,
+        ).backgroundColor,
+      );
       expect(spans.first.style?.backgroundColor, isNull);
     },
   );

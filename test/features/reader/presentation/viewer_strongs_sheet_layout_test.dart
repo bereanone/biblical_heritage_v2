@@ -111,12 +111,87 @@ class _HebrewBdbRepository extends ViewerStrongsRepository {
   ) async => null;
 
   @override
+  Future<ViewerStrongHebrewEntry?> loadStrongHebrewEntry(String strongsId) async =>
+      null;
+
+  @override
   Future<ViewerBdbEntry?> loadBdbEntry(String strongsId) async =>
       ViewerBdbEntry(
         articleId: 'BDB07151',
         text: '[Str5982] עַמּוּד pillar, column; '
             '${'The source discusses columns and their uses in the text. ' * 7}',
       );
+}
+
+class _ExpandedHebrewRepository extends _HebrewBdbRepository {
+  const _ExpandedHebrewRepository();
+
+  @override
+  Future<ViewerStrongHebrewEntry?> loadStrongHebrewEntry(String strongsId) async =>
+      const ViewerStrongHebrewEntry(
+        definition: 'the first, in place, time, order or rank',
+        renderings: 'beginning, firstfruits',
+        origin: 'from the same as 7218;',
+      );
+
+  @override
+  Future<ViewerBdbEntry?> loadBdbEntry(String strongsId) async =>
+      const ViewerBdbEntry(
+        articleId: 'BDB08829',
+        text: 'beginning, chief. Genesis 1:1',
+        parts: [
+          ViewerLexiconPart('beginning, chief. '),
+          ViewerLexiconPart('Genesis 1:1', blockId: 1),
+        ],
+        additionalArticles: [
+          ViewerBdbEntry(text: 'Another word sense.', articleId: 'BDB00001'),
+        ],
+      );
+}
+
+class _ScrivenerWordRepository extends _WordRepository {
+  const _ScrivenerWordRepository();
+
+  @override
+  Future<ViewerStrongsEntry?> loadEntry(String strongsId) async =>
+      const ViewerStrongsEntry(
+        strongsId: 'G2097',
+        language: 'G',
+        lemma: 'εὐαγγελίζω',
+        transliteration: 'euangelízō',
+        pronunciation: '',
+        partOfSpeech: 'verb',
+        shortDefinition: 'to proclaim good news',
+      );
+
+  @override
+  Future<List<ViewerVerseWord>> loadVerseWords({
+    required int blockId,
+    required int phraseIndex,
+    required String strongsId,
+  }) async {
+    if (blockId != 29067 || phraseIndex != 9 || strongsId != 'G2097') {
+      return const [];
+    }
+    return const [(form: 'εὐαγγελίζεται', grammar: 'Third person singular', reading: null)];
+  }
+}
+
+class _AramaicWordRepository extends _HebrewBdbRepository {
+  const _AramaicWordRepository();
+
+  @override
+  Future<List<ViewerVerseWord>> loadVerseWords({
+    required int blockId,
+    required int phraseIndex,
+    required String strongsId,
+  }) async => const [
+    (
+      form: 'לעבדיך',
+      grammar: 'Aramaic: Preposition; Noun',
+      reading: 'לְעַבְדָךְ',
+    ),
+  ];
 }
 
 void main() {
@@ -132,6 +207,86 @@ void main() {
       final data = await rootBundle.load(path);
       await loadFontFromList(data.buffer.asUint8List(), fontFamily: family);
     }
+  });
+
+  testWidgets('Greek phrase shows its word form alongside the dictionary entry', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(AppThemeMode.sepia),
+        home: Scaffold(
+          body: ViewerStrongsPageOne(
+            strongsId: 'G2097',
+            mappedPhrase: 'preach any other gospel',
+            mappedLocation: (blockId: 29067, phraseIndex: 9),
+            repository: const _ScrivenerWordRepository(),
+            onOpenPageTwo: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('preach any other gospel'), findsOneWidget);
+    expect(
+      find.text('εὐαγγελίζεται · Third person singular', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('εὐαγγελίζω'), findsOneWidget);
+  });
+
+  testWidgets('Aramaic word details distinguish written and traditional forms', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(AppThemeMode.sepia),
+        home: Scaffold(
+          body: ViewerStrongsPageOne(
+            strongsId: 'H5649',
+            mappedPhrase: 'thy servants',
+            mappedLocation: (blockId: 21763, phraseIndex: 9),
+            repository: const _AramaicWordRepository(),
+            onOpenPageTwo: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('לעבדיך · Aramaic: Preposition; Noun', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Traditional reading · לְעַבְדָךְ', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Hebrew details show KJV renderings and tappable BDB examples', (
+    tester,
+  ) async {
+    int? selectedBlock;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(AppThemeMode.sepia),
+        home: Scaffold(
+          body: ViewerStrongsPageOne(
+            strongsId: 'H7225',
+            repository: const _ExpandedHebrewRepository(),
+            onOpenPageTwo: () {},
+            onSelectCitation: (block, _) => selectedBlock = block,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('KJV renderings'), findsOneWidget);
+    expect(find.text('beginning, firstfruits'), findsOneWidget);
+    expect(find.text('Another word sense.', findRichText: true), findsOneWidget);
+    await tester.ensureVisible(find.text('Genesis 1:1'));
+    await tester.tap(find.text('Genesis 1:1'));
+    expect(selectedBlock, 1);
   });
 
   testWidgets('Hebrew detail retains Strong’s and can expand BDB', (

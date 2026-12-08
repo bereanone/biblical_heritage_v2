@@ -1,17 +1,112 @@
+import 'library_reader_cover_profile.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'verified_audio_download.dart';
+import '../../../core/bootstrap/installed_recording_reuse.dart';
+import '../../../core/bootstrap/publisher_content.dart';
 
 /// Installs an immutable audio package. The playable manifest is published last.
 class BundledAudioInstaller {
   BundledAudioInstaller(this.root, this.download);
   final Directory root;
   final VerifiedAudioDownload download;
+
+  static final localImportRevision = ValueNotifier<int>(0);
+
+  /// A user-picked local recording belongs only to the exact open book.
+  /// The ZIP is streamed, verified, and retained as a read-only source.
+  Future<Directory> installLocal({
+    required File archiveFile,
+    required String sourceHash,
+    required String title,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sourceHash)) {
+      throw const FormatException('This book has no verified source identity.');
+    }
+    final rootPath = root.path;
+    final archivePath = archiveFile.path;
+    final inspected = await Isolate.run(() async {
+      final input = InputFileStream(archivePath);
+      try {
+        final archive = ZipDecoder().decodeStream(input);
+        final manifests = archive.files
+            .where((f) => f.name == 'audio-manifest.json')
+            .toList();
+        if (archive.files.length > 5000 ||
+            manifests.length != 1 ||
+            !manifests.single.isFile ||
+            manifests.single.size > 80 * 1024 * 1024 ||
+            manifests.single.isSymbolicLink) {
+          throw const FormatException(
+            'Choose a complete book recording package.',
+          );
+        }
+        final bytes = manifests.single.content as List<int>;
+        final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+        if (data['requires_source_sha256'] != sourceHash ||
+            data['title'] != title) {
+          throw const FormatException(
+            'This recording belongs to a different book edition.',
+          );
+        }
+        final tracks = (data['tracks'] as List).cast<Map>();
+        if (tracks.isEmpty ||
+            tracks.length != data['total_chapters'] ||
+            List.generate(
+              tracks.length,
+              (i) => tracks[i]['chapter'] != i + 1,
+            ).any((v) => v)) {
+          throw const FormatException(
+            'The recording package has incomplete chapters.',
+          );
+        }
+        final hash = sha256.convert(bytes).toString();
+        return <String, dynamic>{
+          'id': 'local-book-${sourceHash.substring(0, 16)}',
+          'sha256': hash,
+          'files': [
+            {
+              'name': 'audio-manifest.json',
+              'bytes': bytes.length,
+              'sha256': hash,
+            },
+            for (final track in tracks)
+              {
+                'name': track['file'],
+                'bytes': track['bytes'],
+                'sha256': track['sha256'],
+              },
+          ],
+        };
+      } finally {
+        await input.close();
+      }
+    });
+    final (destination, files) = _package(inspected);
+    if (!await _complete(destination, files)) {
+      await Isolate.run(
+        () => _unpack(
+          rootPath,
+          archivePath,
+          destination.path,
+          inspected['id'] as String,
+          inspected['sha256'] as String,
+          files,
+          deleteCache: false,
+        ),
+      );
+    }
+    await _writeReceipt(destination, files);
+    await _select(inspected['id'] as String, destination);
+    localImportRevision.value++;
+    return destination;
+  }
 
   Future<Directory> install(
     Map<String, dynamic> spec, {
@@ -69,27 +164,9 @@ class BundledAudioInstaller {
     );
     var received = 0;
     for (final entry in files.entries) {
-      final asset = entry.value['asset'];
-      if (asset is! String ||
-          !RegExp(
-            r'^assets/bundled_library/files/[a-f0-9]{64}$',
-          ).hasMatch(asset)) {
-        throw const FormatException('Invalid bundled recording asset');
-      }
-      final data = await assets.load(asset);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
-      if (bytes.length != entry.value['bytes'] ||
-          sha256.convert(bytes).toString() != entry.value['sha256']) {
-        throw const FormatException('Bundled recording failed integrity check');
-      }
-      await File(
-        p.join(staging.path, entry.key),
-      ).writeAsBytes(bytes, flush: true);
-      assets.evict(asset);
-      received += bytes.length;
+      await _stageVerifiedAsset(assets, staging, entry.key, entry.value);
+      // _complete streams and validates every staged member before activation.
+      received += entry.value['bytes'] as int;
       onProgress?.call(received, total);
     }
     if (!await _complete(staging, files)) {
@@ -122,6 +199,9 @@ class BundledAudioInstaller {
         !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
       throw const FormatException('Invalid audio package identity');
     }
+    final allowStepsWav =
+        spec['delivery'] == 'assets' &&
+        spec['requires_source_sha256'] == stepsToChristClearedSourceHash;
     final files = <String, Map<String, dynamic>>{};
     for (final raw in spec['files'] as List) {
       final file = Map<String, dynamic>.from(raw as Map);
@@ -129,7 +209,9 @@ class BundledAudioInstaller {
       if (p.basename(name) != name ||
           name.contains('..') ||
           name.contains('\\') ||
-          !(name.endsWith('.mp3') || name == 'audio-manifest.json') ||
+          !(name.endsWith('.mp3') ||
+              (allowStepsWav && name.endsWith('.wav')) ||
+              name == 'audio-manifest.json') ||
           files.containsKey(name) ||
           (file['bytes'] as int) <= 0 ||
           !RegExp(r'^[a-f0-9]{64}$').hasMatch(file['sha256'] as String)) {
@@ -260,8 +342,9 @@ class BundledAudioInstaller {
     String destinationPath,
     String id,
     String hash,
-    Map<String, Map<String, dynamic>> files,
-  ) async {
+    Map<String, Map<String, dynamic>> files, {
+    bool deleteCache = true,
+  }) async {
     final cache = File(cachePath);
     final destination = Directory(destinationPath);
     final staging = Directory(p.join(rootPath, '.installing-$id-$hash'));
@@ -307,7 +390,7 @@ class BundledAudioInstaller {
         await destination.delete(recursive: true);
       }
       await staging.rename(destination.path);
-      await cache.delete();
+      if (deleteCache) await cache.delete();
     } finally {
       await input.close();
     }
@@ -340,5 +423,44 @@ class BundledAudioInstaller {
       }
     }
     return true;
+  }
+}
+
+Future<void> _stageVerifiedAsset(
+  AssetBundle assets,
+  Directory staging,
+  String name,
+  Map<String, dynamic> spec,
+) async {
+  final asset = spec['asset'];
+  if (asset is! String ||
+      !RegExp(r'^assets/bundled_library/files/[a-f0-9]{64}$').hasMatch(asset)) {
+    throw const FormatException('Invalid bundled recording asset');
+  }
+  final output = File(p.join(staging.path, name));
+  // Unlink an earlier staged recording before retrying.
+  if (await FileSystemEntity.type(output.path, followLinks: false) !=
+      FileSystemEntityType.notFound)
+    await output.delete();
+  final publisher = assets is PublisherContent ? assets : null;
+  final stored = publisher?.installedFile(asset);
+  if (stored != null) {
+    await linkOrCopyRecording(
+      stored,
+      output,
+      immutableReference: publisher!.curatedTopShelf,
+    );
+  } else {
+    final data = await assets.load(asset);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    if (bytes.length != spec['bytes'] ||
+        sha256.convert(bytes).toString() != spec['sha256']) {
+      throw const FormatException('Bundled recording failed integrity check');
+    }
+    await output.writeAsBytes(bytes, flush: true);
+    assets.evict(asset);
   }
 }

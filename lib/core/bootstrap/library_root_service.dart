@@ -228,8 +228,12 @@ class LibraryRootService {
           path: authorizedPath,
           exists: Directory(authorizedPath).existsSync(),
           needsReconnect: false,
-          source: LibraryRootSource.userSelected,
-          bookmark: authorization.treeUri,
+          source: authorization.authorizationState == 'privateStorage'
+              ? LibraryRootSource.defaultAppFolder
+              : LibraryRootSource.userSelected,
+          bookmark: authorization.authorizationState == 'privateStorage'
+              ? null
+              : authorization.treeUri,
         );
         _cachedSelection = selection;
         return selection;
@@ -291,12 +295,12 @@ class LibraryRootService {
         ],
       );
       if (detected != null) {
-        final exists = Directory(detected.path).existsSync();
+        final exists = Directory(detected).existsSync();
         final selection = LibraryRootSelection(
-          path: detected.path,
+          path: detected,
           exists: exists,
           needsReconnect: !exists,
-          source: detected.source,
+          source: LibraryRootSource.defaultAppFolder,
           bookmark: null,
         );
         _cachedSelection = selection;
@@ -315,22 +319,18 @@ class LibraryRootService {
         _cachedSelection = selection;
         return selection;
       }
-
-      final selection = const LibraryRootSelection(
-        path: null,
-        exists: false,
-        needsReconnect: false,
-        source: LibraryRootSource.unknown,
-      );
-      _cachedSelection = selection;
-      return selection;
     }
 
-    final selection = const LibraryRootSelection(
-      path: null,
-      exists: false,
+    // Use the existing app-managed database fallback so an unconfigured
+    // update keeps the same user.db and eLibrary.db as before.
+    final documents = await getApplicationDocumentsDirectory();
+    final managedPath = p.join(documents.path, 'BiblicalHeritage', 'v2');
+    await Directory(managedPath).create(recursive: true);
+    final selection = LibraryRootSelection(
+      path: managedPath,
+      exists: true,
       needsReconnect: false,
-      source: LibraryRootSource.unknown,
+      source: LibraryRootSource.defaultAppFolder,
     );
     _cachedSelection = selection;
     return selection;
@@ -722,13 +722,14 @@ class LibraryRootService {
     return LibraryRootSource.unknown;
   }
 
-  Future<({String path, LibraryRootSource source})?>
-  _detectImplicitLibraryRoot({required List<String> preferredRoots}) async {
+  Future<String?> _detectImplicitLibraryRoot({
+    required List<String> preferredRoots,
+  }) async {
     for (final candidate in preferredRoots) {
       final normalized = candidate.trim();
       if (normalized.isEmpty) continue;
       if (await _looksLikeLibraryRoot(normalized)) {
-        return (path: normalized, source: LibraryRootSource.legacyImplicit);
+        return normalized;
       }
     }
     return null;

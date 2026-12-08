@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/features/reader/presentation/bible_loop_announcement_settings.dart';
@@ -64,6 +65,40 @@ void main() {
     await tester.pump();
     expect(taps, 1);
     expect(holds, 1);
+  });
+
+  testWidgets('hovering shows a label like the other reader controls', (
+    tester,
+  ) async {
+    Future<void> pumpLoop({required bool active}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: BibleLoopControl(
+              active: active,
+              onTap: () {},
+              onLongPress: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pumpLoop(active: false);
+    expect(find.text('Start Bible loop'), findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('bible-audio-loop'))),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Start Bible loop'), findsOneWidget);
+
+    await pumpLoop(active: true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Turn off Bible loop'), findsOneWidget);
   });
 
   testWidgets('loop selection and announcements are separate controls', (

@@ -235,6 +235,7 @@ class LibraryDocumentLocation {
     required this.heading,
     this.renderedHeading,
     this.secondaryHeading,
+    this.navigationLabel,
   });
 
   final LibraryDocumentBlock block;
@@ -242,4 +243,5 @@ class LibraryDocumentLocation {
   final LibraryDocumentBlock? heading;
   final LibraryDocumentBlock? renderedHeading;
   final LibraryDocumentBlock? secondaryHeading;
+  final String? navigationLabel;
 }

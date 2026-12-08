@@ -10,6 +10,7 @@ class VerifiedAudioDownload {
     : _client = client ?? HttpClient();
 
   final HttpClient _client;
+  static const _connectTimeout = Duration(seconds: 30);
 
   void close() => _client.close(force: true);
 
@@ -19,6 +20,7 @@ class VerifiedAudioDownload {
     required int bytes,
     required String digest,
     void Function(int received, int total)? onProgress,
+    Map<String, String> headers = const {},
   }) async {
     if (bytes <= 0 || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest)) {
       throw const FormatException('Invalid recording integrity metadata');
@@ -48,9 +50,8 @@ class VerifiedAudioDownload {
       await partial.delete();
     }
     var offset = await partial.exists() ? await partial.length() : 0;
-    final request = await _client
-        .getUrl(url)
-        .timeout(const Duration(seconds: 30));
+    final request = await _client.getUrl(url).timeout(_connectTimeout);
+    headers.forEach(request.headers.set);
     request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
     if (offset > 0) {
       request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');

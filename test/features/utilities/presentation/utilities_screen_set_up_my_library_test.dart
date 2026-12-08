@@ -23,46 +23,39 @@ void main() {
     },
   );
 
-  testWidgets(
-    '17. every existing eLibrary technical tool remains reachable, now under '
-    'an Advanced/Existing Tools heading',
-    (tester) async {
-      await tester.pumpWidget(_utilitiesApp());
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Existing eLibrary Tools'), findsWidgets);
-      for (final label in const [
-        'eLibrary Setup',
-        'Download Books',
-        'Pioneer Library',
-        'Library Storage',
-        'Storage & Index Report',
-      ]) {
-        expect(
-          find.text(label),
-          findsWidgets,
-          reason: '"$label" must still be reachable, not deleted',
-        );
-      }
-    },
-  );
-
-  testWidgets('tapping the demoted "eLibrary Setup" tile still opens it', (
+  testWidgets('download, import and diagnostics have one entry each', (
     tester,
   ) async {
     await tester.pumpWidget(_utilitiesApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('eLibrary Setup').first, warnIfMissed: false);
-    // ELibrarySetupScreen (existing, unmodified) keeps some async loading
-    // state busy indefinitely outside a real app context, so a full
-    // pumpAndSettle here would hang; bounded pumps are enough to prove
-    // navigation reached it.
+    expect(find.textContaining('Existing eLibrary Tools'), findsWidgets);
+    expect(find.text('Library Storage'), findsNothing);
+    expect(find.text('eLibrary Setup'), findsNothing);
+    for (final label in const [
+      'Download Books',
+      'Pioneer Library',
+      'Storage & Index Report',
+    ]) {
+      expect(
+        find.text(label),
+        findsWidgets,
+        reason: '"$label" must be reachable',
+      );
+    }
+  });
+
+  testWidgets('Download Books opens the download choices', (tester) async {
+    await tester.pumpWidget(_utilitiesApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Download Books').first, warnIfMissed: false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('eLibrary Setup'), findsWidgets);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.text('Download Books'), findsWidgets);
   });
 
   testWidgets('33. Show Library Setup Again is present as an App Tools action '

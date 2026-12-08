@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:studybible2/core/bootstrap/publisher_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/features/library/data/bundled_audio_installer.dart';
 import 'package:studybible2/features/library/data/bundled_audio_setup.dart';
@@ -16,6 +18,13 @@ class TestAssets extends CachingAssetBundle {
     requested.add(key);
     return ByteData.sublistView(Uint8List.fromList(files[key]!));
   }
+}
+
+class StoredAssets extends PublisherContent {
+  StoredAssets(super.bundle, this.files);
+  final Map<String, File> files;
+  @override
+  File? installedFile(String key) => files[key];
 }
 
 void main() {
@@ -91,6 +100,61 @@ void main() {
       expect(assets.requested.length, 2);
     },
   );
+  for (final corrupt in [false, true]) {
+    test(
+      'Android streams verified publisher objects into an offline book; corrupt=$corrupt',
+      () async {
+        final (spec, assets) = fixture(corrupt: corrupt);
+        final disk = <String, File>{};
+        for (final asset in assets.files.entries) {
+          final f = File('${root.path}/${asset.key.split('/').last}');
+          await f.writeAsBytes(asset.value);
+          disk[asset.key] = f;
+        }
+        final counter = <String>[];
+        const channel = MethodChannel('studybible/publisher_assets');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          counter.add(call.method);
+          final src = call.arguments['source'] as String;
+          final dst = call.arguments['destination'] as String;
+          // POSIX hosts execute a real filesystem hard link for this platform test.
+          if (!Platform.isMacOS && !Platform.isLinux) return false;
+          final result = await Process.run('ln', [src, dst]);
+          return result.exitCode == 0;
+        });
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          messenger.setMockMethodCallHandler(channel, null);
+        });
+        final installer = BundledAudioInstaller(root, download);
+        final job = installer.installAssets(spec, StoredAssets(assets, disk));
+        if (corrupt) {
+          await expectLater(job, throwsFormatException);
+          expect(
+            await File('${root.path}/bundled-current.json').exists(),
+            false,
+          );
+        } else {
+          final ready = await job;
+          final target = File('${ready.path}/track-001.mp3');
+          final key = (spec['files'] as List).first['asset'] as String;
+          if (Platform.isMacOS || Platform.isLinux) {
+            expect(
+              await FileSystemEntity.identical(target.path, disk[key]!.path),
+              true,
+            );
+            await disk[key]!.delete();
+          }
+          expect(await target.readAsBytes(), [1, 2, 3, 4]);
+        }
+        expect(counter, ['linkInstalledRecording', 'linkInstalledRecording']);
+        expect(assets.requested, isEmpty);
+      },
+    );
+  }
   for (final missing in [false, true]) {
     test(
       'invalid asset package retains previous selected audio ${missing ? "missing track" : "hash mismatch"}',
@@ -143,6 +207,6 @@ void main() {
     expect(setup.error, isNull);
     expect(setup.complete, true);
     expect(seen.length, 7);
-    expect(seen.last, 'brhc1914');
+    expect(seen.first, 'brhc1914');
   });
 }

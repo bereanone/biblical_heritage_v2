@@ -2,9 +2,22 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../features/library/data/library_reader_cover_profile.dart';
+import 'library_asset_blob.dart';
+
 /// Updates only publisher-managed book content. Reading data and annotations
 /// remain in place; this service never receives or opens the study-list DB.
 class BundledLibraryCatalogUpdate {
+  // Both IDs were shipped for the same signed 1901 EPUB. The earlier
+  // Android edition keeps its owner ID so notes and bookmarks stay attached.
+  static const storyOfDanielId =
+      'library_item_research_importedpioneeregwepubs_'
+      'library_item_research_pioneer_stephen_n_haskell_the_story_of_daniel_the_prophet_epub';
+  static const legacyStoryOfDanielId =
+      'library_item_research_pioneer_stephen_n_haskell_the_story_of_daniel_the_prophet';
+  static const storyOfDanielHash =
+      '34c70889e0e7827b6d0aa69d6307d8a45ddea594d63cb35684d47afed2dba13b';
+
   static const contentTables = <String>[
     'library_text_blocks',
     'library_navigation_items',
@@ -66,14 +79,8 @@ class BundledLibraryCatalogUpdate {
       for (final asset in content['library_document_assets']!) {
         final hash = asset['asset_sha256'] as String;
         if (blobHashes.contains(hash)) continue;
-        final assetRows = await source.query(
-          'library_asset_blobs',
-          where: 'sha256 = ?',
-          whereArgs: [hash],
-        );
-        if (assetRows.length != 1)
-          throw FormatException('Missing bundled image: $hash');
-        final blob = assetRows.single;
+        final blob = await readLibraryAssetBlob(source, hash);
+        if (blob == null) throw FormatException('Missing bundled image: $hash');
         final data = blob['data'] as List<int>;
         if (blob['byte_length'] != data.length ||
             sha256.convert(data).toString() != hash) {
@@ -123,11 +130,8 @@ class BundledLibraryCatalogUpdate {
           limit: 1,
         );
         if (present.isNotEmpty) continue;
-        final blob = (await source.query(
-          'library_asset_blobs',
-          where: 'sha256=?',
-          whereArgs: [hash],
-        )).single;
+        final blob = await readLibraryAssetBlob(source, hash);
+        if (blob == null) throw FormatException('Missing bundled image: $hash');
         await txn.insert(
           'library_asset_blobs',
           blob,
@@ -156,20 +160,44 @@ class BundledLibraryCatalogUpdate {
         if (installed.isNotEmpty &&
             installed.single['revision'] == itemRevision)
           continue;
-        final existing = await txn.query(
+        var installedId = id;
+        var existing = await txn.query(
           'library_items',
           where: 'id = ?',
-          whereArgs: [id],
+          whereArgs: [installedId],
         );
+        if (existing.isEmpty &&
+            id == storyOfDanielId &&
+            items[id]!['file_hash'] == storyOfDanielHash) {
+          final legacy = await txn.query(
+            'library_items',
+            where: 'id = ? AND file_hash = ?',
+            whereArgs: [legacyStoryOfDanielId, storyOfDanielHash],
+          );
+          if (legacy.isNotEmpty) {
+            installedId = legacyStoryOfDanielId;
+            existing = legacy;
+          }
+        }
         // A new bundle is not permission to restore a book the user removed.
         if (existing.isNotEmpty && existing.single['deleted_at'] != null)
           continue;
         final item = Map<String, Object?>.of(items[id]!);
+        item['id'] = installedId;
         final cover = item['cover_path']?.toString() ?? '';
         if (resourceRoot != null &&
             cover.startsWith('Research/ManagedBundles/')) {
           item['cover_path'] = p.join(resourceRoot, cover);
         }
+        final replacingStepsEdition =
+            libraryUsesSourceBoundStepsRecording(
+              item['file_hash'] as String?,
+            ) &&
+            existing.isNotEmpty &&
+            (existing.single['file_hash'] == stepsToChristPublisherSourceHash ||
+                libraryUsesSourceBoundStepsRecording(
+                  existing.single['file_hash'] as String?,
+                ));
         if (existing.isNotEmpty) {
           for (final field in ['last_opened', 'date_added', 'created_at']) {
             item[field] = existing.single[field];
@@ -189,8 +217,9 @@ class BundledLibraryCatalogUpdate {
               item['anchor_id'] = anchor;
               item['paragraph_index'] = block['display_order'];
               item['epub_href'] = block['source_href'];
-            } else if (saved['file_hash'] != null &&
-                saved['file_hash'] == item['file_hash']) {
+            } else if (replacingStepsEdition ||
+                (saved['file_hash'] != null &&
+                    saved['file_hash'] == item['file_hash'])) {
               for (final field in [
                 'epub_href',
                 'epub_cfi',
@@ -207,7 +236,7 @@ class BundledLibraryCatalogUpdate {
             'library_items',
             item,
             where: 'id = ?',
-            whereArgs: [id],
+            whereArgs: [installedId],
           );
         } else {
           await txn.insert('library_items', item);
@@ -229,17 +258,29 @@ class BundledLibraryCatalogUpdate {
         ]) {
           await txn.delete(
             table,
-            where: 'library_item_id = ?',
-            whereArgs: [id],
+            where:
+                table == 'library_links' &&
+                    (installedId != id || replacingStepsEdition)
+                ? "library_item_id = ? AND created_by = 'epub_indexer'"
+                : 'library_item_id = ?',
+            whereArgs: [installedId],
           );
         }
         for (final table in contentTables) {
-          for (final sourceRow in rowsByItem[id]![table]!) {
-            final row = Map<String, Object?>.of(sourceRow);
-            // Integer IDs are local allocation details, not portable IDs.
-            if (table == 'library_text_blocks' || table == 'elibrary_ref_index')
-              row.remove('id');
-            await txn.insert(table, row);
+          final rows = rowsByItem[id]![table]!;
+          for (var start = 0; start < rows.length; start += 256) {
+            final batch = txn.batch();
+            for (final sourceRow in rows.skip(start).take(256)) {
+              final row = Map<String, Object?>.of(sourceRow);
+              row['library_item_id'] = installedId;
+              // Integer IDs are local allocation details, not portable IDs.
+              if (table == 'library_text_blocks' ||
+                  table == 'elibrary_ref_index') {
+                row.remove('id');
+              }
+              batch.insert(table, row);
+            }
+            await batch.commit(noResult: true);
           }
         }
         await txn.insert('bundled_library_updates', {

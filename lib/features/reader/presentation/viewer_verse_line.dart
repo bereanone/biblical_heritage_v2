@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../../journal/presentation/study_location_notes.dart';
 
 import '../data/highlights_repository.dart';
+import 'bible_visible_location_controller.dart';
 import 'viewer_passage_models.dart';
 import 'highlight_render.dart';
 import 'viewer_markup_span_builder.dart';
@@ -17,6 +20,8 @@ class ViewerVerseLine extends StatelessWidget {
     required this.line,
     required this.style,
     required this.isSelected,
+    this.liveLocation,
+    this.playbackLocation,
     this.hasUserMarkup = false,
     this.showChapterNumber = false,
     this.startsInRedLetter = false,
@@ -26,6 +31,7 @@ class ViewerVerseLine extends StatelessWidget {
     this.isRangeSelected = false,
     required this.onTap,
     this.onVerseNumberTap,
+    this.onOpenStudyNotes,
     this.onVerseNumberLongPress,
     this.onVerseNumberLongPressMoveDetails,
     this.rangeSelection,
@@ -44,6 +50,8 @@ class ViewerVerseLine extends StatelessWidget {
   final VerseLine line;
   final TextStyle style;
   final bool isSelected;
+  final ValueListenable<BibleVisibleLocation?>? liveLocation;
+  final BibleVisibleLocation? playbackLocation;
   final bool hasUserMarkup;
   final bool showChapterNumber;
   final bool startsInRedLetter;
@@ -53,6 +61,7 @@ class ViewerVerseLine extends StatelessWidget {
   final bool isRangeSelected;
   final VoidCallback onTap;
   final VoidCallback? onVerseNumberTap;
+  final VoidCallback? onOpenStudyNotes;
   final VoidCallback? onVerseNumberLongPress;
   final ValueChanged<LongPressMoveUpdateDetails>?
   onVerseNumberLongPressMoveDetails;
@@ -70,6 +79,28 @@ class ViewerVerseLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final source = liveLocation;
+    if (source == null) {
+      return _buildLine(context, isSelected: isSelected);
+    }
+    return ValueListenableBuilder<BibleVisibleLocation?>(
+      valueListenable: source,
+      builder: (context, visible, _) {
+        final active = resolveBibleActiveLocation(
+          visibleLocation: visible,
+          playbackLocation: playbackLocation,
+        );
+        return _buildLine(
+          context,
+          isSelected: active == null
+              ? isSelected
+              : active.blockId == line.blockId,
+        );
+      },
+    );
+  }
+
+  Widget _buildLine(BuildContext context, {required bool isSelected}) {
     // A caller may have stale or incomplete window context after navigation.
     // Only an actual first verse can substitute a chapter heading for its label.
     final displayChapterNumber = showChapterNumber && line.verse == 1;
@@ -87,7 +118,7 @@ class ViewerVerseLine extends StatelessWidget {
     );
     final numberStyle = style.copyWith(
       fontSize: 12 * fontScaleFromStyle(style),
-      fontWeight: isSelected || isTagged || hasUserMarkup
+      fontWeight: (liveLocation == null && isSelected) || isTagged || hasUserMarkup
           ? FontWeight.w700
           : FontWeight.w600,
       height: 1,
@@ -245,12 +276,15 @@ class ViewerVerseLine extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: liveLocation == null
+            ? const Duration(milliseconds: 180)
+            : Duration.zero,
         curve: Curves.easeOut,
         width: double.infinity,
         padding: EdgeInsets.symmetric(
-          horizontal: isSelected ? 0 : 2,
-          vertical: isSelected ? 0 : 1,
+          // Moving the active marker must not change the scroll geometry.
+          horizontal: liveLocation != null || isSelected ? 0 : 2,
+          vertical: liveLocation != null || isSelected ? 0 : 1,
         ),
         decoration: BoxDecoration(
           color: isSelected
@@ -264,7 +298,8 @@ class ViewerVerseLine extends StatelessWidget {
             _VerseGutter(
               chapter: line.chapter,
               verse: line.verse,
-              showVerseNumber: !displayChapterNumber || isTagged,
+              showVerseNumber:
+                  !displayChapterNumber || isTagged || onOpenStudyNotes != null,
               showChapterNumber: displayChapterNumber,
               chapterStyle: chapterStyle,
               numberStyle: isSelected
@@ -275,6 +310,7 @@ class ViewerVerseLine extends StatelessWidget {
               isTagged: isTagged,
               textDirection: textDirection,
               onTap: onVerseNumberTap,
+              onOpenStudyNotes: onOpenStudyNotes,
               onLongPress: onVerseNumberLongPress,
               onLongPressMoveDetails: onVerseNumberLongPressMoveDetails,
             ),
@@ -308,6 +344,7 @@ class _VerseGutter extends StatelessWidget {
     required this.isTagged,
     required this.textDirection,
     this.onTap,
+    this.onOpenStudyNotes,
     this.onLongPress,
     this.onLongPressMoveDetails,
   });
@@ -321,6 +358,7 @@ class _VerseGutter extends StatelessWidget {
   final bool isTagged;
   final TextDirection textDirection;
   final VoidCallback? onTap;
+  final VoidCallback? onOpenStudyNotes;
   final VoidCallback? onLongPress;
   final ValueChanged<LongPressMoveUpdateDetails>? onLongPressMoveDetails;
 
@@ -359,13 +397,16 @@ class _VerseGutter extends StatelessWidget {
         : verseSlotWidth;
     final width = contentWidth + 16.0;
 
-    return GestureDetector(
+    final number = GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: onTap,
       onLongPress: onLongPress,
       onLongPressMoveUpdate: onLongPressMoveDetails,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: width, minHeight: 48),
+        constraints: BoxConstraints(
+          minWidth: width,
+          minHeight: onOpenStudyNotes == null ? 48 : 22,
+        ),
         child: Padding(
           padding: EdgeInsets.only(
             left: showChapterNumber ? 5 : 6,
@@ -396,6 +437,17 @@ class _VerseGutter extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+    if (onOpenStudyNotes == null) return number;
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          number,
+          StudyLocationMarker(onPressed: onOpenStudyNotes!),
+        ],
       ),
     );
   }

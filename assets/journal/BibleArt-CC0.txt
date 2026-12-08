@@ -1,0 +1,14 @@
+BibleArt
+
+These are original AI-generated illustrations made for the StudyBible2 Journal.
+The visual source is the biblical description and the project's own generated
+illustrations. The generation records and SHA-256 identifiers are in Art-record.json inside BibleArt-Journal.zip.
+
+To the extent that the project holds copyright or related rights in these
+illustrations, the project dedicates those rights under CC0 1.0 Universal.
+The dedication applies to the artwork. It does not grant rights in third-party
+materials or warrant a particular legal status in every jurisdiction.
+
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode

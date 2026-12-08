@@ -7,6 +7,7 @@ import 'reader_tilt_autoscroll_controller.dart';
 import 'reader_tilt_preferences.dart';
 import 'mac_reader_autoscroll_controller.dart';
 import '../../../core/theme/app_settings_service.dart';
+import '../../../core/theme/reader_toolbar_badge.dart';
 
 class ReaderTiltAutoScrollIconButton extends StatelessWidget {
   const ReaderTiltAutoScrollIconButton({
@@ -17,6 +18,7 @@ class ReaderTiltAutoScrollIconButton extends StatelessWidget {
     this.compact = true,
     this.onLongPress,
     this.interactionGeneration = 0,
+    this.roundedBadge = false,
   });
 
   final ReaderTiltAutoScrollController controller;
@@ -25,6 +27,7 @@ class ReaderTiltAutoScrollIconButton extends StatelessWidget {
   final bool compact;
   final VoidCallback? onLongPress;
   final int interactionGeneration;
+  final bool roundedBadge;
 
   static const longPressDuration = Duration(milliseconds: 900);
 
@@ -43,7 +46,9 @@ class ReaderTiltAutoScrollIconButton extends StatelessWidget {
           child: Tooltip(
             message: 'Tilt Auto-scroll',
             child: Material(
-              color: active ? colors.primaryContainer : Colors.transparent,
+              color: active && !roundedBadge
+                  ? colors.primaryContainer
+                  : Colors.transparent,
               shape: const CircleBorder(),
               child: _ReaderDeliberateHoldGesture(
                 enabled: enabled,
@@ -56,15 +61,23 @@ class ReaderTiltAutoScrollIconButton extends StatelessWidget {
                 child: SizedBox(
                   width: 44,
                   height: 44,
-                  child: Icon(
-                    Icons.swap_vert_rounded,
-                    size: compact ? 23 : 26,
-                    color: enabled
-                        ? active
-                              ? colors.onPrimaryContainer
-                              : colors.onSurface
-                        : colors.onSurface.withValues(alpha: 0.38),
-                  ),
+                  child: roundedBadge
+                      ? Center(
+                          child: ReaderToolbarBadge(
+                            active: active,
+                            enabled: enabled,
+                            child: const Icon(Icons.swap_vert_rounded),
+                          ),
+                        )
+                      : Icon(
+                          Icons.swap_vert_rounded,
+                          size: compact ? 23 : 26,
+                          color: enabled
+                              ? active
+                                    ? colors.onPrimaryContainer
+                                    : colors.onSurface
+                              : colors.onSurface.withValues(alpha: 0.38),
+                        ),
                 ),
               ),
             ),

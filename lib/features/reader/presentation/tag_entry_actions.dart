@@ -9,6 +9,8 @@ class TagEntryActions extends StatelessWidget {
     required this.onMoveDown,
     required this.onTrash,
     this.onTrashLongPress,
+    this.position,
+    this.onPickPosition,
     required this.foregroundColor,
   });
 
@@ -17,6 +19,8 @@ class TagEntryActions extends StatelessWidget {
   final VoidCallback? onMoveDown;
   final VoidCallback onTrash;
   final VoidCallback? onTrashLongPress;
+  final int? position;
+  final VoidCallback? onPickPosition;
   final Color foregroundColor;
 
   @override
@@ -78,6 +82,15 @@ class TagEntryActions extends StatelessWidget {
             spacing: wide ? 8 : 0,
             runSpacing: 4,
             children: [
+              if (position != null)
+                TextButton(
+                  onPressed: onPickPosition,
+                  style: compactStyle,
+                  child: Tooltip(
+                    message: 'Move entry $position to another position',
+                    child: Text('$position'),
+                  ),
+                ),
               Tooltip(
                 message: 'Edit item',
                 child: TextButton.icon(

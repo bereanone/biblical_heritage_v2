@@ -14,7 +14,7 @@ class SandboxBootstrap {
 
   static const _bibleDbName = 'bible_base.db';
   // Reference content only. User notes, tags and library books are in other DBs.
-  static const _bibleAssetVersion = 20261005;
+  static const _bibleAssetVersion = 2026111503;
   static const _crossReferencesDbName = 'cross_references.db';
   static const _userDbName = 'user.db';
   static const _eLibraryDbName = 'eLibrary.db';
@@ -166,9 +166,12 @@ class SandboxBootstrap {
         }
         final tables = await candidate.rawQuery(
           "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
-          "('bible_blocks','bible_tokens','strongs_dictionary','lexicon_entries')",
+          "('bible_blocks','bible_tokens','strongs_dictionary','lexicon_entries',"
+          "'greek_source','greek_verses','greek_words','greek_phrase_words',"
+          "'hebrew_source','hebrew_verses','hebrew_block_verses','hebrew_words',"
+          "'hebrew_phrase_words')",
         );
-        if (tables.length != 4) {
+        if (tables.length != 13) {
           throw StateError('Bundled Bible reference tables are incomplete');
         }
       } finally {

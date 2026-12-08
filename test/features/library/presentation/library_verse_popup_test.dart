@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studybible2/core/database/study_bible_database.dart';
+import 'package:studybible2/features/library/data/library_document_models.dart';
 import 'package:studybible2/features/library/presentation/library_verse_popup.dart';
 import 'package:studybible2/features/library/presentation/canonical_library_reader.dart';
 import 'package:studybible2/core/theme/app_theme.dart';
@@ -9,6 +11,118 @@ import 'package:studybible2/core/theme/app_theme_mode.dart';
 import 'package:studybible2/core/theme/app_settings_service.dart';
 
 void main() {
+  testWidgets('a mouse drag across verses opens range actions on a tap', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.macOS),
+        home: Scaffold(
+          body: LibraryVersePopup(
+            citation: 'John 3:16–17',
+            loader: (_) async => const [
+              LibraryPopupVerse(
+                LibraryVerseTarget(43, 3, 16),
+                'John 3:16',
+                'First selected verse',
+              ),
+              LibraryPopupVerse(
+                LibraryVerseTarget(43, 3, 17),
+                'John 3:17',
+                'Second selected verse',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final editable = tester.state<EditableTextState>(find.byType(EditableText));
+    final render = editable.renderEditable;
+    final full = editable.currentTextEditingValue.text;
+    Offset at(int offset) => render.localToGlobal(
+      render.getLocalRectForCaret(TextPosition(offset: offset)).center,
+    );
+    final start = full.indexOf('selected verse');
+    final end = full.indexOf('Second selected') + 'Second selected'.length;
+    final mouse = await tester.startGesture(
+      at(start),
+      kind: PointerDeviceKind.mouse,
+    );
+    await mouse.moveTo(at(end));
+    await mouse.up();
+    await tester.pump();
+    await tester.tapAt(at(start + 4), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Range Actions'), findsOneWidget);
+    await tester.tap(find.text('Copy With Citation'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('selected verse\n\nJohn 3:17\nSecond selected'));
+    expect(copied, endsWith('John 3:16–17 (KJV)'));
+  });
+
+  test(
+    'CIS note stays linked on the baseline and its counter is invisible',
+    () {
+      final recognizer = TapGestureRecognizer();
+      addTearDown(recognizer.dispose);
+      const formatted = LibraryFormattedContent(
+        nodes: [
+          {'type': 'text', 'text': 'offer. '},
+          {
+            'type': 'text',
+            'text': '753',
+            'marks': ['superscript'],
+            'relative_font_scale': 0.7,
+            'link': 'footnotes.xhtml#footnote753',
+            'link_kind': 'internal',
+          },
+          {'type': 'text', 'text': '12'},
+        ],
+      );
+      final block = LibraryDocumentBlock(
+        id: 'note-example',
+        libraryItemId:
+            'library_item_research_pioneer_stephen_nelson_haskell_CIS',
+        sectionId: 'chapter-49',
+        displayOrder: 0,
+        blockType: LibraryDocumentBlockType.paragraph,
+        plainText: 'offer. 75312',
+        formattedContent: formatted.toJson(),
+        contentHash: '',
+      );
+      final spans = canonicalInlineTextSpans(
+        block: block,
+        formatted: formatted,
+        bodyStyle: const TextStyle(fontSize: 20),
+        referenceStyle: const TextStyle(),
+        showReferenceCode: false,
+        linkRecognizer: (_) => recognizer,
+      ).cast<TextSpan>();
+      final marker = spans.singleWhere((span) => span.text == '753');
+      final counter = spans.singleWhere((span) => span.text == '12');
+      expect(marker.recognizer, recognizer);
+      expect(marker.style?.fontFeatures, isNull);
+      expect(marker.style?.fontSize, 14);
+      expect(counter.style?.fontSize, 0);
+      expect(counter.semanticsLabel, '');
+      expect(
+        TextSpan(children: spans).toPlainText(includeSemanticsLabels: false),
+        block.plainText,
+      );
+    },
+  );
+
   test(
     'margin-note Scripture citations become tappable without changing text',
     () {
@@ -83,6 +197,84 @@ void main() {
       await tester.tap(find.text('Show cited verses'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Previous context'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a context verse tap opens that verse and dragging still selects text',
+    (tester) async {
+      LibraryPopupVerse? opened;
+      const cited = LibraryPopupVerse(
+        LibraryVerseTarget(43, 3, 16),
+        'John 3:16',
+        'The verse cited in the lesson',
+        blockId: 16,
+      );
+      const nearby = LibraryPopupVerse(
+        LibraryVerseTarget(43, 3, 17),
+        'John 3:17',
+        'The neighboring verse in context',
+        blockId: 17,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.macOS),
+          home: Scaffold(
+            body: LibraryVersePopup(
+              citation: cited.label,
+              loader: (_) async => const [cited],
+              contextLoader: (_) async => const [cited, nearby],
+              onOpenBibleVerse: (verse) => opened = verse,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Offset at(String text, int inset) {
+        final editable = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        final render = editable.renderEditable;
+        final start = editable.currentTextEditingValue.text.indexOf(text);
+        assert(start >= 0);
+        return render.localToGlobal(
+          render
+                  .getLocalRectForCaret(TextPosition(offset: start + inset))
+                  .center +
+              const Offset(2, 0),
+        );
+      }
+
+      await tester.tapAt(
+        at('cited in the lesson', 5),
+        kind: PointerDeviceKind.mouse,
+      );
+      expect(opened, isNull);
+      await tester.tap(find.text('Show Bible context'));
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(
+        at('neighboring verse', 1),
+        kind: PointerDeviceKind.mouse,
+      );
+      await drag.moveTo(at('neighboring verse', 13));
+      await drag.up();
+      await tester.pump();
+      expect(opened, isNull);
+      await tester.tapAt(
+        at('neighboring verse', 7),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Range Actions'), findsOneWidget);
+      expect(opened, isNull);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tapAt(
+        at('verse in context', 12),
+        kind: PointerDeviceKind.mouse,
+      );
+      expect(opened?.blockId, 17);
+      expect(opened?.label, 'John 3:17');
     },
   );
 

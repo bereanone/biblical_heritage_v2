@@ -117,7 +117,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'outline and body retain their real citation without an added label',
+    'outline and body retain citations and a paragraph tap reports its location',
     (tester) async {
       final setup = await tester.runAsync(() async {
         sqfliteFfiInit();
@@ -153,6 +153,8 @@ void main() {
         return (db: db, dir: dir, controller: controller);
       });
       final target = CallbackReaderAutoScrollTarget();
+      final tappedParagraphs = <int>[];
+      var openedRangeActions = false;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -160,6 +162,8 @@ void main() {
               controller: setup!.controller,
               autoScrollTarget: target,
               onVisibleOrderChanged: (_) {},
+              onParagraphTap: tappedParagraphs.add,
+              onOpenSelectionMenu: () => openedRangeActions = true,
               textColor: Colors.black,
               showRefCodes: true,
             ),
@@ -175,6 +179,46 @@ void main() {
           .toList();
       expect(paragraphs, contains('Symbols explained. DAR 13.3'));
       expect(paragraphs, contains('And I saw the first seal. DAR 402.1'));
+      await tester.tap(
+        find.widgetWithText(
+          SelectableText,
+          'And I saw the first seal. DAR 402.1',
+        ),
+      );
+      await tester.pump();
+      expect(tappedParagraphs, [2]);
+      expect(openedRangeActions, isFalse);
+      final body = find.widgetWithText(
+        SelectableText,
+        'And I saw the first seal. DAR 402.1',
+      );
+      final editable = tester.state<EditableTextState>(
+        find.descendant(of: body, matching: find.byType(EditableText)),
+      );
+      const range = TextSelection(baseOffset: 6, extentOffset: 18);
+      editable.userUpdateTextEditingValue(
+        editable.currentTextEditingValue.copyWith(selection: range),
+        SelectionChangedCause.drag,
+      );
+      await tester.pump();
+      final render = editable.renderEditable;
+      final selectedBox = render.getBoxesForSelection(range).first;
+      await tester.tapAt(render.localToGlobal(selectedBox.toRect().center));
+      await tester.pump();
+      expect(openedRangeActions, isTrue);
+      expect(editable.currentTextEditingValue.selection, range);
+      expect(tappedParagraphs, [2]);
+
+      openedRangeActions = false;
+      final otherBox = render
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 3),
+          )
+          .first;
+      await tester.tapAt(render.localToGlobal(otherBox.toRect().center));
+      await tester.pump();
+      expect(openedRangeActions, isFalse);
+      expect(tappedParagraphs, [2, 2]);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async {
         await setup.db.close();

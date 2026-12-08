@@ -96,14 +96,13 @@ Future<void> main() async {
     }
 
     print(
-      '$label needles: ' +
-          {
+      '$label needles: ${{
             'Rev. 1:1': findCitation('Rev. 1:1'),
             'Daniel 7': findCitation('Daniel 7'),
             '2 Peter 1:19': findCitation('2 Peter 1:19'),
             'Genesis 4:4': findCitation('Genesis 4:4'),
             'Jude': findCitation('Jude'),
-          }.toString(),
+          }}',
     );
 
     await tester.pumpWidget(const SizedBox.shrink());

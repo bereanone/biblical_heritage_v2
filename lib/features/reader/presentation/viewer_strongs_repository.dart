@@ -9,8 +9,11 @@ String? selectPrimaryStrongsSource(List<ViewerStrongsEntry?> entries) {
   if (entries.any((entry) => entry == null)) return null;
   final substantive = entries.where((entry) {
     final pos = entry!.partOfSpeech.toLowerCase();
-    return pos.startsWith('noun') || pos.startsWith('proper noun') ||
-        pos.startsWith('verb') || pos == 'adjective' || pos == 'substantive';
+    return pos.startsWith('noun') ||
+        pos.startsWith('proper noun') ||
+        pos.startsWith('verb') ||
+        pos == 'adjective' ||
+        pos == 'substantive';
   }).toList();
   return substantive.length == 1 ? substantive.single!.strongsId : null;
 }
@@ -32,23 +35,17 @@ class ViewerStrongsRepository {
     if (rows.isEmpty) return null;
     final data =
         jsonDecode(rows.first['payload'] as String) as Map<String, dynamic>;
-    List<ViewerLexiconPart> parts(Object? raw) => [
-      for (final item in raw as List<dynamic>)
-        ViewerLexiconPart(
-          (item as Map<String, dynamic>)['text'] as String,
-          blockId: item['block_id'] as int?,
-        ),
-    ];
     return ViewerAbbottSmithEntry(
       senses: [
         for (final item in data['senses'] as List<dynamic>)
           ViewerLexiconSense(
             number: (item as Map<String, dynamic>)['number'] as String,
-            parts: parts(item['parts']),
+            parts: _lexiconParts(item['parts']),
           ),
       ],
       related: [
-        for (final item in data['related'] as List<dynamic>) parts(item),
+        for (final item in data['related'] as List<dynamic>)
+          _lexiconParts(item),
       ],
     );
   }
@@ -67,9 +64,49 @@ class ViewerStrongsRepository {
     if (rows.isEmpty) return null;
     final payload =
         jsonDecode(rows.first['payload'] as String) as Map<String, dynamic>;
+    final articles = payload['articles'] as List<dynamic>? ?? const [];
+    if (articles.isNotEmpty) {
+      final primary = articles.first as Map<String, dynamic>;
+      return ViewerBdbEntry(
+        text: primary['text'] as String,
+        articleId: primary['article_id'] as String,
+        parts: _lexiconParts(primary['parts']),
+        additionalArticles: [
+          for (final article in articles.skip(1).cast<Map<String, dynamic>>())
+            ViewerBdbEntry(
+              text: article['text'] as String,
+              articleId: article['article_id'] as String,
+              parts: _lexiconParts(article['parts']),
+            ),
+        ],
+      );
+    }
     return ViewerBdbEntry(
       text: payload['text']?.toString() ?? '',
       articleId: rows.first['article_id']?.toString() ?? '',
+    );
+  }
+
+  Future<ViewerStrongHebrewEntry?> loadStrongHebrewEntry(
+    String strongsId,
+  ) async {
+    final canonical = normalizeStrongsCanonical(strongsId);
+    if (canonical == null || !canonical.startsWith('H')) return null;
+    final db = await StudyBibleDatabase.instance.bible;
+    final rows = await db.query(
+      'lexicon_entries',
+      columns: ['payload'],
+      where: 'source_code = ? AND strongs_canonical = ?',
+      whereArgs: ['strong_hebrew', canonical],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final data =
+        jsonDecode(rows.single['payload'] as String) as Map<String, dynamic>;
+    return ViewerStrongHebrewEntry(
+      definition: data['definition'] as String,
+      renderings: data['renderings'] as String,
+      origin: data['origin'] as String,
     );
   }
 
@@ -89,6 +126,38 @@ class ViewerStrongsRepository {
         ? ''
         : rows.first['morphology_tag']?.toString().trim() ?? '';
     return tag.isEmpty ? null : tag;
+  }
+
+  Future<List<ViewerVerseWord>> loadVerseWords({
+    required int blockId,
+    required int phraseIndex,
+    required String strongsId,
+  }) async {
+    final canonical = normalizeStrongsCanonical(strongsId);
+    if (canonical == null) return const [];
+    final hebrew = canonical.startsWith('H');
+    final source = hebrew ? 'hebrew' : 'greek';
+    final verseKey = hebrew ? 'source_id' : 'block_id';
+    final db = await StudyBibleDatabase.instance.bible;
+    final rows = await db.rawQuery(
+      '''
+      SELECT word.form, word.grammar, ${hebrew ? 'word.reading' : 'NULL'} AS reading
+      FROM ${source}_phrase_words link
+      JOIN ${source}_words word
+        ON word.$verseKey = link.$verseKey AND word.word_index = link.word_index
+      WHERE link.block_id = ? AND link.phrase_index = ? AND link.strongs_number = ?
+      ORDER BY word.word_index
+      ''',
+      [blockId, phraseIndex, int.parse(canonical.substring(1))],
+    );
+    return [
+      for (final row in rows)
+        (
+          form: row['form'] as String,
+          grammar: row['grammar'] as String,
+          reading: row['reading'] as String?,
+        ),
+    ];
   }
 
   Future<ViewerStrongsEntry?> loadEntry(String strongsId) async {
@@ -113,7 +182,39 @@ class ViewerStrongsRepository {
     );
     if (rows.isEmpty) return null;
 
-    final row = rows.first;
+    return _entryFromRow(rows.first, canonical);
+  }
+
+  Future<List<ViewerStrongsEntry>> searchNumbers({
+    required String language,
+    required String digits,
+    int limit = 24,
+  }) async {
+    final prefix = digits.trim().replaceFirst(RegExp(r'^0+'), '');
+    if ((language != 'G' && language != 'H') ||
+        !RegExp(r'^\d{1,4}$').hasMatch(prefix) ||
+        limit <= 0) {
+      return const [];
+    }
+
+    final db = await StudyBibleDatabase.instance.bible;
+    final rows = await db.rawQuery(
+      '''
+      SELECT strongs_canonical, language, lemma, transliteration, pronunciation,
+             part_of_speech, short_definition
+      FROM strongs_dictionary
+      WHERE language = ? AND ltrim(substr(strongs_canonical, 2), '0') LIKE ?
+      ORDER BY strongs_canonical
+      LIMIT ?
+      ''',
+      [language, '$prefix%', limit],
+    );
+    return [
+      for (final row in rows) _entryFromRow(row, row['strongs_canonical'] as String),
+    ];
+  }
+
+  ViewerStrongsEntry _entryFromRow(Map<String, Object?> row, String canonical) {
     return ViewerStrongsEntry(
       strongsId: row['strongs_canonical']?.toString().trim().isNotEmpty == true
           ? row['strongs_canonical']!.toString().trim()
@@ -185,6 +286,14 @@ class ViewerStrongsRepository {
     return (rows.firstOrNull?['verse_count'] as num?)?.toInt() ?? 0;
   }
 }
+
+List<ViewerLexiconPart> _lexiconParts(Object? raw) => [
+  for (final item in (raw as List<dynamic>? ?? const []))
+    ViewerLexiconPart(
+      (item as Map<String, dynamic>)['text'] as String,
+      blockId: item['block_id'] as int?,
+    ),
+];
 
 String? normalizeStrongsCanonical(String? raw) {
   final value = raw?.trim().toUpperCase() ?? '';
